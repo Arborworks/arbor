@@ -31,6 +31,14 @@ wait_for 'gave 1 x hello-arbor:ruby (stand-in minecraft:emerald) to ArborDev' 5
 wait_client 'got ruby reply: the server gave you a Ruby' 20
 sleep 2
 client_shot 04a-ruby-given
+# With the test pack (run-test-client.sh pushes it; ARBOR_CLIENT_PACK=0 turns it off), hotbar slot 1 must
+# show the pack's red gem (the generated texture), not the game's missing-model magenta/black or an emerald.
+if [ "${ARBOR_CLIENT_PACK:-1}" = 1 ]; then
+  RUBY_PIXEL=$(convert "$SHOTS/04a-ruby-given.png" -format '%[pixel:p{350,537}]' info:)
+  python3 -I -c 'import re,sys; r,g,b=map(int,re.findall(r"\d+",sys.argv[1])[:3]); sys.exit(0 if r>150 and g<90 and b<110 else 1)' "$RUBY_PIXEL" \
+    || { echo "the ruby in hotbar slot 1 is not the pack's red gem: $RUBY_PIXEL" >&2; exit 1; }
+  echo "proof: the virtual ruby renders with the pushed pack's model on the real client (hotbar pixel $RUBY_PIXEL)"
+fi
 xdotool click 3
 wait_for 'ArborDev uses minecraft:emerald x1 (MAIN_HAND), arbor id hello-arbor:ruby' 20
 wait_for 'ArborDev used the hello-arbor:ruby; telling their client' 5

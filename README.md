@@ -28,10 +28,12 @@ agent reads the game version and only hooks versions it knows (26.4 gets its own
 - Showcase, all of it at once on the real client and server (`scripts/client-steps-keys-screens.sh`):
   key G on the client asks the server for a ruby over the network; the server mod gives the virtual
   `hello-arbor:ruby`; right-clicking it fires the server's item-use event, which knows it by `arbor_id`
-  and answers; the client shows each answer on its HUD (red line). Without the resource pack (this test
-  server pushes none) the ruby shows the game's missing-model texture; see docs/registries-phase0.md.
+  and answers; the client shows each answer on its HUD (red line). The test server pushes the test
+  resource pack and the client's `servers.dat` entry accepts it, so the ruby renders with its own model
+  (the check asserts the hotbar pixel). A client without the pack sees the game's missing-model
+  texture instead; see docs/registries-phase0.md.
 
-![Showcase: the server's answer after using the virtual ruby, on the client HUD](docs/media/showcase-ruby.png)
+![Showcase: the server gave the virtual ruby (its pack model in hand and hotbar), answers on the client HUD](docs/media/showcase-ruby.png)
 
 ```mermaid
 flowchart LR

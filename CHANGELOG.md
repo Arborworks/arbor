@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- The real-client check pushes the test resource pack and accepts it through a written `servers.dat`
+  entry (no prompt): the virtual ruby renders with its own model, asserted by the hotbar pixel.
+
 ## 0.1.0 (2026-12-07)
 
 First tagged version. Target: Minecraft 26.3 (Java 25), server and client.

@@ -54,10 +54,23 @@ rm -f "$SERVER_DIR"/mods/*.jar
 cp build/jars/hello-arbor.jar "$SERVER_DIR/mods/"
 for j in ${ARBOR_SERVER_MODS:-}; do cp "$j" "$SERVER_DIR/mods/"; done
 printf 'greeting=Hi there\nreport-every-seconds=30\nprotect-at-or-below-y=-62\ndeny-place-at-or-above-y=-60\n' > "$SERVER_DIR/config/hello-arbor.properties"
+# The test resource pack (scripts/test-resource-pack.py: the virtual ruby's model), served on loopback and
+# pushed by the server; the client's servers.dat entry accepts it, so no prompt (ARBOR_CLIENT_PACK=0: none).
+PACK_PID=""
+if [ "${ARBOR_CLIENT_PACK:-1}" = 1 ]; then
+  PACK_PORT="${ARBOR_PACK_PORT:-$((PORT + 1000))}"
+  arbor_port_free "$PACK_PORT" || { echo "pack port $PACK_PORT is in use; set ARBOR_PACK_PORT" >&2; exit 1; }
+  PACK_SHA1=$(python3 -I scripts/test-resource-pack.py build "$WORK/test-pack.zip")
+  python3 -I scripts/test-resource-pack.py serve "$WORK/test-pack.zip" "$PACK_PORT" > "$WORK/pack-server.log" 2>&1 &
+  PACK_PID=$!
+  printf 'resource-pack=http://127.0.0.1:%s/pack.zip\nresource-pack-sha1=%s\nresource-pack-id=00000000-0000-4000-8000-0000000a7b02\nrequire-resource-pack=false\n' \
+    "$PACK_PORT" "$PACK_SHA1" >> "$SERVER_DIR/server.properties"
+fi
 
 # Client: the example client mod (+ extras); options read from the 26.3 Options class (javap/strings):
 # skip first-run screens, small and slow on purpose (software rendering), sound off, OpenGL.
 cp build/jars/hello-arbor-client.jar "$GAME/mods/"
+python3 -I scripts/write-servers-dat.py "$GAME/servers.dat" "127.0.0.1:$PORT" "${ARBOR_CLIENT_PACK:-1}"
 for j in ${ARBOR_CLIENT_MODS:-}; do cp "$j" "$GAME/mods/"; done
 cat > "$GAME/options.txt" <<'EOF'
 onboardAccessibility:false
@@ -82,6 +95,7 @@ cleanup() {
   if [ -n "$CLIENT_PID" ]; then kill "$CLIENT_PID" 2>/dev/null || true; fi
   arbor_cleanup
   if [ -n "$XVFB_PID" ]; then kill "$XVFB_PID" 2>/dev/null || true; fi
+  if [ -n "$PACK_PID" ]; then kill "$PACK_PID" 2>/dev/null || true; fi
   if [ "${ARBOR_KEEP:-}" != 1 ] && [ -z "${ARBOR_CLIENT_DIR:-}${ARBOR_SERVER_DIR:-}" ]; then
     [ -n "${ARBOR_SHOTS:-}" ] || { mkdir -p "$REPO/build/client-shots"; cp "$SHOTS"/*.png "$REPO/build/client-shots/" 2>/dev/null || true; }
     rm -rf "$WORK"
