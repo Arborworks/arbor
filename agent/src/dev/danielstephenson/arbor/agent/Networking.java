@@ -39,6 +39,10 @@ import java.util.regex.Pattern;
 final class Networking {
     static final String NAMESPACE = "arbor";
     static final String HELLO = "arbor/hello";
+    /** The registered item ids (sorted, comma separated), sent by the server on join and answered by the client. */
+    static final String REGISTRY = "arbor/registry";
+    /** Ticks a joining player gets to prove it has the server's registered items before it is removed. */
+    static final long REGISTRY_GRACE_TICKS = Long.getLong("arbor.registry.grace-ticks", 100); // <= 0: no gate (tests)
     static final int MAX_TO_SERVER = 32767;
     static final int MAX_TO_CLIENT = 1048576;
     private static final Pattern CHANNEL = Pattern.compile("[a-z0-9_.-]+(/[a-z0-9_.-]+)?");
@@ -60,6 +64,9 @@ final class Networking {
     private final List<Consumer<Player>> playerReady = new CopyOnWriteArrayList<>();
     private final List<Consumer<List<String>>> serverReady = new CopyOnWriteArrayList<>();
     private final Set<UUID> arborPlayers = ConcurrentHashMap.newKeySet();
+    private final Set<UUID> registryOk = ConcurrentHashMap.newKeySet();
+    private volatile Supplier<List<String>> registered = List::of;
+    private volatile dev.danielstephenson.arbor.api.Scheduler gateScheduler;
     private volatile boolean serverHasArbor;
     private volatile List<String> serverMods = List.of();
 
@@ -131,10 +138,57 @@ final class Networking {
 
     void playerJoined(Object player) {
         send(player, HELLO, String.join(",", mods.get()).getBytes(StandardCharsets.UTF_8), false);
+        registryJoined(player);
+    }
+
+    /** Where the registered item ids and a scheduler for the join gate come from (set once by the event bus). */
+    void registry(Supplier<List<String>> ids, dev.danielstephenson.arbor.api.Scheduler scheduler) {
+        this.registered = ids;
+        this.gateScheduler = scheduler;
+    }
+
+    /**
+     * A server that registered items for real cannot serve a client that lacks them: that client would
+     * be sent item ids its own registry does not have and its decoder drops the connection (verified,
+     * docs/registries-phase0.md). So the server sends its list, expects the same list back, and removes
+     * a player who has not answered correctly within {@link #REGISTRY_GRACE_TICKS} with a readable message.
+     */
+    private void registryJoined(Object player) {
+        List<String> ids = registered.get();
+        if (ids.isEmpty()) {
+            return;
+        }
+        String mine = String.join(",", ids);
+        send(player, REGISTRY, mine.getBytes(StandardCharsets.UTF_8), false);
+        UUID id = GameAccess.uuid(player);
+        dev.danielstephenson.arbor.api.Scheduler scheduler = gateScheduler;
+        if (scheduler != null && REGISTRY_GRACE_TICKS > 0) {
+            scheduler.runLater(REGISTRY_GRACE_TICKS, () -> {
+                if (!registryOk.contains(id) && online(player)) {
+                    kick(player, "This server needs the Arbor client with its registered items (" + mine
+                            + "); your game does not have them.");
+                }
+            });
+        }
+    }
+
+    private static boolean online(Object player) {
+        try {
+            return !Boolean.TRUE.equals(Reflect.call(player, "hasDisconnected"));
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return true;
+        }
+    }
+
+    private void kick(Object player, String message) {
+        ModLoader.log("network: removing " + Facades.player(player).name() + ": " + message);
+        GameAccess.unchecked("ServerGamePacketListenerImpl.disconnect", () -> Reflect.call(
+                player.getClass().getField("connection").get(player), "disconnect", GameAccess.text(player, message)));
     }
 
     void playerLeft(Object player) {
         try {
+            registryOk.remove(GameAccess.uuid(player));
             arborPlayers.remove(GameAccess.uuid(player));
         } catch (RuntimeException e) {
             // not a real player (tests); nothing to forget
@@ -161,6 +215,17 @@ final class Networking {
 
     private void fromPlayer(Object player, String channel, byte[] data) {
         Player p = Facades.player(player);
+        if (channel.equals(REGISTRY)) {
+            String theirs = new String(data, StandardCharsets.UTF_8);
+            String mine = String.join(",", registered.get());
+            if (theirs.equals(mine)) {
+                registryOk.add(p.uuid());
+                ModLoader.log("network: " + p.name() + " has the same registered items (" + mine + ")");
+            } else {
+                kick(player, "Registered items differ. Server: [" + mine + "], yours: [" + theirs + "]");
+            }
+            return;
+        }
         if (channel.equals(HELLO)) {
             if (arborPlayers.add(p.uuid())) {
                 ModLoader.log("network: " + p.name() + " runs Arbor (client mods: " + new String(data, StandardCharsets.UTF_8) + ")");
@@ -179,6 +244,14 @@ final class Networking {
     }
 
     private void fromServer(String channel, byte[] data) {
+        if (channel.equals(REGISTRY)) {
+            String mine = String.join(",", registered.get());
+            String theirs = new String(data, StandardCharsets.UTF_8);
+            ModLoader.log("network: registered items " + (mine.equals(theirs) ? "match the server's (" + mine + ")"
+                    : "DIFFER, server [" + theirs + "], this client [" + mine + "]"));
+            sendToServer(REGISTRY, mine.getBytes(StandardCharsets.UTF_8));
+            return;
+        }
         if (channel.equals(HELLO)) {
             List<String> serverMods = data.length == 0 ? List.of()
                     : List.of(new String(data, StandardCharsets.UTF_8).split(","));

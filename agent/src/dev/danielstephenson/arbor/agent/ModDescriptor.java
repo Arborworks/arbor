@@ -64,6 +64,17 @@ final class ModDescriptor {
                 deps(value(p, "depends")), deps(value(p, "optional-depends")));
     }
 
+    /** The experimental features a descriptor opts into ({@code experimental=registries,...}); empty if none. */
+    static java.util.Set<String> experimental(String text) {
+        Properties p = new Properties();
+        try {
+            p.load(new StringReader(text));
+        } catch (IOException | IllegalArgumentException e) {
+            return java.util.Set.of();
+        }
+        return java.util.Set.copyOf(list(value(p, "experimental")));
+    }
+
     private static String value(Properties p, String key) {
         String v = p.getProperty(key);
         return v == null || v.isBlank() ? null : v.trim();

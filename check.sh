@@ -64,10 +64,19 @@ step "distribution zip: unit tests of the launcher argument, then the zip's own 
 python3 -I dist/test_launcher_args.py
 scripts/run-dist-server.sh
 
+step "registered items (design A1): real server, plain-game removal, join gate"
+REG="$(mktemp -d "${TMPDIR:-/tmp}/arbor-registry.XXXXXX")"
+trap 'rm -rf "$WORK" "$REG"' EXIT
+if grep -qs '^eula=true' "$EULA_FILE"; then cp "$EULA_FILE" "$REG/eula.txt"; fi
+ARBOR_SERVER_DIR="$REG" scripts/run-test-registry.sh
+
 if [ "${ARBOR_SKIP_CLIENT:-}" != 1 ] && ls "$DL"/client/libs/*natives-linux*.jar >/dev/null 2>&1 && [ -d "$DL/assets/indexes" ]; then
   step "real $VERSION client on a virtual display, joined to a fresh test server"
   # Keys, chat, action bar, mod screens, rebinding, Mods screen, HUD anchors, join/leave, driven with xdotool (ARBOR_CLIENT_STEPS= to skip).
   ARBOR_CLIENT_STEPS="${ARBOR_CLIENT_STEPS-scripts/client-steps-all.sh}" scripts/run-test-client.sh
+  step "real $VERSION client with a really registered item (hello-registry on both sides)"
+  ARBOR_SERVER_MODS=build/jars/hello-registry.jar ARBOR_CLIENT_MODS=build/jars/hello-registry.jar \
+    ARBOR_CLIENT_STEPS=scripts/client-steps-registry.sh scripts/run-test-client.sh
   if [ -z "${ARBOR_CLIENT_STEPS+x}" ]; then
     step "real client again with 11 extra client mods: the Mods screen scrolls, a generated config screen saves"
     ARBOR_CLIENT_MODS="build/client-test-mods/config-demo.jar build/client-test-mods/filler-mods.jar" \

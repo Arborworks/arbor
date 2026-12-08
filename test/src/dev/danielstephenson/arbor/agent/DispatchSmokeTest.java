@@ -399,6 +399,18 @@ public final class DispatchSmokeTest {
         check(gem.id().equals("mymod:gem") && gem.spec().maxStack() == 16, "item defined");
         check(new VirtualItems("other", itemRegistry, itemLogger).item("mymod:gem").orElseThrow() == gem, "items are shared between mods");
         check(items.itemIds().equals(List.of("mymod:gem")), "item ids listed");
+        // registered items are experimental: refused without the descriptor opt-in, warned loudly with it
+        try {
+            items.registerItem("mymod:real", dev.danielstephenson.arbor.api.ItemSpec.stand("minecraft:emerald"));
+            check(false, "registerItem worked without experimental=registries");
+        } catch (IllegalStateException expected) {
+            check(expected.getMessage().contains("experimental=registries"), "registerItem refusal names the opt-in");
+        }
+        new VirtualItems("optin", itemRegistry, itemLogger, new RegisteredItems(), true)
+                .registerItem("optin:real", dev.danielstephenson.arbor.api.ItemSpec.stand("minecraft:emerald"));
+        check(itemLog.stream().anyMatch(l -> l.startsWith("EXPERIMENTAL registered item optin:real")), "opt-in warns loudly");
+        check(ModDescriptor.experimental("id=a\nexperimental=registries, other\n").contains("registries"), "descriptor opt-in parsed");
+        check(ModDescriptor.experimental("id=a\n").isEmpty(), "no opt-in by default");
         for (String bad : new String[] {"gem", "other:gem", "mymod:Gem", "mymod:", null}) {
             try {
                 items.item(bad, dev.danielstephenson.arbor.api.ItemSpec.stand("minecraft:stick"));
