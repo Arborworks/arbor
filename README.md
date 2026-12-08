@@ -14,7 +14,8 @@ agent reads the game version and only hooks versions it knows (26.4 gets its own
 - First real mod: `homes` (`/sethome`, `/home`), in its own repo (`mc-arbor-homes`), built on the
   public API only against an Arbor checkout (see "Mods in other repos" below).
 - Client: 4 events and HUD text, proven offline against the real 26.3 client jar (transform +
-  verifier, and dispatch); not yet launched for real (needs a desktop with a display, see below).
+  verifier, and dispatch) **and on the real 26.3 client**: `./check.sh` launches it on a virtual
+  display (Xvfb, Mesa software OpenGL), joins it to the test server and waits for the proof lines.
 - Next big piece, design only: new blocks and items, [docs/design-registries.md](docs/design-registries.md).
 
 ```mermaid
@@ -163,10 +164,29 @@ By hand: put mod jars in `<server dir>/mods/` and start the server with
 `java -javaagent:/path/to/arbor-agent.jar -jar server.jar nogui`
 (`arbor-bridge.jar` must sit next to the agent jar). Stop it with `stop` from the console.
 
-Client (not yet tried for real): in the launcher's installation settings, add the JVM argument
+Client, by hand: in the launcher's installation settings, add the JVM argument
 `-javaagent:<abs path>/arbor-agent.jar=<game dir>/mods` (bridge jar next to it) and put client
 mod jars in `<game dir>/mods/`. The agent sees the client's main class on the class path and uses
 the client hook table (`-Darbor.side=client|server` overrides). Lines go to `logs/latest.log`. To see HUD text, open a world (singleplayer is fine).
+
+### The real client in the check
+
+`scripts/run-test-client.sh` (part of `./check.sh` once the client files are fetched) starts a fresh
+loopback test server, then the official, unmodified 26.3 client with the agent on a private Xvfb
+display with Mesa's software OpenGL (llvmpipe, GL 4.5 core; `LIBGL_ALWAYS_SOFTWARE=1
+GALLIUM_DRIVER=llvmpipe`, needed under WSL), as the offline dev user `ArborDev` (no Microsoft login;
+offline-mode server on 127.0.0.1 only), straight into the server (`--quickPlayMultiplayer`). It waits
+for: hook table `client-26.3`, `client started`, the server's join and greeting, `HUD text drawn`, and the
+server mod's chat line arriving in the client (`[CHAT] Hi there, ArborDev! ...`), then screenshots the
+window and stops everything by PID. `ARBOR_CLIENT_STEPS=<script>` runs extra steps in the world
+(`client_key`, `client_shot`, `wait_client`, `wait_for`).
+
+The client needs Mojang's Linux native-library jars and the game assets. `python3 -I
+scripts/fetch-client-files.py` downloads exactly what the version JSON and asset index list (Mojang
+hosts only, sha1-checked) into `ARBOR_DL`, never into this repo. Expected, harmless log noise: 401 on
+user properties and Realms (no login), no OpenAL device (no sound).
+
+![The real 26.3 client with Arbor's HUD line, joined to the test server](docs/media/client-in-world.png)
 
 ## Playtester
 
