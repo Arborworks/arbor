@@ -94,6 +94,8 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   expect "custom_data=\{'arbor_id': 'hello-arbor:ruby'\}" ruby.line "arbor_id in custom_data"
   expect "item_name='Ruby'" ruby.line "the item name"
   expect 'item_model=hello-arbor:ruby' ruby.line "the item model"
+  expect 'max_stack_size=16' ruby.line "the max stack size"
+  ! grep -q 'Missing translations' console.log || { echo "the game reported missing translations with the mod loaded" >&2; exit 1; }
   expect "lore=\['Made by hello-arbor.', 'A virtual item.'\]" ruby.line "the lore"
   echo "proof: client received: $(head -1 ruby.line)"
   expect 'got reply: .*arbor: 1 mod\(s\) loaded' bot.log "the /arbor reply"
@@ -156,4 +158,5 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   stop_server
   echo "proof: mod removed, plain game loaded the world: ruby is an ordinary emerald with vanilla components"
 fi
+stop_pack
 trap - EXIT

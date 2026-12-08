@@ -140,7 +140,7 @@ public final class HelloArbor implements ArborMod {
         // A virtual item (design A0): an emerald with a name, a pack model and lore; nothing is registered,
         // so a vanilla client holds it and the world stays valid without this mod. /ruby [player] [count].
         ItemHandle ruby = context.content().item("hello-arbor:ruby", ItemSpec.stand("minecraft:emerald")
-                .name("Ruby").model("hello-arbor:ruby").lore("Made by hello-arbor.", "A virtual item."));
+                .name("Ruby").model("hello-arbor:ruby").lore("Made by hello-arbor.", "A virtual item.").maxStack(16));
         commands.command("ruby").optionalArgument("target", ArgType.PLAYER).optionalArgument("count", ArgType.INTEGER)
                 .executes(sender -> {
                     Optional<Player> target = sender.args().has("target")
