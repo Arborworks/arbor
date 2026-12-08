@@ -5,6 +5,10 @@
 
 subprojects {
     apply(plugin = "java")
+    // Coordinates for mods in other repos: a composite build (includeBuild of an mc-lathe checkout)
+    // substitutes compileOnly("dev.danielstephenson.mclathe:api") with this build's :api.
+    group = "dev.danielstephenson.mclathe"
+    version = "0.1.0-SNAPSHOT"
 
     extensions.configure<JavaPluginExtension> {
         sourceSets.named("main") {
@@ -38,7 +42,6 @@ val jars by tasks.registering(Sync::class) {
     from(project(":agent").tasks.named("jar"))
     from(project(":example-mod").tasks.named("jar"))
     from(project(":example-client-mod").tasks.named("jar"))
-    from(project(":mods:homes").tasks.named("jar"))
     from(project(":mods:playtest-probe").tasks.named("jar"))
     into(layout.buildDirectory.dir("jars"))
 }

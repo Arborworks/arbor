@@ -5,19 +5,29 @@ import dev.danielstephenson.mclathe.api.Commands;
 import dev.danielstephenson.mclathe.api.DataStore;
 import dev.danielstephenson.mclathe.api.Events;
 import dev.danielstephenson.mclathe.api.LatheMod;
+import dev.danielstephenson.mclathe.api.Location;
 import dev.danielstephenson.mclathe.api.ModConfig;
 import dev.danielstephenson.mclathe.api.ModContext;
 import dev.danielstephenson.mclathe.api.ModLogger;
+import dev.danielstephenson.mclathe.api.Player;
 import dev.danielstephenson.mclathe.api.Scheduler;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.Set;
 
 /**
  * The example server mod: logs every server event, has a config file (config/hello-lathe.properties),
  * {@code /hello [name]}, an operator-only {@code /poke <player> [times]}, keeps blocks at or below a
  * configured height from being broken and drops chat messages containing a configured word.
  * It also shows the scheduler, messages (chat, action bar, title), permission levels, persistent
- * server data (a start counter), player leave and a cancellable block place.
+ * server data (a start counter), player leave and a cancellable block place. {@code /mark} saves where
+ * you stand in per-player data and {@code /back} teleports you there (across dimensions too), unless
+ * the spot is blocked now: then it says so and changes nothing.
  */
 public final class HelloLathe implements LatheMod {
+    static final String MARK = "mark";
+    /** Blocks a player can stand in; anything else at the feet counts as blocked. */
+    static final Set<String> PASSABLE = Set.of("minecraft:air", "minecraft:cave_air", "minecraft:void_air");
 
     @Override
     public String id() {
@@ -95,7 +105,7 @@ public final class HelloLathe implements LatheMod {
             }
         });
         events.onBeforeChat(msg -> {
-            if (!blockedWord.isEmpty() && msg.text().toLowerCase(java.util.Locale.ROOT).contains(blockedWord)) {
+            if (!blockedWord.isEmpty() && msg.text().toLowerCase(Locale.ROOT).contains(blockedWord)) {
                 msg.cancel();
                 log.info("dropped chat from " + msg.player().name() + " (contains \"" + blockedWord + "\")");
             }
@@ -118,5 +128,68 @@ public final class HelloLathe implements LatheMod {
                             + ", level 4: " + sender.hasPermission(4) + ")");
                     sender.reply("poked " + target + " " + times + " time(s)");
                 });
+        // /mark and /back: per-player data, teleport, block lookup
+        commands.command("mark").executes(sender -> {
+            Optional<Player> who = sender.player();
+            if (who.isEmpty()) {
+                sender.reply("Only players can mark a spot.");
+                return;
+            }
+            Player p = who.get();
+            Location here = p.location();
+            context.playerData(p.uuid()).set(MARK, encode(here));
+            sender.reply("Marked: " + here);
+            log.info("mark of " + p.name() + " set at " + here);
+        });
+        commands.command("back").executes(sender -> {
+            Optional<Player> who = sender.player();
+            if (who.isEmpty()) {
+                sender.reply("Only players can go back.");
+                return;
+            }
+            Player p = who.get();
+            Optional<Location> mark = context.playerData(p.uuid()).get(MARK).flatMap(HelloLathe::decode);
+            if (mark.isEmpty()) {
+                sender.reply("Nothing marked yet. Use /mark first.");
+                log.info(p.name() + " has no mark");
+                return;
+            }
+            Location to = mark.get();
+            String feet = context.server().blockAt(to).orElse("no such dimension");
+            if (!PASSABLE.contains(feet)) {
+                sender.reply("Your mark at " + to + " is blocked (" + feet + "). Not teleporting; nothing was changed.");
+                log.info("mark of " + p.name() + " is blocked (" + feet + "), not teleported");
+                return;
+            }
+            Location from = p.location();
+            if (!p.teleport(to)) {
+                sender.reply("Could not take you back to " + to + ".");
+                log.info("teleport of " + p.name() + " to " + to + " failed");
+                return;
+            }
+            log.info("took " + p.name() + " back from " + from + " to " + to + "; now at " + p.location());
+        });
+    }
+
+    /** {@code dimension|x|y|z|yaw|pitch}, numbers with a dot (Locale.ROOT). */
+    static String encode(Location l) {
+        return String.join("|", l.dimension(), num(l.x()), num(l.y()), num(l.z()), num(l.yaw()), num(l.pitch()));
+    }
+
+    static Optional<Location> decode(String s) {
+        String[] f = s.split("\\|");
+        if (f.length != 6) {
+            return Optional.empty();
+        }
+        try {
+            return Optional.of(new Location(f[0], Double.parseDouble(f[1]), Double.parseDouble(f[2]),
+                    Double.parseDouble(f[3]), Float.parseFloat(f[4]), Float.parseFloat(f[5])));
+        } catch (NumberFormatException e) {
+            return Optional.empty();
+        }
+    }
+
+    private static String num(double d) {
+        return String.format(Locale.ROOT, "%s", d);
     }
 }

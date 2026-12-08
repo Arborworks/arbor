@@ -9,13 +9,17 @@ example mod cancels and an attempt to break the protected block below (the serve
 are printed, to show the client is told the block is still there). Field layouts of the play packets were read
 from the 26.3 jar with javap (each packet's STREAM_CODEC); see CLEANROOM.md.
 
-With --sethome it runs /sethome once spawned; with --homes it runs /home after each teleport the
-console gives it that takes it more than 5 blocks from where it spawned or to another dimension
-(the test script moves it away), and 3 s after first coming home runs /home once more.
+With --mark it runs the "go back" command once spawned (nothing saved yet: the mod says so), then the
+"save my spot" command; with --back it runs the "go back" command after each teleport the console gives
+it that takes it more than 5 blocks from where it spawned or to another dimension (the test script moves
+it away), and 3 s after first returning runs it once more. The commands default to the example mod's
+/mark and /back; --set-cmd=NAME and --back-cmd=NAME change them (a mod in another repo, such as a homes
+mod with /sethome and /home, reuses this bot that way).
 
-Environment: LATHE_BOT_PLACE_AFTER (seconds before --place places, default 4), LATHE_BOT_HOME_DELAY (seconds the bot waits before its /home after being moved, default 0).
+Environment: LATHE_BOT_PLACE_AFTER (seconds before --place places, default 4), LATHE_BOT_HOME_DELAY (seconds the bot waits before its "go back" command after being moved, default 0).
 
-Usage: python3 -I join_bot.py <port> [name] [seconds] [--act] [--place] [--sethome] [--homes]
+Usage: python3 -I join_bot.py <port> [name] [seconds] [--act] [--place] [--mark] [--back]
+                              [--set-cmd=NAME] [--back-cmd=NAME]
 """
 import hashlib, os, socket, struct, sys, time, zlib
 
@@ -177,7 +181,10 @@ def main():
     stay = float(argv[2]) if len(argv) > 2 else 5
     do_act = "--act" in flags
     do_place = "--place" in flags
-    homes = "--homes" in flags
+    go_back = "--back" in flags
+    options = dict(f[2:].split("=", 1) for f in flags if "=" in f)
+    set_cmd = options.get("set-cmd", "mark")
+    back_cmd = options.get("back-cmd", "back")
     c = Conn(port)
     c.send(SB_INTENTION, varint(PROTOCOL) + string("127.0.0.1") + struct.pack(">H", port) + varint(2))
     c.send(SB_HELLO, string(name) + offline_uuid(name))
@@ -219,8 +226,8 @@ def main():
             place(c, pos)
             placed = True
         if home_again_at and time.time() > home_again_at:
-            c.send(SB_CHAT_COMMAND, string("home"))
-            print("bot: ran /home again", flush=True)
+            c.send(SB_CHAT_COMMAND, string(back_cmd))
+            print("bot: ran /%s again" % back_cmd, flush=True)
             home_again_at = None
         if do_act and pos and acted_at is None and time.time() > loaded_at + 1:
             act(c, pos)
@@ -244,26 +251,26 @@ def main():
             # 26.3's ServerboundAcceptTeleportationPacket: id varint, x/y/z doubles, yRot/xRot floats
             c.send(SB_ACCEPT_TELEPORT, varint(tid) + struct.pack(">ddd", *pos) + rot)
             if first:
-                home = pos  # the bot spawns where it left: at its home in the second run
+                home = pos  # the bot spawns where it left: at its saved spot in the second run
                 c.send(SB_PLAYER_LOADED)
                 loaded_at = time.time()
                 print("bot: spawned at %.1f, %.1f, %.1f" % pos, flush=True)
-                if "--sethome" in flags:
-                    c.send(SB_CHAT_COMMAND, string("home"))     # no home yet: the mod says so
-                    c.send(SB_CHAT_COMMAND, string("sethome"))
+                if "--mark" in flags:
+                    c.send(SB_CHAT_COMMAND, string(back_cmd))   # nothing saved yet: the mod says so
+                    c.send(SB_CHAT_COMMAND, string(set_cmd))
             else:
                 print("bot: teleported to %.1f, %.1f, %.1f" % pos, flush=True)
                 distance = sum((a - b) ** 2 for a, b in zip(pos, home)) ** 0.5
-                if homes and (distance > 5 or changed_dimension) and not going_home:
-                    # moved away by the console (or to another dimension): go home
+                if go_back and (distance > 5 or changed_dimension) and not going_home:
+                    # moved away by the console (or to another dimension): go back
                     # (LATHE_BOT_HOME_DELAY seconds later, so an observer sampling once a tick sees the
                     # bot away; the default 0 keeps the proven timing of check.sh)
                     time.sleep(float(os.environ.get("LATHE_BOT_HOME_DELAY", "0")))
-                    c.send(SB_CHAT_COMMAND, string("home"))
+                    c.send(SB_CHAT_COMMAND, string(back_cmd))
                     going_home = True
-                    print("bot: ran /home", flush=True)
-                elif homes and going_home and distance < 1:
-                    print("bot: back home at %.1f, %.1f, %.1f" % pos, flush=True)
+                    print("bot: ran /%s" % back_cmd, flush=True)
+                elif go_back and going_home and distance < 1:
+                    print("bot: back at the saved spot at %.1f, %.1f, %.1f" % pos, flush=True)
                     going_home = False
                     if not asked_again:
                         home_again_at = time.time() + 3

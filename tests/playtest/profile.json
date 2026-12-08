@@ -49,7 +49,7 @@
   "agent_notes": "profile.md",
   "cheats": "Console commands typed into the server window run as the server console (operator level 4); use them only when the goal says so.",
   "smoke": {
-    "description": "Server window -> bot joins and sets a home -> console gives it stone, it places a block -> console command moves it to the Nether -> /home brings it back",
+    "description": "Server window -> bot joins and marks its spot -> console gives it stone, it places a block -> console command moves it to the Nether -> /back brings it back",
     "steps": [
       [
         "await",
