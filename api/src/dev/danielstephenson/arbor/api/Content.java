@@ -36,6 +36,19 @@ public interface Content {
     /** The ids of the items registered with {@link #registerItem}, sorted (also their registry order). */
     List<String> registeredItemIds();
 
+    /**
+     * Registers a block for real (EXPERIMENTAL, needs {@code experimental=registries}): a new entry in the
+     * game's block registry with one block state appended after every vanilla state, plus a block item with the
+     * same id (so {@code /give} and {@code /setblock <pos> <id>} work). {@code onLoad} only, same rules as
+     * {@link #registerItem}: the same ids on the server and on every Arbor client; a vanilla client cannot join.
+     * <b>Removing the mod later:</b> see {@code docs/registries-phase0.md}, "Phase 0 for blocks": the plain game
+     * replaces the unknown block and logs it; read what else is lost before using this.
+     */
+    BlockHandle registerBlock(String id, BlockSpec spec);
+
+    /** The ids of the blocks registered with {@link #registerBlock}, sorted. */
+    List<String> registeredBlockIds();
+
     /** A defined item (of any mod), by full id. */
     Optional<ItemHandle> item(String id);
 

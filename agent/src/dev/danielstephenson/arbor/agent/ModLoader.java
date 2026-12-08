@@ -252,7 +252,7 @@ final class ModLoader {
         var scheduler = bus.scheduler().forMod(id);
         Path modData = dataDir.resolve(id);
         var network = bus.network(id);
-        var content = new VirtualItems(id, items, logger, bus.registeredItems(),
+        var content = new VirtualItems(id, items, logger, bus.registeredItems(), bus.registeredBlocks(),
                 experimental.getOrDefault(id, java.util.Set.of()).contains(VirtualItems.EXPERIMENTAL_REGISTRIES));
         var modServices = services.forMod(id);
         return new ModContext() {

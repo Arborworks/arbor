@@ -120,10 +120,7 @@ final class RegisteredItems {
      * description id ({@code item.<namespace>.<path>}, what {@code Item} builds from its registry key),
      * so a client shows "Hello gem" instead of the raw key. {@code language} is the new {@code ClientLanguage}.
      */
-    void patchLanguage(Object language) {
-        if (pending.isEmpty()) {
-            return;
-        }
+    void patchLanguage(Object language, java.util.function.Consumer<Map<String, String>> more) {
         try {
             java.lang.reflect.Field storage = language.getClass().getDeclaredField("storage");
             storage.setAccessible(true);
@@ -136,6 +133,7 @@ final class RegisteredItems {
                     merged.putIfAbsent("item." + id.replace(':', '.').replace('/', '.'), name);
                 }
             }
+            more.accept(merged);
             storage.set(language, merged);
         } catch (ReflectiveOperationException | RuntimeException e) {
             ModLoader.log("could not add item names to the language (the client shows raw keys): " + e);

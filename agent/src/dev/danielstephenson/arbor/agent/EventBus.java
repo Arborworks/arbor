@@ -63,6 +63,7 @@ final class EventBus implements ArborBridge.Sink {
     private final ModRegistry modRegistry = new ModRegistry();
     private final RegisteredItems registeredItems = new RegisteredItems();
     private final ItemStandIns standIns = new ItemStandIns(registeredItems);
+    private final RegisteredBlocks registeredBlocks = new RegisteredBlocks();
     private final ModsMenu modsMenu = new ModsMenu(modRegistry, client, network::serverMods, network::serverHasArbor);
 
     EventBus(CommandRegistry commands) {
@@ -96,7 +97,19 @@ final class EventBus implements ArborBridge.Sink {
         converters.put(HookPoint.JOIN_WORLD, (a, b) -> client.client(gameClient));
         converters.put(HookPoint.LEAVE_WORLD, (a, b) -> client.client(a));
         client.modsScreen(modsMenu::screen);
-        network.registry(registeredItems::ids, scheduler.forMod("arbor"));
+        network.registry(this::registryIds, scheduler.forMod("arbor"));
+    }
+
+    /** What a client must share with the server: the registered item ids, then {@code block <id>} per block. */
+    private List<String> registryIds() {
+        List<String> all = new java.util.ArrayList<>(registeredItems.ids());
+        registeredBlocks.ids().forEach(id -> all.add("block " + id));
+        return all;
+    }
+
+    /** Blocks mods register for real (EXPERIMENTAL); opened by the {@code registries_open} hook after the items. */
+    RegisteredBlocks registeredBlocks() {
+        return registeredBlocks;
     }
 
     /** Items mods register for real (design A1); opened by the {@code registries_open} hook. */
@@ -277,7 +290,7 @@ final class EventBus implements ArborBridge.Sink {
             }
             case HookPoint.CLIENT_LANGUAGE -> {
                 keys.patchLanguage(a);
-                registeredItems.patchLanguage(a);
+                registeredItems.patchLanguage(a, registeredBlocks::patchLanguage);
                 return null;
             }
             case HookPoint.SCREEN_INIT -> {
@@ -287,6 +300,7 @@ final class EventBus implements ArborBridge.Sink {
             case HookPoint.REGISTRIES_OPEN -> {
                 if (a instanceof Class<?> registries) {
                     registeredItems.open(registries);
+                    registeredBlocks.open(registries);
                 }
                 return null;
             }
