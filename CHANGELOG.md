@@ -7,11 +7,22 @@
   `events.onServerEmpty` (the last player left; not during shutdown), `server.stats()` (`ServerStats`: tps over 20
   ticks, mspt, players online/max, uptime seconds) and `server.playersOnline()`. The example mod logs each;
   `check.sh` proves them on a real server. `check.sh` also adds gson and DataFixerUpper to the verifier libs.
+- **Registered items are experimental:** a mod opts in with `experimental=registries` in
+  `arbor-mod.properties` (otherwise `registerItem` throws), and every registration logs that removing the mod
+  later deletes those items from worlds.
 - **Install and distribution:** `./gradlew dist` builds `build/dist/arbor-<version>.zip` (agent, bridge,
   example mods, `start-server.sh`/`.bat` with a Java 25 check and no EULA handling, `arbor-launcher-args.py`/`.ps1`
   that print the JVM argument for the official launcher, `README-INSTALL.md`, licence; reproducible, no game
   files). `check.sh` unit-tests the argument quoting and runs the unpacked zip's start script on the real
   server (path with a space); the real-client harness now takes its `-javaagent` argument from the same tool.
+- **Registered items (design A1, items only):** `content().registerItem(id, spec)` in `onLoad` adds a real entry to
+  the game's item registry on the server and on the client (new internal hook `registries_open`, the entry of
+  `BuiltInRegistries.freeze()`), so `/give @p mod:thing` works. The same mod and ids must be on both sides; a
+  server with registered items removes a player who lacks them with a readable message (`arbor/registry`
+  handshake, `-Darbor.registry.grace-ticks`). A vanilla client cannot hold such an item (it disconnects with a
+  decoder error); a world with registered items still loads on the plain game, which drops only the unknown
+  stacks with a warning. New example mod `hello-registry`. Blocks: analysis only, not built.
+  See docs/registries-phase0.md.
 - **Per-player sidebar:** `player.sidebar()` shows one player their own title and lines, by packets to that
   player's connection only (the shared scoreboard and other players are untouched). Clearing gives the slot
   back to `server.sidebar()` when that is showing. `server.sidebar()` works as before.

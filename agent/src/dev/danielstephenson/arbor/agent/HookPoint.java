@@ -143,6 +143,12 @@ public record HookPoint(String owner, String method, String descriptor, At at, S
     /** Internal, fired by the generated mod-screen class (not a hook table entry): its {@code init()} ran. */
     public static final String SCREEN_INIT = "screen_init";
 
+    /**
+     * Internal: {@code BuiltInRegistries.freeze()} is about to run (both sides): the one window in which
+     * the agent may register items; the subject is the {@code BuiltInRegistries} class (docs/registries-phase0.md).
+     */
+    public static final String REGISTRIES_OPEN = "registries_open";
+
     private static final String GAME_MODE = "net/minecraft/server/level/ServerPlayerGameMode";
 
 
@@ -160,6 +166,10 @@ public record HookPoint(String owner, String method, String descriptor, At at, S
 
     /** The hook table for Minecraft Java Edition 26.3, dedicated server. */
     public static final List<HookPoint> SERVER_26_3 = concat(NETWORK_26_3, List.of(
+            // BuiltInRegistries.freeze()V (private static, no arguments): runs once, after createContents()
+            // filled every registry and before they are frozen. The subject is the class constant (slot NONE).
+            new HookPoint("net/minecraft/core/registries/BuiltInRegistries", "freeze", "()V",
+                    At.ENTRY, REGISTRIES_OPEN, NONE),
             new HookPoint("net/minecraft/server/dedicated/DedicatedServer", "initServer", "()Z",
                     At.TRUE_RETURN, SERVER_STARTED, 0),
             new HookPoint("net/minecraft/server/MinecraftServer", "tickServer",
@@ -277,6 +287,10 @@ public record HookPoint(String owner, String method, String descriptor, At at, S
 
     /** The hook table for Minecraft Java Edition 26.3, client. */
     public static final List<HookPoint> CLIENT_26_3 = concat(NETWORK_26_3, List.of(
+            // BuiltInRegistries.freeze()V (private static, no arguments): runs once, after createContents()
+            // filled every registry and before they are frozen. The subject is the class constant (slot NONE).
+            new HookPoint("net/minecraft/core/registries/BuiltInRegistries", "freeze", "()V",
+                    At.ENTRY, REGISTRIES_OPEN, NONE),
             new HookPoint("net/minecraft/client/Minecraft", "onGameLoadFinished",
                     "(Lnet/minecraft/client/GameLoadCookie;)V", At.ENTRY, CLIENT_STARTED, 0),
             new HookPoint("net/minecraft/client/gui/screens/TitleScreen", "init", "()V",

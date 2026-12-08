@@ -25,7 +25,7 @@ agent reads the game version and only hooks versions it knows (26.4 gets its own
   display (Xvfb, Mesa software OpenGL), joins it to the test server and waits for the proof lines;
   `scripts/client-steps-keys-screens.sh` drives keys, the mod screen and rebinding with xdotool, and
   `scripts/client-steps-mods-screen.sh` the Mods button and screen, config screens, HUD anchors and join/leave events.
-- Virtual items (design A0, [docs/design-registries.md](docs/design-registries.md)): a mod defines an item backed by a vanilla stand-in item (name, lore, `item_model`, stack size) and gives it to players; nothing is registered, a vanilla client holds it, and a world stays valid without the mod. Proven on a real server including mod removal ([phase 0 findings](docs/registries-phase0.md)). Virtual blocks are next.
+- Virtual items (design A0, [docs/design-registries.md](docs/design-registries.md)): a mod defines an item backed by a vanilla stand-in item (name, lore, `item_model`, stack size) and gives it to players; nothing is registered, a vanilla client holds it, and a world stays valid without the mod. Proven on a real server including mod removal ([phase 0 findings](docs/registries-phase0.md)). Virtual blocks are next. Items can also be **registered for real** (`registerItem`: a new entry in the game's item registry on server and client, `/give` works; an Arbor client with the same mod is required, and removing the mod drops those stacks while the world still loads; see [phase 2-4](docs/registries-phase0.md)).
   A model is optional: without one the item looks like its stand-in; with one, servers should push
   their resource pack (clients without it see the missing-model texture; docs/hooks.md, "Virtual items").
 

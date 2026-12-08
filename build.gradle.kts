@@ -47,6 +47,7 @@ val jars by tasks.registering(Sync::class) {
     from(project(":agent").tasks.named("jar"))
     from(project(":example-mod").tasks.named("jar"))
     from(project(":example-client-mod").tasks.named("jar"))
+    from(project(":example-registry").tasks.named("jar"))
     from(project(":mods:playtest-probe").tasks.named("jar"))
     into(layout.buildDirectory.dir("jars"))
 }

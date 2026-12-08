@@ -1,6 +1,6 @@
 # Design: registries, blocks and items (Minecraft Java Edition 26.3)
 
-Status: design; **phase 0 for items done and phase 1a (A0 virtual items) implemented** (`docs/registries-phase0.md`; blocks, 1b onward and the rest of phase 0 are not started). Target: the official, unmodified 26.3 jars loaded
+Status: design; **phase 0 for items done, phase 1a (A0 virtual items) implemented, and registered items (A1, items only, server and client) implemented and proven in lane R** (`docs/registries-phase0.md`, "Phase 2-4"; blocks analysis only) (`docs/registries-phase0.md`; blocks, 1b onward and the rest of phase 0 are not started). Target: the official, unmodified 26.3 jars loaded
 through the Arbor agent (`docs/hooks.md`). Game claims were checked with `javap` on the 26.3 jars
 unless marked **UNVERIFIED**. Class and method names only; no game code. Section 10 lists sources.
 

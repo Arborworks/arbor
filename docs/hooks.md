@@ -413,6 +413,7 @@ for ids in its own namespace (`arbor:<channel>/<session>-<n>`) and writes them w
 
 | Event | Class | Method | Where | Subject |
 |-------|-------|--------|-------|---------|
+| `registries_open` (internal) | `net.minecraft.core.registries.BuiltInRegistries` (server and client jars, identical) | `freeze()V` (private static, no arguments; `bootStrap()` = `createContents()`, `freeze()`, `validate(REGISTRY)`) | method entry: every registry is filled, none is frozen yet | none: the **hooked class as a class constant** (`HookPoint.NONE` as the subject slot), whose loader reaches the game classes. The agent registers mod items here (`Item$Properties`, `Item(Properties)`, `Registry.register`), once. Verified by javap -c on both jars, TransformCheck on both, and a real run (item id 1658) |
 | `payload_decoded` (internal) | `DiscardedPayload` | `lambda$codec$1(ILnet/minecraft/resources/Identifier;Lnet/minecraft/network/FriendlyByteBuf;)L...DiscardedPayload;` (the decoder of `DiscardedPayload.codec(id, max)`) | before its `invokevirtual FriendlyByteBuf.skipBytes` (after the `readableBytes <= max` check), so the bytes are still readable | locals 1 (`Identifier`) and 2 (`FriendlyByteBuf`) |
 | `payload_encode` (internal) | `DiscardedPayload` | `lambda$codec$0(L...DiscardedPayload;Lnet/minecraft/network/FriendlyByteBuf;)V` (the encoder; vanilla: a bare `return`) | method entry | locals 0 and 1 |
 | `payload_to_server` (internal) | `net.minecraft.server.network.ServerGamePacketListenerImpl` (play) and `ServerCommonPacketListenerImpl` (configuration) | `handleCustomPayload(ServerboundCustomPayloadPacket)V` (both a bare `return` in 26.3; the play class overrides the common one) | method entry | `this` and local 1 |
@@ -450,3 +451,19 @@ No hook: read on demand from `MinecraftServer` (all public, `javap -p`): `getAve
 100 tick times; `mspt`), `getTickTimesNanos()` (the 100-entry ring, `long[]`) with `getTickCount()` (the newest 20
 entries give `tps = min(tickrate, 1000 / max(mean ms, 1000 / tickrate))`), `tickRateManager().tickrate()`,
 `getPlayerList().getPlayerCount()` / `getMaxPlayers()`. Uptime is counted by Arbor from `server_started`.
+
+## Registered items (design A1)
+
+**Experimental, opt-in.** A mod must put `experimental=registries` in its `arbor-mod.properties`; without it
+`registerItem` throws. Each registration logs a WARN: **if the mod is later removed, the plain game deletes
+those items from the world on its next save** (it loads the world, drops the unknown stacks, and warns).
+Virtual items (`content().item`) do not have this problem; prefer them unless a real registry entry is needed.
+
+Mods call `context.content().registerItem(id, spec)` in `onLoad`; the agent registers them at `registries_open`,
+sorted by id, on whichever side the mod loads on. Game names (javap, both jars): `Item$Properties.<init>/setId/
+stacksTo`, `Item.<init>(Item$Properties)`, `ResourceKey.create`, `Registries.ITEM`, `Registry.register(Registry,
+ResourceKey, Object)`, `MappedRegistry.getId`, `ClientLanguage.storage` (item name translations). The
+`arbor/registry` payload (server sends the sorted id list on join, the client answers with its own) lets the server
+remove a player who lacks the same items; `-Darbor.registry.grace-ticks=N` sets the wait (default 100, `<= 0` off),
+removal is `ServerGamePacketListenerImpl.disconnect(Component)` (public, inherited from
+`ServerCommonPacketListenerImpl`). Findings and runs: `docs/registries-phase0.md`, "Phase 2-4".
