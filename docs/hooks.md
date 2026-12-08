@@ -200,6 +200,14 @@ reflection; all names read with javap from the 26.3 server jar (details and how 
 | `ItemSpec.maxStack` | `DataComponents.MAX_STACK_SIZE` (Integer) |
 | give | `Player.getInventory()`, `Inventory.placeItemBackInInventory(ItemStack, Prediction)` with `Prediction.SERVER_ONLY` |
 
+**Models are optional (owner decision, 2026-12-07).** `ItemSpec.model` points at a model in a resource
+pack. A client without that pack (the player declined it, or the server pushes none), and every client
+after the mod is removed while stacks keep their `item_model`, draws the game's missing-model texture;
+the item data stays valid either way. So: a server that uses models should push its pack
+(`resource-pack` in server.properties; the real-client check does, see `scripts/run-test-client.sh`), and a
+mod may leave `model` unset, so the item looks like its stand-in (with its name and lore) for everyone.
+Arbor does not rewrite stacks per player.
+
 `Scheduler` and `DataStore` use no game code: the scheduler runs from `server_tick`; data lives in
 `arbor-data/<mod id>/server.properties` and `arbor-data/<mod id>/players/<uuid>.properties`
 next to `mods/`, written through a temporary file and an atomic rename.

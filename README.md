@@ -26,6 +26,8 @@ agent reads the game version and only hooks versions it knows (26.4 gets its own
   `scripts/client-steps-keys-screens.sh` drives keys, the mod screen and rebinding with xdotool, and
   `scripts/client-steps-mods-screen.sh` the Mods button and screen, config screens, HUD anchors and join/leave events.
 - Virtual items (design A0, [docs/design-registries.md](docs/design-registries.md)): a mod defines an item backed by a vanilla stand-in item (name, lore, `item_model`, stack size) and gives it to players; nothing is registered, a vanilla client holds it, and a world stays valid without the mod. Proven on a real server including mod removal ([phase 0 findings](docs/registries-phase0.md)). Virtual blocks are next.
+  A model is optional: without one the item looks like its stand-in; with one, servers should push
+  their resource pack (clients without it see the missing-model texture; docs/hooks.md, "Virtual items").
 
 - Showcase, all of it at once on the real client and server (`scripts/client-steps-keys-screens.sh`):
   key G on the client asks the server for a ruby over the network; the server mod gives the virtual
