@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Ready for a public repo: CONTRIBUTING.md (clean room, running `check.sh` with your own game files and EULA
+  file, save safety), the Arborworks logo (CC0) in the README, and no links to private tooling.
 - **Install and distribution:** `./gradlew dist` builds `build/dist/arbor-<version>.zip` (agent, bridge,
   example mods, `start-server.sh`/`.bat` with a Java 25 check and no EULA handling, `arbor-launcher-args.py`/`.ps1`
   that print the JVM argument for the official launcher, `README-INSTALL.md`, licence; reproducible, no game

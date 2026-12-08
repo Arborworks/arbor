@@ -12,7 +12,7 @@
 #   MC_SERVER_LIBS       every jar under $ARBOR_DL/brig          (verifier lookups only)
 #   MC_CLIENT_JAR        $ARBOR_DL/client/client.jar             (optional)
 #   MC_CLIENT_LIBS       $ARBOR_DL/client/libs/*.jar             (optional)
-# EULA: the server only starts if eula=true is in $ARBOR_EULA_FILE (the owner's accepted file,
+# EULA: the server only starts if eula=true is in $ARBOR_EULA_FILE (a file you accepted,
 # default /root/scratch/arbor-server/eula.txt) or ARBOR_ACCEPT_EULA=true is set.
 # ARBOR_SKIP_SERVER=1 stops after the offline checks. Then the REAL client (scripts/run-test-client.sh,
 # Xvfb + software OpenGL, offline user ArborDev) runs if its natives and assets were fetched
