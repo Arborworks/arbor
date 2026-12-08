@@ -78,8 +78,8 @@ echo "give ArborBot minecraft:stone 7" >&3
 echo 'setblock 0 -60 0 minecraft:chest{Items:[{Slot:0,id:"hello-registry:gem",count:2},{Slot:1,id:"minecraft:gold_ingot",count:4},{Slot:2,id:"minecraft:shulker_box",count:1,components:{"minecraft:container":[{slot:0,item:{id:"hello-registry:gem",count:5}}]}}]}' >&3
 echo 'setblock 8 -60 8 minecraft:barrel{Items:[{Slot:0,id:"hello-registry:gem",count:1}]}' >&3
 echo 'give ArborBot minecraft:shulker_box[container=[{slot:0,item:{id:"hello-registry:gem",count:1}},{slot:1,item:{id:"minecraft:gold_ingot",count:3}}]] 1' >&3
-echo 'summon minecraft:item 5 -60 5 {Item:{id:"hello-registry:gem",count:1},Tags:["gemdrop"]}' >&3
-echo 'summon minecraft:item 6 -60 5 {Item:{id:"minecraft:apple",count:1},Tags:["applekeep"]}' >&3
+echo 'summon minecraft:item 5 -60 5 {Item:{id:"hello-registry:gem",count:1},Age:-32768s,Tags:["gemdrop"]}' >&3
+echo 'summon minecraft:item 6 -60 5 {Item:{id:"minecraft:apple",count:1},Age:-32768s,Tags:["applekeep"]}' >&3
 echo "gem ArborBot" >&3
 wait_for 'gave 1 x hello-registry:gem (registered item) to ArborBot' 30
 # the registered block, with vanilla neighbours in the same section (EXPERIMENTAL; "Phase 0 for blocks")
