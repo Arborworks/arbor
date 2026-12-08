@@ -15,6 +15,7 @@ import dev.danielstephenson.arbor.api.ModContext;
 import dev.danielstephenson.arbor.api.ModLogger;
 import dev.danielstephenson.arbor.api.Player;
 import dev.danielstephenson.arbor.api.Scheduler;
+import dev.danielstephenson.arbor.api.ServerStats;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
@@ -320,6 +321,22 @@ public final class HelloArbor implements ArborMod {
             log.info("sidebar cleared");
         });
         playerSidebars(context);
+        serverFacts(context);
+    }
+
+    /** Round 4 hooks: world saves, advancements, server stats, the empty server. {@code /arborstats} prints the stats. */
+    private static void serverFacts(ModContext context) {
+        ModLogger log = context.logger();
+        Events events = context.events();
+        events.onWorldSaved(e -> log.info("world saved (shutdown: " + e.shutdown() + ")"));
+        events.onAdvancement(e -> log.info(e.player().name() + " earned advancement " + e.advancementId()
+                + " (title \"" + e.title() + "\")"));
+        events.onServerEmpty(server -> log.info("server empty (online: " + server.playersOnline() + ")"));
+        context.commands().command("arborstats").executes(sender -> {
+            ServerStats st = context.server().stats();
+            log.info(String.format(Locale.ROOT, "stats: tps %.2f, mspt %.2f, players %d/%d, uptime %d s",
+                    st.tps(), st.mspt(), st.playersOnline(), st.playersMax(), st.uptimeSeconds()));
+        });
     }
 
     /** Per-player sidebar: {@code /arborpside <player> <text>} and {@code /arborpsideoff <player>}. */

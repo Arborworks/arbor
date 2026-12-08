@@ -115,6 +115,12 @@ public record HookPoint(String owner, String method, String descriptor, At at, S
     public static final String BEFORE_CONTAINER_OPEN = "before_container_open";
     /** A menu was built and its screen packet sent, just before {@code initMenu}. */
     public static final String CONTAINER_OPEN = "container_open";
+    /** A full world save finished ({@code DedicatedServer.saveAllChunks}, before its save-completed notification). */
+    public static final String WORLD_SAVED = "world_saved";
+    /** A player's advancement became done ({@code PlayerAdvancements.award}, before the rewards are granted). */
+    public static final String ADVANCEMENT = "advancement";
+    /** Internal, fired by the agent one tick after the last player left. */
+    public static final String SERVER_EMPTY = "server_empty";
     /** Internal, fired by the agent from the server tick: players whose block position changed. */
     public static final String PLAYER_MOVED = "player_moved";
     /** Internal: a new command tree exists (server start and /reload); the agent registers commands. */
@@ -311,6 +317,17 @@ public record HookPoint(String owner, String method, String descriptor, At at, S
             new HookPoint("net/minecraft/server/level/ServerPlayer", "openMenu",
                     "(Lnet/minecraft/world/MenuProvider;)Ljava/util/OptionalInt;", At.BEFORE_CALL,
                     CONTAINER_OPEN, 0, 2, "initMenu"),
+            // DedicatedServer.saveAllChunks(ZZZ)Z (overrides MinecraftServer's; saveEverything, /save-all and
+            // stopServer all call it virtually): it wraps super.saveAllChunks between the notification
+            // manager's serverSaveStarted and serverSaveCompleted; the hook is before the second call.
+            new HookPoint("net/minecraft/server/dedicated/DedicatedServer", "saveAllChunks", "(ZZZ)Z",
+                    At.BEFORE_CALL, WORLD_SAVED, 0, NONE,
+                    "net/minecraft/server/notifications/NotificationManager.serverSaveCompleted"),
+            // PlayerAdvancements.award(AdvancementHolder=1, String criterion): the one call to
+            // AdvancementRewards.grant sits inside "was not done, is done now", so it runs once per advancement.
+            new HookPoint("net/minecraft/server/PlayerAdvancements", "award",
+                    "(Lnet/minecraft/advancements/AdvancementHolder;Ljava/lang/String;)Z",
+                    At.BEFORE_CALL, ADVANCEMENT, 0, 1, "net/minecraft/advancements/AdvancementRewards.grant"),
             new HookPoint("net/minecraft/commands/Commands", "<init>",
                     "(Lnet/minecraft/commands/Commands$CommandSelection;Lnet/minecraft/commands/CommandBuildContext;)V",
                     At.VOID_RETURN, COMMANDS_CREATED, 0),

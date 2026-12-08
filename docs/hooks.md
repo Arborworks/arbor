@@ -47,6 +47,9 @@ A release candidate may be dry-run but is never listed as supported.
 | `before_container_open` (cancellable) | `net.minecraft.server.level.ServerPlayer` | `openMenu(MenuProvider)OptionalInt` | method entry: `if (ArborBridge.cancel(...)) return OptionalInt.empty();` | `this` and local 1 (`MenuProvider`; `getDisplayName().getString()` is the title, `getBlockPos()` exists when it is a `BlockEntity`) |
 | `container_open` | `net.minecraft.server.level.ServerPlayer` | `openMenu(MenuProvider)OptionalInt` | before its call to `initMenu(AbstractContainerMenu)`, after `ClientboundOpenScreenPacket` was sent | `this` and local 2 (the menu; `getType()` looked up in `BuiltInRegistries.MENU`); the provider is the one seen by `before_container_open` |
 | `player_moved` (internal, no hook) | `MinecraftServer.tickServer` (`server_tick`) | none: the agent reads `getPlayerList().getPlayers()` locations every 5th tick | from the tick | per player whose block position or dimension differs from the last look; see Server reach |
+| `world_saved` | `net.minecraft.server.dedicated.DedicatedServer` | `saveAllChunks(ZZZ)Z` (overrides `MinecraftServer.saveAllChunks`; `saveEverything` (autosave, `/save-all`) and `stopServer` call it virtually) | before its call to `NotificationManager.serverSaveCompleted()`, i.e. after `super.saveAllChunks` returned | `this`; the agent adds `shutdown` = "`server_stopping` already fired" |
+| `advancement` | `net.minecraft.server.PlayerAdvancements` | `award(AdvancementHolder, String)Z` | before its one call to `AdvancementRewards.grant(ServerPlayer)`, which only runs when the advancement was not done and is done now (once per completion, not per criterion) | `this` (its private `player` field, read by reflection) and local 1 (`AdvancementHolder.id()`; the title is `value().display()` -> `DisplayInfo.title().getString()`, empty without a display) |
+| `server_empty` (internal, no hook) | `PlayerList.remove` (`player_left`) | none: after `player_left`, if at most one player is listed, the agent checks the list again one tick later | scheduler | fires only when the list is empty then and the server is not stopping |
 | `commands_created` (internal) | `net.minecraft.commands.Commands` | `<init>(Commands$CommandSelection, CommandBuildContext)V` | before its `return` | `this`; the agent adds mod commands to `getDispatcher()` |
 
 New hook kinds for these: `CANCEL_ENTRY_FLOAT` (cancellable, with a float parameter: `ArborBridge.cancelWithAmount`)
@@ -441,6 +444,13 @@ ping, pong shown on the HUD); the scripted vanilla-protocol bot is never taken f
 Why the bootstrap class path: the bundler creates the game's `URLClassLoader` with parent =
 the system loader's parent (the platform loader), so the agent jar on the application class path
 is invisible to game classes.
+
+## Server statistics (`server.stats()`)
+
+No hook: read on demand from `MinecraftServer` (all public, `javap -p`): `getAverageTickTimeNanos()` (mean of the last
+100 tick times; `mspt`), `getTickTimesNanos()` (the 100-entry ring, `long[]`) with `getTickCount()` (the newest 20
+entries give `tps = min(tickrate, 1000 / max(mean ms, 1000 / tickrate))`), `tickRateManager().tickrate()`,
+`getPlayerList().getPlayerCount()` / `getMaxPlayers()`. Uptime is counted by Arbor from `server_started`.
 
 ## Registered items (design A1)
 

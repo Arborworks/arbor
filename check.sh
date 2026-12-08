@@ -30,8 +30,8 @@ if [ -z "${MC_SERVER_LIBS:-}" ] && [ -d "$DL/brig" ]; then
 fi
 # fastutil (LivingEntity's frames mention its maps; the bundler jar carries it, the client libs have a copy)
 MC_SERVER_LIBS="${MC_SERVER_LIBS:-} $(ls "$DL"/client/libs/fastutil-*.jar 2>/dev/null | tr '\n' ' ')"
-# DataFixerUpper (the ItemStack codec hooks mention com.mojang.datafixers.kinds.App; same: bundler jar carries it)
-MC_SERVER_LIBS="${MC_SERVER_LIBS:-} $(ls "$DL"/client/libs/datafixerupper-*.jar 2>/dev/null | tr '\n' ' ')"
+# gson and DataFixerUpper (PlayerAdvancements frames mention JsonIOException, DynamicOps; the ItemStack codec hooks mention App; same copies from the client libs)
+MC_SERVER_LIBS="${MC_SERVER_LIBS:-} $(ls "$DL"/client/libs/{gson,datafixerupper}-*.jar 2>/dev/null | tr '\n' ' ')"
 export MC_SERVER_LIBS="${MC_SERVER_LIBS:-}"
 if [ -z "${MC_CLIENT_JAR:-}" ] && [ -f "$DL/client/client.jar" ]; then
   export MC_CLIENT_JAR="$DL/client/client.jar"

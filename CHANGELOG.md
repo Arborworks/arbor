@@ -9,6 +9,11 @@
   section` ERROR per affected section and turns **only the unknown block into air** (neighbours, containers and
   terrain kept); the next save makes that permanent. A vanilla client is disconnected (decode error on the block
   update). `docs/registries-phase0.md`, "Phase 0 for blocks". No block entities, shapes or sounds; no loot table.
+- **Server hooks for dsh-link:** `events.onWorldSaved` (once per full save: autosave, `/save-all`, the save on stop
+  with `shutdown() == true`), `events.onAdvancement` (player, advancement id, title; once when it becomes done),
+  `events.onServerEmpty` (the last player left; not during shutdown), `server.stats()` (`ServerStats`: tps over 20
+  ticks, mspt, players online/max, uptime seconds) and `server.playersOnline()`. The example mod logs each;
+  `check.sh` proves them on a real server. `check.sh` also adds gson and DataFixerUpper to the verifier libs.
 - Ready for a public repo: CONTRIBUTING.md (clean room, running `check.sh` with your own game files and EULA
   file, save safety), the Arborworks logo (CC0) in the README, and no links to private tooling.
 - **Releases:** `.github/workflows/release.yml` builds and publishes a GitHub release when a `v*` tag is pushed,
