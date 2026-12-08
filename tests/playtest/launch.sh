@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
 # Started by playtester (profile.json). Builds a fresh server folder under the session's data
-# directory, starts the official 26.3 server with the mc-lathe agent and its OWN Swing window (no
+# directory, starts the official 26.3 server with the arbor agent and its OWN Swing window (no
 # `nogui`), and, once the server has started, joins scripts/join_bot.py as the player.
 # Loopback only (127.0.0.1), offline mode, a fresh flat world per session. Stops its own bot and
 # server (by PID) when playtester stops it.
 #
 #   launch.sh --data-dir DIR [--playtest-out DIR]
 #
-# Environment: MC_SERVER_JAR (default /root/scratch/mc-lathe-dl/jar/server.jar), JAVA_HOME (a JDK 25),
-# MC_LATHE_PORT (default 25591; refused if in use), MC_LATHE_EULA_FILE (the owner's accepted eula.txt),
-# MC_LATHE_BOT_SECONDS (how long the bot stays, default 150). The game jar is never copied into the repo.
+# Environment: MC_SERVER_JAR (default /root/scratch/arbor-dl/jar/server.jar), JAVA_HOME (a JDK 25),
+# ARBOR_PORT (default 25591; refused if in use), ARBOR_EULA_FILE (the owner's accepted eula.txt),
+# ARBOR_BOT_SECONDS (how long the bot stays, default 150). The game jar is never copied into the repo.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 DATA="" OUT=""
@@ -22,31 +22,31 @@ while [ $# -gt 0 ]; do
 done
 [ -n "$DATA" ] || { echo "launch.sh: --data-dir is required" >&2; exit 2; }
 JAVA_HOME="${JAVA_HOME:-/root/scratch/jdk25/jdk-25.0.5.1+2}"
-JAR="${MC_SERVER_JAR:-/root/scratch/mc-lathe-dl/jar/server.jar}"
-PORT="${MC_LATHE_PORT:-25591}"
-EULA_FILE="${MC_LATHE_EULA_FILE:-/root/scratch/mc-lathe-server/eula.txt}"
-BOT_SECONDS="${MC_LATHE_BOT_SECONDS:-150}"
+JAR="${MC_SERVER_JAR:-/root/scratch/arbor-dl/jar/server.jar}"
+PORT="${ARBOR_PORT:-25591}"
+EULA_FILE="${ARBOR_EULA_FILE:-/root/scratch/arbor-server/eula.txt}"
+BOT_SECONDS="${ARBOR_BOT_SECONDS:-150}"
 
 [ -f "$JAR" ] || { echo "no server jar at $JAR (set MC_SERVER_JAR)" >&2; exit 1; }
 if ss -ltn | awk '{print $4}' | grep -q ":$PORT\$"; then
-  echo "port $PORT is in use; set MC_LATHE_PORT" >&2; exit 1
+  echo "port $PORT is in use; set ARBOR_PORT" >&2; exit 1
 fi
 grep -qs '^eula=true' "$EULA_FILE" || { echo "EULA not accepted in $EULA_FILE; owner decision (see README)" >&2; exit 2; }
-for j in mc-lathe-agent hello-lathe playtest-probe; do
+for j in arbor-agent hello-arbor playtest-probe; do
   [ -f "$ROOT/build/jars/$j.jar" ] || { echo "missing build/jars/$j.jar; run ./gradlew jars" >&2; exit 1; }
 done
 
 SERVER="$DATA/server"
 rm -rf "$SERVER"
 mkdir -p "$SERVER/mods" "$SERVER/config"
-cp "$ROOT/build/jars/hello-lathe.jar" "$ROOT/build/jars/playtest-probe.jar" "$SERVER/mods/"
+cp "$ROOT/build/jars/hello-arbor.jar" "$ROOT/build/jars/playtest-probe.jar" "$SERVER/mods/"
 cp "$EULA_FILE" "$SERVER/eula.txt"
 # Same config and server.properties as scripts/run-test-server.sh in bot mode.
-printf 'greeting=Hi there\nreport-every-seconds=30\nprotect-at-or-below-y=-62\ndeny-place-at-or-above-y=-60\n' > "$SERVER/config/hello-lathe.properties"
+printf 'greeting=Hi there\nreport-every-seconds=30\nprotect-at-or-below-y=-62\ndeny-place-at-or-above-y=-60\n' > "$SERVER/config/hello-arbor.properties"
 cat > "$SERVER/server.properties" <<PROPS
 server-ip=127.0.0.1
 server-port=$PORT
-motd=mc-lathe test server (local only)
+motd=arbor test server (local only)
 enable-query=false
 enable-rcon=false
 online-mode=false
@@ -62,7 +62,7 @@ simulation-distance=4
 PROPS
 
 PROBE_OPT=()
-[ -z "$OUT" ] || PROBE_OPT=("-Dmclathe.playtest.out=$OUT")
+[ -z "$OUT" ] || PROBE_OPT=("-Darbor.playtest.out=$OUT")
 SERVER_PID="" BOT_PID="" XEV_PID="" KEEPER_PID=""
 cleanup() {
   trap - TERM INT EXIT
@@ -79,7 +79,7 @@ trap 'cleanup; exit 0' TERM INT
 trap cleanup EXIT
 
 cd "$SERVER"
-"$JAVA_HOME/bin/java" -Xmx2G "${PROBE_OPT[@]}" -javaagent:"$ROOT/build/jars/mc-lathe-agent.jar=mods" \
+"$JAVA_HOME/bin/java" -Xmx2G "${PROBE_OPT[@]}" -javaagent:"$ROOT/build/jars/arbor-agent.jar=mods" \
   -jar "$JAR" < /dev/null > server.log 2>&1 &
 SERVER_PID=$!
 
@@ -108,6 +108,6 @@ if [ -n "${DISPLAY:-}" ] && command -v xev >/dev/null && command -v xdotool >/de
 fi
 # The bot waits a second before its /back, so the probe (sampling once a tick) always sees it in the Nether.
 # It places its block 15 s after joining: the smoke gives it stone before that.
-LATHE_BOT_PLACE_AFTER="${LATHE_BOT_PLACE_AFTER:-15}" LATHE_BOT_HOME_DELAY="${LATHE_BOT_HOME_DELAY:-1}" python3 -I "$ROOT/scripts/join_bot.py" "$PORT" LatheBot "$BOT_SECONDS" --act --place --mark --back > bot.log 2>&1 &
+ARBOR_BOT_PLACE_AFTER="${ARBOR_BOT_PLACE_AFTER:-15}" ARBOR_BOT_HOME_DELAY="${ARBOR_BOT_HOME_DELAY:-1}" python3 -I "$ROOT/scripts/join_bot.py" "$PORT" ArborBot "$BOT_SECONDS" --act --place --mark --back > bot.log 2>&1 &
 BOT_PID=$!
 wait "$SERVER_PID"

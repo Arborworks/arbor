@@ -1,15 +1,15 @@
 {
-  "name": "mc-lathe",
-  "title": "mc-lathe test server",
-  "description": "a loopback Minecraft 26.3 dedicated server running the mc-lathe agent and mods, seen through the server's own Swing window, with a scripted bot as the player",
-  "repository": "danielstephenson/mc-lathe",
+  "name": "arbor",
+  "title": "arbor test server",
+  "description": "a loopback Minecraft 26.3 dedicated server running the arbor agent and mods, seen through the server's own Swing window, with a scripted bot as the player",
+  "repository": "danielstephenson/arbor",
   "driver": "x11",
   "build": {
     "command": "./gradlew -q jars",
     "requires": [
       "java"
     ],
-    "artifact": "{game_dir}/build/jars/mc-lathe-agent.jar"
+    "artifact": "{game_dir}/build/jars/arbor-agent.jar"
   },
   "launch": {
     "command": [
@@ -45,7 +45,7 @@
     "This crash report has been saved",
     "server exited early"
   ],
-  "process_name": "mc-lathe-agent.jar",
+  "process_name": "arbor-agent.jar",
   "agent_notes": "profile.md",
   "cheats": "Console commands typed into the server window run as the server console (operator level 4); use them only when the goal says so.",
   "smoke": {
@@ -75,7 +75,7 @@
       ],
       [
         "type",
-        "give LatheBot minecraft:stone 4"
+        "give ArborBot minecraft:stone 4"
       ],
       [
         "key",
@@ -92,7 +92,7 @@
       ],
       [
         "type",
-        "execute in minecraft:the_nether run tp LatheBot 8 100 8"
+        "execute in minecraft:the_nether run tp ArborBot 8 100 8"
       ],
       [
         "shot",

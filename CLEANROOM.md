@@ -1,6 +1,6 @@
 # Clean room
 
-mc-lathe is written without reading any other Minecraft modding project's code or docs.
+Arbor is written without reading any other Minecraft modding project's code or docs.
 
 ## Allowed sources
 
@@ -40,7 +40,7 @@ every game name used here was read from the 26.3 jar itself (see docs/hooks.md).
 | 2026-12-07 | Server slice 2 hook names (`useItemOn`, `destroyBlock`, `broadcastChatMessage`, `Commands.<init>`), Brigadier 1.3.11 method names (library bundled in the server jar), and the play-packet field layouts used by the test bot (chat, chat command, use item on, player action, player position, accept teleportation, player loaded): each from the class's `STREAM_CODEC` / `write` bytecode and `BlockPos` packing constants | `javap -c` on the jars |
 | 2026-12-07 | 26.3's `ServerboundAcceptTeleportationPacket` carries id + x/y/z doubles + yRot/xRot floats (not just the id): found when the server rejected an id-only packet, then read from its codec | server log + `javap -c` |
 | 2026-12-07 | Client jar sha1 `e877b6a07acd633fb3bb475002175cec036e7b87` (matches the 26.3 version JSON); client hook names; 55 client library jars downloaded and sha1-checked, used only so the verifier can resolve the class hierarchy (kept in /root/scratch, never in the repo) | Mojang manifest + `javap` |
-| 2026-12-07 | Real server run: all 8 server hooks applied and fired (incl. block use/break, chat, /lathe, /hello, config file); client hooks proven offline (TransformCheck + DispatchSmokeTest) only | `scripts/run-test-server.sh`, `build.sh` |
+| 2026-12-07 | Real server run: all 8 server hooks applied and fired (incl. block use/break, chat, /arbor, /hello, config file); client hooks proven offline (TransformCheck + DispatchSmokeTest) only | `scripts/run-test-server.sh`, `build.sh` |
 | 2026-12-07 | Slice 3 command API: Brigadier 1.3.11 `then`/`requires`/`getArgument`/`StringArgumentType`/`IntegerArgumentType`; the game's `Commands.argument`, `Commands.hasPermission(PermissionCheck)` + `LEVEL_*` constants, `PermissionProviderCheck implements Predicate`, `CommandSourceStack.permissions()` (a `PermissionSet`, no int level in 26.3), `EntityArgument.player/getPlayer` | `javap -p` on the server jar and the bundled Brigadier jar |
 | 2026-12-07 | Cancellable hooks: refusal paths of `ServerPlayerGameMode.destroyBlock` (`canDestroyBlock` false -> `iconst_0; ireturn`), `destroyAndAck` (false -> `ClientboundBlockUpdatePacket` with the real state), `tick()` (result popped), and `ServerGamePacketListenerImpl.broadcastChatMessage` (sole caller `lambda$handleChat$1`); injected code checked with javap on the transformed classes | `javap -c` on the jar |
 | 2026-12-07 | Client HUD: 26.3's two-phase GUI (`Gui.extractRenderState` -> `Hud.extractRenderState(GuiGraphicsExtractor, DeltaTracker)` -> renderer), the early return on `LevelLoadingScreen`, the `isHidden` (F1) branches, `Hud.getFont()`, `Font.lineHeight`, `GuiGraphicsExtractor.text(Font, String, int, int, int, boolean)`, `guiWidth/guiHeight` | `javap -p` / `javap -c` on the client jar |

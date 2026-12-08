@@ -17,13 +17,13 @@ dependencies {
 tasks.named<JavaCompile>("compileJava25Java") { options.release.set(25) }
 
 tasks.jar {
-    archiveFileName.set("mc-lathe-agent.jar")
+    archiveFileName.set("arbor-agent.jar")
     from(java25.output)
     from(project(":api").sourceSets.main.get().output)
     manifest {
         attributes(
-            "Premain-Class" to "dev.danielstephenson.mclathe.agent.LatheAgent",
-            "Boot-Class-Path" to "mc-lathe-bridge.jar",
+            "Premain-Class" to "dev.danielstephenson.arbor.agent.ArborAgent",
+            "Boot-Class-Path" to "arbor-bridge.jar",
         )
     }
 }

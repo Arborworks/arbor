@@ -1,7 +1,7 @@
 # Design: registries, blocks and items (Minecraft Java Edition 26.3)
 
 Status: design only, nothing is implemented. Target: the official, unmodified 26.3 jars loaded
-through the mc-lathe agent (`docs/hooks.md`). Game claims were checked with `javap` on the 26.3 jars
+through the Arbor agent (`docs/hooks.md`). Game claims were checked with `javap` on the 26.3 jars
 unless marked **UNVERIFIED**. Class and method names only; no game code. Section 10 lists sources.
 
 Goal: let a mod add blocks and items with the smallest possible risk to a world save. Breaking
@@ -104,8 +104,8 @@ menus, advancements, command argument types). Nothing in the vanilla flow checks
 ```mermaid
 sequenceDiagram
     participant C as Client
-    participant S as Server (mc-lathe)
-    Note over S: Bootstrap: Blocks/Items, (A1/B only: mc-lathe registers), freeze
+    participant S as Server (arbor)
+    Note over S: Bootstrap: Blocks/Items, (A1/B only: arbor registers), freeze
     C->>S: handshake + login
     S->>C: login custom query (handshake, B only; vanilla answer UNVERIFIED)
     Note over S,C: configuration
@@ -124,15 +124,15 @@ sequenceDiagram
 ## 3. Can a vanilla client join a server with a modded block or item?
 
 Yes, with **approach A0 (registry-less virtual blocks and items)**. Not with real new entries, which
-need an mc-lathe client (approach B, a separate project).
+need an Arbor client (approach B, a separate project).
 
 ### A0: registry-less virtual blocks and items (recommended for v1)
 
 Add **nothing** to `BLOCK` or `ITEM`. A "mod block" is an ordinary vanilla block state in the world
-plus an identity record kept by mc-lathe; a "mod item" is an ordinary vanilla item stack with
+plus an identity record kept by Arbor; a "mod item" is an ordinary vanilla item stack with
 components.
 
-- **Blocks.** The world contains the stand-in (for example an emerald block). mc-lathe remembers
+- **Blocks.** The world contains the stand-in (for example an emerald block). Arbor remembers
   "position P in dimension D is `mymod:ruby_block`" (section 6). Behaviour comes from the existing
   server hooks (`block_use`, `block_break`, `before_block_break`, see `docs/hooks.md`): the mod
   looks the position up and acts on it. Hardness, collision and sounds are those of the stand-in,
@@ -229,8 +229,8 @@ class initialization is not a small hook. **Therefore this design does not promi
 mod leaves a vanilla world" for A1/B.** It promises it only for A0, where there is nothing to rewrite.
 
 **A0 persistence: the identity record.**
-- Storage: a mc-lathe file per dimension region, e.g. `lathe/<mod>/<dimension>/r.<x>.<z>.json`,
-  *beside* the world folder content, written only by mc-lathe, never by editing a region file. Vanilla
+- Storage: an Arbor file per dimension region, e.g. `arbor/<mod>/<dimension>/r.<x>.<z>.json`,
+  *beside* the world folder content, written only by Arbor, never by editing a region file. Vanilla
   ignores it.
 - Per-chunk binding: each chunk's records carry the chunk's `LastUpdate` value (a key `write()` is
   verified to emit) and the stand-in state expected at each position. On chunk load, a record is
@@ -245,22 +245,22 @@ mod leaves a vanilla world" for A1/B.** It promises it only for A0, where there 
   restored from an old backup while a stale record with a *matching* stamp and state exists, a plain
   block could be treated as a mod block. The stamp makes that very unlikely but not impossible; the
   impact is a vanilla block gaining mod behaviour, not data loss.
-- Copying a world without `lathe/` turns every mod block into a plain stand-in (safe). Copying with it
+- Copying a world without `arbor/` turns every mod block into a plain stand-in (safe). Copying with it
   works. WorldEdit-style tools, `/clone` and structure blocks copy states, not records: copies are
   plain stand-ins (safe, documented limit).
 - Items need no sidecar: identity lives in `custom_data` inside the vanilla stack, saved by vanilla.
 
 **Other mitigations (all designs).**
-1. **Manifest:** `lathe-manifest.json` in the world folder, written once per change, atomically (temp
+1. **Manifest:** `arbor-manifest.json` in the world folder, written once per change, atomically (temp
    plus rename), listing mod ids, versions and (for A1/B) registry keys. Vanilla ignores it. No
-   existing region file is ever rewritten by mc-lathe except by the game's own save.
+   existing region file is ever rewritten by Arbor except by the game's own save.
 2. **Refuse to start** when the manifest names a mod that is missing *and* the world holds entries that
    need it (A1/B only; A0 worlds never need it). On a headless server a refusal can become a restart
    loop under a supervisor: exit with a distinct non-zero code and a single clear log line.
 3. **Backups:** before the first start whose mod set differs from the manifest, copy the world to
    `backups/<world>-pre-<timestamp>`, verified by size and file count; abort the start if it fails.
    Mandatory before any rewrite mitigation.
-4. **Dry-run scan:** `--lathe-scan` walks region files read-only and lists keys missing from the live
+4. **Dry-run scan:** `--arbor-scan` walks region files read-only and lists keys missing from the live
    registries.
 5. **Automated NBT rewrite** (fallback mapping applied to a chunk or stack `CompoundTag` before the
    codec runs, seam `SerializableChunkData.parse(LevelHeightAccessor, PalettedContainerFactory,
@@ -270,7 +270,7 @@ mod leaves a vanilla world" for A1/B.** It promises it only for A0, where there 
 **Test rules (plan, not a question).** All measurement and removal tests run on a throwaway generated
 world under a scratch folder, never an existing save. Required tests: a world saved with the mod
 loaded by a plain vanilla server jar; mod removal after `kill -9` during a save; a world copied with
-and without `lathe/`; a chunk restored from an older copy.
+and without `arbor/`; a chunk restored from an older copy.
 
 ## 6. API sketch (interfaces only)
 
@@ -325,7 +325,7 @@ names to those static fields.
 | 1a | A0 items: `ItemHandle.give`, component patch, `item_model` | real server, vanilla bot, then a real vanilla client |
 | 1b | A0 blocks: `BlockHandle.place`, identity records (section 5), `block_use`/`block_break` dispatch | removal and kill -9 tests, copy tests (section 5 rules) |
 | 1c | Resource pack push and mod data pack source | needs the phase-0 `PackRepository` result |
-| 2 | Manifest, backups, `--lathe-scan` | scratch-world runs |
+| 2 | Manifest, backups, `--arbor-scan` | scratch-world runs |
 | later | A1 (real entries with substitution) only if phase-0 scans prove the encode and save seams; B is a separate client-agent project | separate design |
 
 Excluded from phase 1: block entities (a mod block would need a `BlockEntityType`, whose id travels in
@@ -348,7 +348,7 @@ report only). Phase 0 (the javap scans and gating checks) is next; no code befor
    `BlockEntityType` and its own save path.*
 3. **Singleplayer.** Dedicated server only, or singleplayer/LAN too? *Recommend dedicated only for
    phases 1-2; the integrated server shares registries and the client's agent story is not built.*
-4. **Resource pack hosting.** Owner-hosted URL in config, or mc-lathe serves it over HTTP from the
+4. **Resource pack hosting.** Owner-hosted URL in config, or Arbor serves it over HTTP from the
    agent? *Recommend owner-hosted URL plus a hash in config; an HTTP server in the agent is new attack
    surface.*
 5. **Stand-in budget.** The game gives 1286 blocks / 35723 states; a family such as the huge
@@ -356,8 +356,8 @@ report only). Phase 0 (the javap scans and gating checks) is next; no code befor
    distinct virtual blocks per stand-in family enough for v1? *Recommend yes; mod blocks are
    told apart by the identity record, not by state, so variants only matter for looks.*
 6. **Automated rewriting.** Is any automated NBT rewrite of world data ever acceptable (a fallback
-   mapping on load, after a verified backup), or must mc-lathe only ever refuse and report?
-   *Recommend never in v1: A0 needs none; keep refuse-and-report plus the read-only `--lathe-scan`.*
+   mapping on load, after a verified backup), or must Arbor only ever refuse and report?
+   *Recommend never in v1: A0 needs none; keep refuse-and-report plus the read-only `--arbor-scan`.*
 
 ## 9. Open items (summary)
 
@@ -365,7 +365,7 @@ Unverified in the doc: vanilla client on out-of-range ids and on an unanswered l
 `Block.getId` / `BLOCK_STATE_REGISTRY.getId` and the recipe/level-event/other id leaks; chunk and
 inventory loading after an unknown key; whether the `Bootstrap` and `CreativeModeTabs` validation
 throws; the resource-pack `pack.mcmeta` layout; `PackRepository` hook; pack `item_model` rendering;
-`custom_data` recipe ingredients; whether vanilla ignores an extra `lathe/` folder (expected; not run).
+`custom_data` recipe ingredients; whether vanilla ignores an extra `arbor/` folder (expected; not run).
 
 ## 10. Sources
 
