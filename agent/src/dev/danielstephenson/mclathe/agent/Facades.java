@@ -1,0 +1,193 @@
+package dev.danielstephenson.mclathe.agent;
+
+import dev.danielstephenson.mclathe.api.BlockEvent;
+import dev.danielstephenson.mclathe.api.BlockPos;
+import dev.danielstephenson.mclathe.api.CancellableBlockEvent;
+import dev.danielstephenson.mclathe.api.CancellableChat;
+import dev.danielstephenson.mclathe.api.ChatMessage;
+import dev.danielstephenson.mclathe.api.HudCanvas;
+import dev.danielstephenson.mclathe.api.Player;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+
+/**
+ * Version-independent views of game objects. Every game name used here was read from the 26.3 jars
+ * with javap (docs/hooks.md). Reflection keeps the agent free of compile-time game dependencies; a
+ * lookup that fails gives a fallback value instead of an exception.
+ */
+final class Facades {
+    private Facades() {}
+
+    static Player player(Object handle) {
+        return new Player() {
+            @Override public String name() { return playerName(handle); }
+            @Override public Object handle() { return handle; }
+        };
+    }
+
+    /** {@code Player.getPlainTextName()} exists on 26.3; fall back to toString() if a version drops it. */
+    static String playerName(Object handle) {
+        Object name = call(handle, "getPlainTextName");
+        return name != null ? name.toString() : String.valueOf(handle);
+    }
+
+    /** {@code BlockPos} (or a {@code BlockHitResult}, via {@code getBlockPos()}) to a plain position. */
+    static BlockPos blockPos(Object handle) {
+        Object pos = hasMethod(handle, "getBlockPos") ? call(handle, "getBlockPos") : handle;
+        return new BlockPos(asInt(call(pos, "getX")), asInt(call(pos, "getY")), asInt(call(pos, "getZ")));
+    }
+
+    /** Block use: subjects are the ServerPlayer and the BlockHitResult. */
+    static BlockEvent blockUse(Object serverPlayer, Object hitResult) {
+        return blockEvent(serverPlayer, blockPos(hitResult));
+    }
+
+    /** Block break: subjects are the ServerPlayerGameMode (its {@code player} field) and the BlockPos. */
+    static BlockEvent blockBreak(Object gameMode, Object pos) {
+        return blockEvent(field(gameMode, "player"), blockPos(pos));
+    }
+
+    /** Chat: subjects are the ServerGamePacketListenerImpl (public {@code player}) and the PlayerChatMessage. */
+    static ChatMessage chat(Object listener, Object message) {
+        Player p = player(field(listener, "player"));
+        Object text = call(message, "signedContent");
+        String t = String.valueOf(text);
+        return new ChatMessage() {
+            @Override public Player player() { return p; }
+            @Override public String text() { return t; }
+        };
+    }
+
+    /** Before a block break: same subjects as {@link #blockBreak}, plus a cancel flag. */
+    static CancellableBlockEvent beforeBlockBreak(Object gameMode, Object pos) {
+        BlockEvent e = blockBreak(gameMode, pos);
+        return new CancellableBlockEvent() {
+            private volatile boolean cancelled;
+            @Override public Player player() { return e.player(); }
+            @Override public BlockPos pos() { return e.pos(); }
+            @Override public void cancel() { cancelled = true; }
+            @Override public boolean isCancelled() { return cancelled; }
+        };
+    }
+
+    /** Before a chat broadcast: same subjects as {@link #chat}, plus a cancel flag. */
+    static CancellableChat beforeChat(Object listener, Object message) {
+        ChatMessage m = chat(listener, message);
+        return new CancellableChat() {
+            private volatile boolean cancelled;
+            @Override public Player player() { return m.player(); }
+            @Override public String text() { return m.text(); }
+            @Override public void cancel() { cancelled = true; }
+            @Override public boolean isCancelled() { return cancelled; }
+        };
+    }
+
+    /**
+     * Reflection handles for the HUD, looked up once per extractor class (the hook runs every frame).
+     * 26.3 names: {@code Hud.getFont()}, {@code Font.lineHeight},
+     * {@code GuiGraphicsExtractor.text(Font, String, int x, int y, int color, boolean shadow)},
+     * {@code guiWidth()}, {@code guiHeight()}.
+     */
+    private record HudMethods(Class<?> extractorClass, Method getFont, Method text, Method width, Method height) {
+        static HudMethods of(Object hud, Object extractor) throws NoSuchMethodException {
+            Method text = null;
+            for (Method m : extractor.getClass().getMethods()) {
+                Class<?>[] p = m.getParameterTypes();
+                if (m.getName().equals("text") && p.length == 6 && p[1] == String.class && p[5] == boolean.class) {
+                    text = m;
+                }
+            }
+            if (text == null) {
+                throw new NoSuchMethodException("text(Font, String, int, int, int, boolean)");
+            }
+            Class<?> e = extractor.getClass();
+            return new HudMethods(e, hud.getClass().getMethod("getFont"), text,
+                    e.getMethod("guiWidth"), e.getMethod("guiHeight"));
+        }
+    }
+
+    private static volatile HudMethods hudMethods;
+
+    /** HUD text: subjects are the Hud and the GuiGraphicsExtractor of this frame. */
+    static HudCanvas hud(Object hud, Object extractor) {
+        HudMethods m = hudMethods;
+        try {
+            if (m == null || m.extractorClass() != extractor.getClass()) {
+                hudMethods = m = HudMethods.of(hud, extractor);
+            }
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            throw new IllegalStateException("HUD drawing unavailable on this game version: " + e, e);
+        }
+        HudMethods h = m;
+        Object font = invoke(h.getFont(), hud);
+        Object lh = field(font, "lineHeight");
+        int lineHeight = lh instanceof Integer i ? i : 9;
+        return new HudCanvas() {
+            @Override public int width() { return asInt(invoke(h.width(), extractor)); }
+            @Override public int height() { return asInt(invoke(h.height(), extractor)); }
+            @Override public int lineHeight() { return lineHeight; }
+            @Override public void text(String text, int x, int y, int color) {
+                int argb = (color >>> 24) == 0 ? color | 0xFF000000 : color;
+                invoke(h.text(), extractor, font, text, x, y, argb, true);
+            }
+        };
+    }
+
+    private static Object invoke(Method m, Object target, Object... args) {
+        try {
+            return m.invoke(target, args);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(m.getName() + " failed: " + e.getCause(), e);
+        }
+    }
+
+    private static BlockEvent blockEvent(Object serverPlayer, BlockPos pos) {
+        Player p = player(serverPlayer);
+        return new BlockEvent() {
+            @Override public Player player() { return p; }
+            @Override public BlockPos pos() { return pos; }
+        };
+    }
+
+    private static boolean hasMethod(Object target, String name) {
+        try {
+            target.getClass().getMethod(name);
+            return true;
+        } catch (NoSuchMethodException e) {
+            return false;
+        }
+    }
+
+    /** Calls a public no-arg method; null if it is missing or fails. */
+    static Object call(Object target, String name) {
+        if (target == null) {
+            return null;
+        }
+        try {
+            Method m = target.getClass().getMethod(name);
+            return m.invoke(target);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return null;
+        }
+    }
+
+    /** Reads a field declared on the class or a superclass; null if missing. */
+    static Object field(Object target, String name) {
+        for (Class<?> c = target == null ? null : target.getClass(); c != null; c = c.getSuperclass()) {
+            try {
+                Field f = c.getDeclaredField(name);
+                f.setAccessible(true);
+                return f.get(target);
+            } catch (NoSuchFieldException e) {
+                // try the superclass
+            } catch (ReflectiveOperationException | RuntimeException e) {
+                return null;
+            }
+        }
+        return null;
+    }
+
+    private static int asInt(Object o) {
+        return o instanceof Integer i ? i : 0;
+    }
+}

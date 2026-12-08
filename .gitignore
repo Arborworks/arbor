@@ -1,0 +1,17 @@
+build/
+*.jar
+# Never commit game jars, JDKs, worlds, logs or server state
+*.class
+jdk*/
+world/
+world_*/
+logs/
+crash-reports/
+*.log
+eula.txt
+server.properties
+ops.json
+whitelist.json
+banned-*.json
+usercache.json
+__pycache__/

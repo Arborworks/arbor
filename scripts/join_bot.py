@@ -1,0 +1,234 @@
+"""Minimal test client: joins a LOCAL offline-mode server so the player_joined hook can be tested.
+
+Packet ids are for Minecraft 26.3 (protocol 777), read from the game's own data-generator report
+(java -DbundlerMainClass=net.minecraft.data.Main -jar server.jar --reports -> reports/packets.json).
+It answers what the server waits for, then (with --act) exercises the server events: chat, the
+/lathe, /hello, /hello Alex and /poke commands, using the block under its feet and breaking it (the
+test server runs in creative mode, so one START_DESTROY_BLOCK breaks it); then a chat message the
+example mod cancels and an attempt to break the protected block below (the server's block updates
+are printed, to show the client is told the block is still there). Field layouts of the play packets were read
+from the 26.3 jar with javap (each packet's STREAM_CODEC); see CLEANROOM.md.
+
+Usage: python3 -I join_bot.py <port> [name] [seconds] [--act]
+"""
+import hashlib, socket, struct, sys, time, zlib
+
+PROTOCOL = 777
+# serverbound ids
+SB_INTENTION, SB_HELLO, SB_LOGIN_ACK = 0, 0, 3
+SB_CFG_FINISH, SB_CFG_KEEPALIVE, SB_CFG_PONG, SB_CFG_KNOWN_PACKS = 3, 4, 5, 7
+SB_PLAY_KEEPALIVE = 28
+SB_ACCEPT_TELEPORT, SB_CHAT_COMMAND, SB_CHAT, SB_PLAYER_ACTION, SB_PLAYER_LOADED, SB_USE_ITEM_ON = 0, 7, 9, 41, 44, 66
+# clientbound ids
+CB_LOGIN_DISCONNECT, CB_LOGIN_FINISHED, CB_LOGIN_COMPRESSION = 0, 2, 3
+CB_CFG_DISCONNECT, CB_CFG_FINISH, CB_CFG_KEEPALIVE, CB_CFG_PING, CB_CFG_KNOWN_PACKS = 2, 3, 4, 5, 15
+CB_PLAY_KEEPALIVE = 45
+CB_PLAYER_POSITION, CB_SYSTEM_CHAT = 73, 124
+CB_BLOCK_UPDATE, CB_PLAYER_CHAT = 8, 66
+
+
+def varint(n):
+    out = b""
+    n &= 0xFFFFFFFF
+    while True:
+        b = n & 0x7F
+        n >>= 7
+        out += bytes([b | (0x80 if n else 0)])
+        if not n:
+            return out
+
+
+def read_varint(read):
+    value = shift = 0
+    while True:
+        b = read(1)[0]
+        value |= (b & 0x7F) << shift
+        if not b & 0x80:
+            return value
+        shift += 7
+
+
+def string(s):
+    data = s.encode()
+    return varint(len(data)) + data
+
+
+class Conn:
+    def __init__(self, port):
+        self.sock = socket.create_connection(("127.0.0.1", port), timeout=30)
+        self.threshold = -1
+
+    def _read(self, n):
+        buf = b""
+        while len(buf) < n:
+            chunk = self.sock.recv(n - len(buf))
+            if not chunk:
+                raise EOFError("server closed the connection")
+            buf += chunk
+        return buf
+
+    def send(self, packet_id, payload=b""):
+        body = varint(packet_id) + payload
+        if self.threshold >= 0:
+            body = varint(0) + body  # always send uncompressed (allowed below any threshold we use)
+        self.sock.sendall(varint(len(body)) + body)
+
+    def recv(self):
+        length = read_varint(self._read)
+        data = self._read(length)
+        if self.threshold >= 0:
+            pos = 0
+            data_len, pos = _varint_at(data, pos)
+            data = zlib.decompress(data[pos:]) if data_len else data[pos:]
+        pid, pos = _varint_at(data, 0)
+        return pid, data[pos:]
+
+
+def _varint_at(data, pos):
+    value = shift = 0
+    while True:
+        b = data[pos]
+        pos += 1
+        value |= (b & 0x7F) << shift
+        if not b & 0x80:
+            return value, pos
+        shift += 7
+
+
+def offline_uuid(name):
+    """Same as Java's UUID.nameUUIDFromBytes(("OfflinePlayer:" + name).getBytes(UTF_8))."""
+    h = bytearray(hashlib.md5(("OfflinePlayer:" + name).encode()).digest())
+    h[6] = (h[6] & 0x0F) | 0x30
+    h[8] = (h[8] & 0x3F) | 0x80
+    return bytes(h)
+
+
+def block_pos(x, y, z):
+    """BlockPos.asLong: x 26 bits << 38, z 26 bits << 12, y 12 bits (BlockPos PACKED_* constants)."""
+    return struct.pack(">Q", ((x & 0x3FFFFFF) << 38) | ((z & 0x3FFFFFF) << 12) | (y & 0xFFF))
+
+
+def unpack_block_pos(v):
+    """Inverse of block_pos: x top 26 bits, z next 26, y low 12, all signed."""
+    def signed(n, bits):
+        return n - (1 << bits) if n >= 1 << (bits - 1) else n
+    return signed(v >> 38, 26), signed(v & 0xFFF, 12), signed((v >> 12) & 0x3FFFFFF, 26)
+
+
+def chat(c, text):
+    # ServerboundChatPacket: string, Instant (epoch millis long), salt long, Optional<signature>
+    # (bool), LastSeenMessages.Update (varint offset, 20-bit fixed bitset = 3 bytes, checksum byte; 0 = unchecked)
+    c.send(SB_CHAT, string(text) + struct.pack(">qq", int(time.time() * 1000), 0)
+           + b"\x00" + varint(0) + b"\x00\x00\x00" + b"\x00")
+
+
+def act(c, pos):
+    """Chat, commands, use the block below, break it."""
+    x, y, z = (int(v // 1) for v in pos)
+    below = block_pos(x, y - 1, z)
+    chat(c, "hello from the test bot")
+    c.send(SB_CHAT_COMMAND, string("lathe"))
+    c.send(SB_CHAT_COMMAND, string("hello"))
+    c.send(SB_CHAT_COMMAND, string("hello Alex"))      # optional WORD argument
+    c.send(SB_CHAT_COMMAND, string("poke LatheBot 2"))  # operator-only: the bot is not an operator
+    # ServerboundUseItemOnPacket: hand varint (MAIN_HAND 0), BlockHitResult (pos long, direction varint
+    # UP=1, 3 floats inside the block, inside bool, world-border-hit bool), sequence varint
+    c.send(SB_USE_ITEM_ON, varint(0) + below + varint(1) + struct.pack(">fff", 0.5, 1.0, 0.5)
+           + b"\x00\x00" + varint(1))
+    # ServerboundPlayerActionPacket: action enum varint (START_DESTROY_BLOCK 0), pos long,
+    # direction byte (UP 1), sequence varint
+    c.send(SB_PLAYER_ACTION, varint(0) + below + b"\x01" + varint(2))
+    print("bot: acted at block %d, %d, %d" % (x, y - 1, z), flush=True)
+
+
+def act2(c, pos):
+    """Cancellable events: a chat message the example mod drops, and breaking a protected block."""
+    x, y, z = (int(v // 1) for v in pos)
+    chat(c, "this message is forbidden")
+    c.send(SB_PLAYER_ACTION, varint(0) + block_pos(x, y - 2, z) + b"\x01" + varint(3))
+    print("bot: tried to break block %d, %d, %d and sent a forbidden chat" % (x, y - 2, z), flush=True)
+
+
+def main():
+    flags = [a for a in sys.argv[1:] if a.startswith("--")]
+    argv = [a for a in sys.argv[1:] if not a.startswith("--")]
+    port = int(argv[0])
+    name = argv[1] if len(argv) > 1 else "LatheBot"
+    stay = float(argv[2]) if len(argv) > 2 else 5
+    do_act = "--act" in flags
+    c = Conn(port)
+    c.send(SB_INTENTION, varint(PROTOCOL) + string("127.0.0.1") + struct.pack(">H", port) + varint(2))
+    c.send(SB_HELLO, string(name) + offline_uuid(name))
+
+    state = "login"
+    while state == "login":
+        pid, data = c.recv()
+        if pid == CB_LOGIN_COMPRESSION:
+            c.threshold = _varint_at(data, 0)[0]
+        elif pid == CB_LOGIN_FINISHED:
+            c.send(SB_LOGIN_ACK)
+            state = "configuration"
+        elif pid == CB_LOGIN_DISCONNECT:
+            sys.exit("login refused: " + data.decode(errors="replace"))
+    print("bot: logged in, configuring", flush=True)
+
+    while state == "configuration":
+        pid, data = c.recv()
+        if pid == CB_CFG_KNOWN_PACKS:
+            c.send(SB_CFG_KNOWN_PACKS, varint(0))  # know none: server sends full registry data
+        elif pid == CB_CFG_KEEPALIVE:
+            c.send(SB_CFG_KEEPALIVE, data)
+        elif pid == CB_CFG_PING:
+            c.send(SB_CFG_PONG, data)
+        elif pid == CB_CFG_FINISH:
+            c.send(SB_CFG_FINISH)
+            state = "play"
+        elif pid == CB_CFG_DISCONNECT:
+            sys.exit("configuration refused: " + data.decode(errors="replace"))
+    print("bot: in play state", flush=True)
+
+    end = time.time() + stay
+    c.sock.settimeout(1)
+    pos, acted_at, acted2, loaded_at = None, None, False, 0.0
+    while time.time() < end:
+        if do_act and pos and acted_at is None and time.time() > loaded_at + 1:
+            act(c, pos)
+            acted_at = time.time()
+        if do_act and acted_at and not acted2 and time.time() > acted_at + 1.5:
+            act2(c, pos)
+            acted2 = True
+        try:
+            pid, data = c.recv()
+        except socket.timeout:
+            continue
+        if pid == CB_PLAY_KEEPALIVE:
+            c.send(SB_PLAY_KEEPALIVE, data)
+        elif pid == CB_PLAYER_POSITION:
+            # ClientboundPlayerPositionPacket: teleport id varint, then PositionMoveRotation
+            # (position Vec3 = 3 doubles, delta Vec3, yRot float, xRot float), then relative flags.
+            tid, p = _varint_at(data, 0)
+            first = pos is None
+            pos = struct.unpack(">ddd", data[p:p + 24])
+            rot = data[p + 48:p + 56]
+            # 26.3's ServerboundAcceptTeleportationPacket: id varint, x/y/z doubles, yRot/xRot floats
+            c.send(SB_ACCEPT_TELEPORT, varint(tid) + struct.pack(">ddd", *pos) + rot)
+            if first:
+                c.send(SB_PLAYER_LOADED)
+                loaded_at = time.time()
+                print("bot: spawned at %.1f, %.1f, %.1f" % pos, flush=True)
+        elif pid in (CB_SYSTEM_CHAT, CB_PLAYER_CHAT):
+            # the text is inside an NBT text component / the chat body; print the readable part
+            text = "".join(ch for ch in data.decode("utf-8", errors="replace") if ch.isprintable()).strip()
+            kind = "reply" if pid == CB_SYSTEM_CHAT else "player chat"
+            print("bot: got %s: %s" % (kind, text), flush=True)
+        elif pid == CB_BLOCK_UPDATE and acted_at:
+            # ClientboundBlockUpdatePacket: BlockPos long, block state id varint
+            (v,) = struct.unpack(">Q", data[:8])
+            state, _ = _varint_at(data, 8)
+            print("bot: block update at %d, %d, %d -> state %d" % (*unpack_block_pos(v), state), flush=True)
+    c.sock.close()
+    print("bot: left", flush=True)
+
+
+if __name__ == "__main__":
+    main()
