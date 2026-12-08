@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Ready for a public repo: CONTRIBUTING.md (clean room, running `check.sh` with your own game files and EULA
+  file, save safety), the Arborworks logo (CC0) in the README, and no links to private tooling.
 - **Registered items are experimental:** a mod opts in with `experimental=registries` in
   `arbor-mod.properties` (otherwise `registerItem` throws).
 - **Registered items are saved losslessly (stand-ins):** every stack of a registered item is written as its

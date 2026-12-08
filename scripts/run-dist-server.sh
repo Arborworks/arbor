@@ -7,7 +7,7 @@
 #   JAVA_HOME=<jdk 25>  MC_SERVER_JAR=<official server.jar>  scripts/run-dist-server.sh
 #
 # Optional: ARBOR_PORT (25591). The EULA is taken from ARBOR_EULA_FILE (default
-# /root/scratch/arbor-server/eula.txt, the owner's accepted file) or ARBOR_ACCEPT_EULA=true; the
+# /root/scratch/arbor-server/eula.txt, a file you accepted) or ARBOR_ACCEPT_EULA=true; the
 # shipped script itself never accepts it. The game jar is used in place (MC_SERVER_JAR), never copied.
 set -euo pipefail
 cd "$(dirname "$0")/.."
