@@ -64,7 +64,7 @@ final class TickScheduler {
             try {
                 e.task.run();
             } catch (Throwable t) {
-                System.err.println("[arbor] mod " + e.modId + " failed in a scheduled task: " + t);
+                ModFailures.report(e.modId, "scheduled task", t);
             }
             if (e.period == 0) {
                 e.cancelled = true;

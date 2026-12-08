@@ -53,7 +53,7 @@ WORK="$(mktemp -d "${TMPDIR:-/tmp}/arbor-check.XXXXXX")"
 trap 'rm -rf "$WORK"' EXIT
 EULA_FILE="${ARBOR_EULA_FILE:-/root/scratch/arbor-server/eula.txt}"
 if grep -qs '^eula=true' "$EULA_FILE"; then cp "$EULA_FILE" "$WORK/eula.txt"; fi
-ARBOR_SERVER_DIR="$WORK" ARBOR_JOIN_BOT=1 scripts/run-test-server.sh
+ARBOR_SERVER_DIR="$WORK" ARBOR_JOIN_BOT=1 ARBOR_TEST_MODS=1 scripts/run-test-server.sh
 
 if [ "${ARBOR_SKIP_CLIENT:-}" != 1 ] && ls "$DL"/client/libs/*natives-linux*.jar >/dev/null 2>&1 && [ -d "$DL/assets/indexes" ]; then
   step "real $VERSION client on a virtual display, joined to a fresh test server"

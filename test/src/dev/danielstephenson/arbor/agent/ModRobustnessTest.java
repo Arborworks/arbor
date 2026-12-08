@@ -1,0 +1,275 @@
+package dev.danielstephenson.arbor.agent;
+
+import dev.danielstephenson.arbor.api.ModInfo;
+import dev.danielstephenson.arbor.api.Side;
+import dev.danielstephenson.arbor.bridge.ArborBridge;
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.jar.JarEntry;
+import java.util.jar.JarOutputStream;
+import javax.tools.JavaCompiler;
+import javax.tools.ToolProvider;
+
+/**
+ * Offline proof of the loader's robustness: mod metadata, dependency order, rejected mods, isolation of
+ * failing mods and services between mods. Uses the real test mod jars from the build (tests/mods/*) and
+ * small jars generated here from test/mod-template (compiled with the JDK compiler, nothing committed).
+ * Usage: ModRobustnessTest &lt;build/test-mods&gt; &lt;mod template file&gt; &lt;work dir&gt;
+ */
+public final class ModRobustnessTest {
+    private static Path template;
+    private static Path work;
+
+    public static void main(String[] args) throws Exception {
+        Path testMods = Path.of(args[0]);
+        template = Path.of(args[1]);
+        work = Path.of(args[2]);
+        deleteTree(work);
+        Files.createDirectories(work);
+        versions();
+        descriptors();
+        resolver();
+        services();
+        realJars(testMods);
+        generatedJars();
+        System.out.println("ModRobustnessTest: PASS");
+    }
+
+    // ---- pure pieces ----
+
+    private static void versions() {
+        check(Versions.compare("1.2.0", "1.10.0") < 0, "1.2.0 < 1.10.0");
+        check(Versions.compare("1.0", "1.0.0") == 0, "missing parts are 0");
+        check(Versions.compare("2.0.0-beta", "1.9.9") > 0, "suffix ignored");
+        check(Versions.valid("0.1.0") && !Versions.valid("abc") && !Versions.valid("1..2"), "version syntax");
+    }
+
+    private static void descriptors() {
+        ModInfo i = ModDescriptor.parse("id=a\nversion=1.2.3\nname=A Mod\ndescription=Does things\nauthors=Ann, Bob\n"
+                + "requires-arbor=0.1.0\ndepends=b>=1.0, c\noptional-depends=d>=2\n");
+        check(i.id().equals("a") && i.version().equals("1.2.3") && i.name().equals("A Mod"), "descriptor basics " + i);
+        check(i.authors().equals(List.of("Ann", "Bob")), "authors " + i.authors());
+        check(i.depends().size() == 2 && i.depends().get(0).minVersion().equals("1.0") && i.depends().get(1).minVersion() == null,
+                "depends " + i.depends());
+        check(i.optionalDepends().get(0).id().equals("d"), "optional-depends");
+        ModInfo bare = ModDescriptor.parse("id=x\n");
+        check(bare.version().equals("unknown") && bare.name().equals("x") && bare.depends().isEmpty(), "defaults");
+        for (String bad : List.of("version=1.0\n", "id=x\nversion=oops\n", "id=x\ndepends=>=1\n", "id=x\nrequires-arbor=zz\n")) {
+            boolean threw = false;
+            try {
+                ModDescriptor.parse(bad);
+            } catch (IllegalArgumentException e) {
+                threw = true;
+            }
+            check(threw, "bad descriptor rejected: " + bad.strip());
+        }
+    }
+
+    private static ModResolver.Candidate c(String text) {
+        return new ModResolver.Candidate(ModDescriptor.parse(text), null);
+    }
+
+    private static List<String> ids(List<ModResolver.Candidate> l) {
+        return l.stream().map(ModResolver.Candidate::id).toList();
+    }
+
+    private static void resolver() {
+        List<String> log = new ArrayList<>();
+        // order: dependencies first, ties by id; an optional dependency that is present also orders
+        var ok = ModResolver.resolve(List.of(c("id=zeta\ndepends=alpha\n"), c("id=mid\noptional-depends=zeta,absent\n"),
+                c("id=alpha\n"), c("id=beta\n")), "0.1.0", log::add);
+        check(ids(ok).equals(List.of("alpha", "beta", "zeta", "mid")), "order " + ids(ok));
+        check(log.isEmpty(), "nothing logged for a good set: " + log);
+
+        log.clear();
+        var res = ModResolver.resolve(List.of(
+                c("id=dup\nversion=1\n"), c("id=dup\nversion=2\n"),
+                c("id=new\nrequires-arbor=0.2.0\n"),
+                c("id=lib\nversion=1.0.0\n"), c("id=old\ndepends=lib>=2.0\n"), c("id=gone\ndepends=nope\n"),
+                c("id=after-gone\ndepends=gone\n"),
+                c("id=cyc-a\ndepends=cyc-b\n"), c("id=cyc-b\ndepends=cyc-c\n"), c("id=cyc-c\ndepends=cyc-a\n"),
+                c("id=on-cycle\ndepends=cyc-a\n"), c("id=fine\ndepends=lib\n")), "0.1.0", log::add);
+        check(ids(res).equals(List.of("dup", "lib", "fine")), "survivors " + ids(res));
+        check(res.get(0).info().version().equals("1"), "first duplicate wins");
+        check(log.size() == 9, "one line per rejected mod (9): " + log);
+        check(log.stream().anyMatch(l -> l.startsWith("mod dup not loaded: duplicate id")), "duplicate line");
+        check(log.stream().anyMatch(l -> l.equals("mod new not loaded: needs Arbor 0.2.0 or newer, this is 0.1.0")), "too-new line");
+        check(log.stream().anyMatch(l -> l.equals("mod old not loaded: dependency lib>=2.0 is only version 1.0.0")), "too-old line");
+        check(log.stream().anyMatch(l -> l.equals("mod gone not loaded: missing dependency nope")), "missing line");
+        check(log.stream().anyMatch(l -> l.equals("mod after-gone not loaded: missing dependency gone")), "transitive line");
+        check(log.stream().anyMatch(l -> l.startsWith("mod cyc-b not loaded: dependency cycle between cyc-a, cyc-b, cyc-c")), "cycle line");
+        check(log.stream().anyMatch(l -> l.equals("mod on-cycle not loaded: missing dependency cyc-a")), "dependent of a cycle");
+    }
+
+    private static void services() {
+        ServiceRegistry r = new ServiceRegistry();
+        PrintStream real = System.out;
+        System.setOut(new PrintStream(new ByteArrayOutputStream(), true));
+        try {
+            r.forMod("p").provide(CharSequence.class, "hello");
+            check(r.forMod("q").lookup(CharSequence.class).orElseThrow().equals("hello"), "lookup finds the provided service");
+            check(r.forMod("q").lookup(Runnable.class).isEmpty(), "unknown service: empty");
+            boolean threw = false;
+            try {
+                r.forMod("q").provide(CharSequence.class, "other");
+            } catch (IllegalStateException e) {
+                threw = e.getMessage().contains("already provided by mod p");
+            }
+            check(threw, "second provider refused");
+            r.removeAll("p");
+            check(r.forMod("q").lookup(CharSequence.class).isEmpty(), "removeAll drops a mod's services");
+        } finally {
+            System.setOut(real);
+        }
+    }
+
+    // ---- the real test mod jars ----
+
+    private static String loadOutput(Path dir, List<String> loadedOut, EventBus bus, CommandRegistry commands) throws Exception {
+        PrintStream real = System.out;
+        ByteArrayOutputStream captured = new ByteArrayOutputStream();
+        System.setOut(new PrintStream(captured, true));
+        try {
+            loadedOut.addAll(new ModLoader(dir.resolve("mods"), Side.SERVER, bus, commands).loadAll());
+        } finally {
+            System.setOut(real);
+        }
+        return captured.toString();
+    }
+
+    private static void realJars(Path testMods) throws Exception {
+        Path dir = work.resolve("real");
+        Files.createDirectories(dir.resolve("mods"));
+        for (String n : List.of("svc-provider", "svc-consumer", "broken-load", "broken-listener", "missing-dep", "needs-newer")) {
+            Files.copy(testMods.resolve(n + ".jar"), dir.resolve("mods").resolve(n + ".jar"));
+        }
+        CommandRegistry commands = new CommandRegistry();
+        EventBus bus = new EventBus(commands);
+        List<String> loaded = new ArrayList<>();
+        String out = loadOutput(dir, loaded, bus, commands);
+        check(loaded.equals(List.of("broken-listener", "svc-provider", "svc-consumer")), "loaded in order: " + loaded + "\n" + out);
+        check(out.contains("[arbor/svc-consumer] service says: Hello, consumer (from svc-provider)"), "consumer called the provider's service\n" + out);
+        check(out.contains("[arbor/svc-consumer] provider is Test Provider 1.2.0 by [Arbor tests]"), "consumer read the provider's metadata\n" + out);
+        check(out.contains("[arbor] mod broken-load failed in onLoad: java.lang.IllegalStateException: deliberate failure in onLoad"), "broken onLoad line\n" + out);
+        check(out.contains("[arbor] mod missing-dep not loaded: missing dependency no-such-mod"), "missing dependency line\n" + out);
+        check(out.contains("[arbor] mod needs-newer not loaded: needs Arbor 9.0.0 or newer, this is 0.1.0"), "too-new line\n" + out);
+        check(!out.contains("THIS MUST NOT RUN"), "rejected mods never ran");
+        check(out.indexOf("loaded mod svc-provider") < out.indexOf("loaded mod svc-consumer"), "provider loads before consumer");
+
+        // isolation: a listener that throws every tick, a task and a later listener that must still run
+        ArborBridge.install(bus);
+        AtomicInteger seen = new AtomicInteger();
+        bus.events("probe").onTick(s -> seen.incrementAndGet());
+        PrintStream real = System.out;
+        ByteArrayOutputStream captured = new ByteArrayOutputStream();
+        System.setOut(new PrintStream(captured, true));
+        try {
+            Object server = new Object();
+            for (int i = 0; i < 100; i++) {
+                ArborBridge.fire(HookPoint.SERVER_TICK, server);
+            }
+        } finally {
+            System.setOut(real);
+        }
+        String ticks = captured.toString();
+        check(seen.get() == 100, "other listeners keep running: " + seen.get());
+        check(ModFailures.count("broken-listener", HookPoint.SERVER_TICK) == 100, "100 tick failures counted");
+        check(count(ticks, "mod broken-listener failed in " + HookPoint.SERVER_TICK) == 3, "rate limited: first, 10th, 100th only\n" + ticks);
+        check(ticks.contains("mod broken-listener failed in server_tick: java.lang.IllegalStateException: deliberate failure in a tick listener"),
+                "tick failure line\n" + ticks);
+        check(ModFailures.count("broken-listener", "scheduled task") == 5 && count(ticks, "failed in scheduled task") == 1,
+                "scheduled task failed 5 times in 100 ticks, logged once\n" + ticks);
+        check(bus.network("x") != null, "bus still usable");
+    }
+
+    // ---- generated jars ----
+
+    private static void generatedJars() throws Exception {
+        // a diamond, a duplicate id in two jars, a dependency whose onLoad fails, and a too-old dependency
+        Path dir = work.resolve("generated");
+        Files.createDirectories(dir.resolve("mods"));
+        Map<String, String> mods = new java.util.LinkedHashMap<>();
+        mods.put("base", "id=base\nversion=1.5.0\n");
+        mods.put("left", "id=left\nversion=1.0.0\ndepends=base>=1.0\n");
+        mods.put("right", "id=right\nversion=1.0.0\ndepends=base\n");
+        mods.put("top", "id=top\nversion=1.0.0\ndepends=left,right\n");
+        mods.put("boom-lib", "id=boom-lib\nversion=1.0.0\n");
+        mods.put("needs-boom", "id=needs-boom\nversion=1.0.0\ndepends=boom-lib\n");
+        mods.put("wants-newer-base", "id=wants-newer-base\nversion=1.0.0\ndepends=base>=2.0\n");
+        mods.put("nodesc", null);
+        for (Map.Entry<String, String> m : mods.entrySet()) {
+            makeJar(dir.resolve("mods/" + m.getKey() + ".jar"), m.getKey(), m.getValue());
+        }
+        makeJar(dir.resolve("mods/zz-copy-of-base.jar"), "base", "id=base\nversion=9.9.9\n"); // same id, other jar
+        makeJar(dir.resolve("mods/wrong-id.jar"), "wrong-id", "id=something-else\nversion=1.0.0\n");
+        makeJar(dir.resolve("mods/bad-desc.jar"), "bad-desc", "id=bad-desc\nversion=not-a-version\n");
+        CommandRegistry commands = new CommandRegistry();
+        List<String> loaded = new ArrayList<>();
+        String out = loadOutput(dir, loaded, new EventBus(commands), commands);
+        check(loaded.equals(List.of("base", "left", "nodesc", "right", "top")), "loaded " + loaded + "\n" + out);
+        check(out.contains("mod base not loaded: duplicate id"), "duplicate id line\n" + out);
+        check(out.contains("mod boom-lib failed in onLoad"), "failing dependency line\n" + out);
+        check(out.contains("mod needs-boom not loaded: dependency boom-lib failed to load"), "dependent of a failed mod\n" + out);
+        check(out.contains("mod wants-newer-base not loaded: dependency base>=2.0 is only version 1.5.0"), "too-old dependency\n" + out);
+        check(out.contains("mod testmod.Mod_wrong_id not loaded: arbor-mod.properties says id something-else but the mod says wrong-id"), "id mismatch\n" + out);
+        check(out.contains("mod bad-desc (testmod.Mod_bad_desc) not loaded: bad version not-a-version"), "bad descriptor\n" + out);
+        check(out.contains("loaded mod base 1.5.0"), "versioned mod line\n" + out);
+        check(out.contains("loaded mod nodesc (testmod.Mod_nodesc)"), "a mod without a descriptor still loads\n" + out);
+    }
+
+    /** Compiles the template for {@code id} and packs it, with a descriptor if given, into {@code jar}. */
+    private static void makeJar(Path jar, String id, String descriptor) throws Exception {
+        String stem = jar.getFileName().toString().replace(".jar", "");
+        String cls = "Mod_" + stem.replace('-', '_'); // unique per jar, even when two jars share a mod id
+        Path src = work.resolve("src-" + jar.getFileName());
+        Path classes = work.resolve("classes-" + jar.getFileName());
+        Files.createDirectories(src.resolve("testmod"));
+        Files.createDirectories(classes);
+        Files.writeString(src.resolve("testmod/" + cls + ".java"),
+                Files.readString(template).replace("@CLS@", cls).replace("@ID@", id));
+        JavaCompiler javac = ToolProvider.getSystemJavaCompiler();
+        int rc = javac.run(null, null, null, "-d", classes.toString(), "-cp", System.getProperty("java.class.path"),
+                src.resolve("testmod/" + cls + ".java").toString());
+        check(rc == 0, "template compiles for " + id);
+        try (JarOutputStream out = new JarOutputStream(Files.newOutputStream(jar))) {
+            put(out, "testmod/" + cls + ".class", Files.readAllBytes(classes.resolve("testmod/" + cls + ".class")));
+            put(out, "META-INF/services/dev.danielstephenson.arbor.api.ArborMod", ("testmod." + cls + "\n").getBytes());
+            if (descriptor != null) {
+                put(out, ModDescriptor.FILE, descriptor.getBytes());
+            }
+        }
+    }
+
+    private static void put(JarOutputStream out, String name, byte[] bytes) throws java.io.IOException {
+        out.putNextEntry(new JarEntry(name));
+        out.write(bytes);
+        out.closeEntry();
+    }
+
+    private static void deleteTree(Path dir) throws java.io.IOException {
+        if (!Files.exists(dir)) {
+            return;
+        }
+        try (var walk = Files.walk(dir)) {
+            for (Path p : walk.sorted(java.util.Comparator.reverseOrder()).toList()) {
+                Files.delete(p);
+            }
+        }
+    }
+
+    private static int count(String s, String needle) {
+        return s.split(java.util.regex.Pattern.quote(needle), -1).length - 1;
+    }
+
+    private static void check(boolean ok, String what) {
+        if (!ok) {
+            throw new AssertionError("FAILED: " + what);
+        }
+    }
+}

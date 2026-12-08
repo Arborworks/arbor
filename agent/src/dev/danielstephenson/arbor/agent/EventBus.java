@@ -204,7 +204,7 @@ final class EventBus implements ArborBridge.Sink {
             try {
                 l.callback().accept(value);
             } catch (Throwable t) {
-                System.err.println("[arbor] mod " + l.modId() + " failed in " + event + ": " + t);
+                ModFailures.report(l.modId(), event, t);
             }
         }
         return value;

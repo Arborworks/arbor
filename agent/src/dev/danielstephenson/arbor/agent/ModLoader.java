@@ -6,6 +6,8 @@ import dev.danielstephenson.arbor.api.Events;
 import dev.danielstephenson.arbor.api.ArborMod;
 import dev.danielstephenson.arbor.api.ModConfig;
 import dev.danielstephenson.arbor.api.ModContext;
+import dev.danielstephenson.arbor.api.ModDependency;
+import dev.danielstephenson.arbor.api.ModInfo;
 import dev.danielstephenson.arbor.api.ModLogger;
 import dev.danielstephenson.arbor.api.Side;
 import java.io.IOException;
@@ -15,8 +17,15 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.ServiceConfigurationError;
 import java.util.ServiceLoader;
+import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -33,6 +42,8 @@ final class ModLoader {
     private final EventBus bus;
     private final CommandRegistry commands;
     private final List<String> loaded = new CopyOnWriteArrayList<>();
+    private final List<ModInfo> infos = new CopyOnWriteArrayList<>();
+    private final ServiceRegistry services = new ServiceRegistry();
     private final VirtualItems.Registry items = new VirtualItems.Registry();
 
     /** Config files go in {@code config/} next to the mods folder. */
@@ -79,39 +90,120 @@ final class ModLoader {
             return loadedMods();
         }
         List<URL> jars = new ArrayList<>();
+        Map<Path, ModDescriptors> descriptors = new HashMap<>();
         try (Stream<Path> files = Files.list(modsDir)) {
             for (Path p : files.filter(f -> f.toString().endsWith(".jar")).sorted().toList()) {
                 jars.add(p.toUri().toURL());
+                descriptors.put(p.toAbsolutePath().normalize(), ModDescriptors.of(p));
             }
         }
-        // Parent = the agent's loader, so mods see the API (which is in the agent jar).
+        // Parent = the agent's loader, so mods see the API (which is in the agent jar). One loader for
+        // every mod jar: a mod that depends on another sees that mod's classes (its API types).
         ClassLoader modLoader = new URLClassLoader("arbor-mods", jars.toArray(URL[]::new),
                 ModLoader.class.getClassLoader());
-        for (ServiceLoader.Provider<ArborMod> provider :
-                ServiceLoader.load(ArborMod.class, modLoader).stream().toList()) {
+        List<ModResolver.Candidate> candidates = new ArrayList<>();
+        Iterator<ServiceLoader.Provider<ArborMod>> found = ServiceLoader.load(ArborMod.class, modLoader).stream().iterator();
+        for (int errors = 0; errors < 100; ) {
+            ServiceLoader.Provider<ArborMod> provider;
             try {
-                ArborMod mod = provider.get();
-                String id = mod.id();
-                if (id == null || !ID.matcher(id).matches() || loaded.contains(id)) {
-                    log("mod " + provider.type().getName() + " has an invalid or duplicate id " + id + ", skipped");
-                    continue;
+                if (!found.hasNext()) {
+                    break;
                 }
-                ModLogger logger = logger(id);
-                PropertiesConfig config = new PropertiesConfig(configDir.resolve(id + ".properties"), logger);
-                loaded.add(id);
-                try {
-                    mod.onLoad(context(id, logger, config));
-                } catch (Throwable t) {
-                    loaded.remove(id);
-                    throw t;
-                }
+                provider = found.next();
+            } catch (ServiceConfigurationError e) {
+                errors++;
+                ModFailures.report("unknown", "mod discovery", e);
+                continue;
+            }
+            candidate(provider, descriptors).ifPresent(candidates::add);
+        }
+        Set<String> failed = new HashSet<>();
+        for (ModResolver.Candidate c : ModResolver.resolve(candidates, Versions.ARBOR, ModLoader::log)) {
+            ModInfo info = c.info();
+            String id = info.id();
+            ArborMod mod = (ArborMod) c.source();
+            String type = mod.getClass().getName();
+            Optional<ModDependency> lost = info.depends().stream().filter(d -> failed.contains(d.id())).findFirst();
+            if (lost.isPresent()) {
+                log("mod " + id + " not loaded: dependency " + lost.get().id() + " failed to load");
+                failed.add(id);
+                continue;
+            }
+            ModLogger logger = logger(id);
+            PropertiesConfig config = new PropertiesConfig(configDir.resolve(id + ".properties"), logger);
+            loaded.add(id);
+            infos.add(info);
+            try {
+                mod.onLoad(context(id, logger, config));
                 config.writeDefaultsIfMissing(id);
-                log("loaded mod " + id + " (" + provider.type().getName() + ")");
+                log("loaded mod " + id + (info.version().equals("unknown") ? "" : " " + info.version()) + " (" + type + ")");
             } catch (Throwable t) {
-                log("mod " + provider.type().getName() + " failed to load: " + t);
+                loaded.remove(id);
+                infos.remove(info);
+                services.removeAll(id);
+                failed.add(id);
+                ModFailures.report(id, "onLoad", t);
             }
         }
         return loadedMods();
+    }
+
+    /** One discovered mod: instantiated, id checked, descriptor matched; empty (and logged) if unusable. */
+    private static Optional<ModResolver.Candidate> candidate(ServiceLoader.Provider<ArborMod> provider,
+                                                            Map<Path, ModDescriptors> descriptors) {
+        String type = provider.type().getName();
+        ArborMod mod;
+        String id;
+        try {
+            mod = provider.get();
+            id = mod.id();
+        } catch (Throwable t) {
+            ModFailures.report(type, "entry point", t);
+            return Optional.empty();
+        }
+        if (id == null || !ID.matcher(id).matches()) {
+            log("mod " + type + " not loaded: invalid id " + id);
+            return Optional.empty();
+        }
+        ModDescriptors d = descriptors.get(jarOf(provider.type()));
+        if (d == null || d.text == null) {
+            return Optional.of(new ModResolver.Candidate(ModDescriptor.plain(id), mod));
+        }
+        try {
+            ModInfo info = ModDescriptor.parse(d.text);
+            if (!info.id().equals(id)) {
+                log("mod " + type + " not loaded: " + ModDescriptor.FILE + " says id " + info.id() + " but the mod says " + id);
+                return Optional.empty();
+            }
+            return Optional.of(new ModResolver.Candidate(info, mod));
+        } catch (IllegalArgumentException e) {
+            log("mod " + id + " (" + type + ") not loaded: " + e.getMessage());
+            return Optional.empty();
+        }
+    }
+
+    private static Path jarOf(Class<?> type) {
+        try {
+            return Path.of(type.getProtectionDomain().getCodeSource().getLocation().toURI()).toAbsolutePath().normalize();
+        } catch (Exception e) {
+            return Path.of("?");
+        }
+    }
+
+    /** A jar's descriptor text (null = none or unreadable; the latter is logged). */
+    private static final class ModDescriptors {
+        final String text;
+
+        private ModDescriptors(String text) { this.text = text; }
+
+        static ModDescriptors of(Path jar) {
+            try {
+                return new ModDescriptors(ModDescriptor.read(jar));
+            } catch (IOException | RuntimeException e) {
+                log("could not read " + jar.getFileName() + " (" + e + "); loading it without a descriptor");
+                return new ModDescriptors(null);
+            }
+        }
     }
 
     List<String> loadedMods() {
@@ -127,6 +219,7 @@ final class ModLoader {
         Path modData = dataDir.resolve(id);
         var network = bus.network(id);
         var content = new VirtualItems(id, items, logger);
+        var modServices = services.forMod(id);
         return new ModContext() {
             @Override public String gameVersion() {
                 String v = ArborAgent.GAME_VERSION.get();
@@ -152,6 +245,9 @@ final class ModLoader {
             @Override public List<String> loadedMods() { return mods; }
             @Override public dev.danielstephenson.arbor.api.Network network() { return network; }
             @Override public dev.danielstephenson.arbor.api.Content content() { return content; }
+            @Override public String arborVersion() { return Versions.ARBOR; }
+            @Override public List<ModInfo> modInfos() { return Collections.unmodifiableList(infos); }
+            @Override public dev.danielstephenson.arbor.api.Services services() { return modServices; }
         };
     }
 

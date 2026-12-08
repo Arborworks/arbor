@@ -152,7 +152,8 @@ bot: back at the saved spot at 3.5, -60.0, -6.5
 | `example-client-mod/` | `hello-arbor-client`: logs client started, title screen, every 200 client ticks, stop; HUD text top-left; keys J (chat + action bar) and K (a mod screen with text and buttons) |
 | `mods/playtest-probe/` | `playtest-probe`: a [playtester](https://github.com/Preponderous-Software/playtester) probe (API only); off unless `-Darbor.playtest.out=DIR` |
 | `tests/playtest/` | playtester profile (`profile.json`, `profile.md`) and `launch.sh` that starts the server with its own window and the bot |
-| `test/src` | `DispatchSmokeTest`: real loader + real mod jars, events fired through the bridge; scheduler, data store and version checks |
+| `tests/mods/` | six tiny test mods (a service provider and consumer, one that throws in `onLoad`, one that throws in a listener/command/task, one with a missing dependency, one that needs a newer Arbor); `check.sh` loads them next to `hello-arbor` in the real server run |
+| `test/src` | `ModRobustnessTest` (metadata, load order, rejected and failing mods, services; generates small mod jars from `test/mod-template`), `DispatchSmokeTest`: real loader + real mod jars, events fired through the bridge; scheduler, data store and version checks |
 | `test/src25` | `TransformCheck`: real transformer on real game classes + JDK verifier (needs the jars) |
 | `scripts/` | `run-test-server.sh` (two server runs on one fresh world), `test-server-lib.sh` (its server helpers, also sourced by mods in other repos), `join_bot.py` (scripted offline-mode client) |
 | `docs/` | `hooks.md` (every hook and game name, how it was verified), `design-registries.md` (blocks and items: design, A0 items implemented), `registries-phase0.md` (phase 0 findings) |
@@ -262,7 +263,18 @@ run, a player joins, `/mark` and `/back` work across dimensions, and the probe's
 Implement `ArborMod`, list the class in `META-INF/services/dev.danielstephenson.arbor.api.ArborMod`,
 compile against the `api` classes (`compileOnly(project(":api"))`, see `example-mod/build.gradle.kts`),
 and drop the jar in `mods/`. See `example-mod/` (server), `example-client-mod/` (client). Events of the other side simply never fire, so one mod can do both.
-Listeners and command handlers that throw are logged and skipped; the game keeps running.
+Listeners, command handlers, scheduled tasks and network handlers that throw are logged once per
+(mod, place) as `[arbor] mod X failed in <where>: <exception>` (again at the 10th, 100th ... failure) and
+skipped; the game and the other mods keep running.
+
+### Mod metadata, dependencies and services
+
+Put an `arbor-mod.properties` in the jar (id, version, name, description, authors, `requires-arbor`,
+`depends`, `optional-depends`; optional: a jar without one still loads). Mods load dependencies first, in
+a stable order; a mod with a missing or too-old dependency, a too-new `requires-arbor`, a duplicate id or
+a dependency cycle is skipped with one log line and everything else loads. Mods can read each other's
+metadata (`context.modInfos()`) and offer services to dependents (`context.services().provide/lookup`).
+See [docs/mod-metadata.md](docs/mod-metadata.md). Tiny test mods for all of this live in `tests/mods/`.
 
 ### Mods in other repos
 

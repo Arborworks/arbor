@@ -47,6 +47,14 @@ cp build/jars/hello-arbor.jar "$DIR/mods/"
 # deny-place-at-or-above-y=-60: placing on top of the grass is refused, placing lower is allowed.
 printf 'greeting=Hi there\nreport-every-seconds=30\nprotect-at-or-below-y=-62\ndeny-place-at-or-above-y=-60\ncancel-generic-damage-above=6\ndeny-use-item=minecraft:snowball\n' > "$DIR/config/hello-arbor.properties"
 
+# Robustness proof (ARBOR_TEST_MODS=1, set by check.sh): a provider and a consumer of its service, a mod that
+# throws in onLoad, one that throws in a tick listener / command / task, one with a missing dependency and
+# one that needs a newer Arbor, all loaded next to hello-arbor (sources: tests/mods/).
+if [ "${ARBOR_TEST_MODS:-}" = 1 ]; then
+  [ -f build/test-mods/svc-provider.jar ] || ./gradlew -q testMods
+  cp build/test-mods/*.jar "$DIR/mods/"
+fi
+
 export ARBOR_AGENT="$PWD/build/jars/arbor-agent.jar"
 BOT="$PWD/scripts/join_bot.py"
 cd "$DIR"
@@ -58,7 +66,23 @@ wait_for 'game version 26.3 -> hook table server-26.3' 60
 wait_for 'server started; hello from arbor' 240
 wait_for 'server start #1 (from mod data)' 10
 echo arbor >&3           # built-in command from the server console
-wait_for 'arbor: 1 mod(s) loaded: hello-arbor' 30
+if [ "${ARBOR_TEST_MODS:-}" = 1 ]; then
+  wait_for 'arbor: 4 mod(s) loaded: broken-listener, hello-arbor, svc-provider, svc-consumer' 30
+  expect '\[arbor/svc-consumer\] service says: Hello, consumer \(from svc-provider\)' console.log "the consumer calling the provider's service"
+  expect '\[arbor/svc-consumer\] provider is Test Provider 1.2.0 by \[Arbor tests\]' console.log "the consumer reading the provider's metadata"
+  expect 'loaded mod svc-provider 1.2.0 ' console.log "the provider loaded (with its version)"
+  expect 'mod broken-load failed in onLoad: java.lang.IllegalStateException: deliberate failure in onLoad' console.log "the broken mod skipped with one line"
+  expect 'mod missing-dep not loaded: missing dependency no-such-mod' console.log "the mod with a missing dependency skipped"
+  expect 'mod needs-newer not loaded: needs Arbor 9.0.0 or newer, this is 0.1.0' console.log "the mod needing a newer Arbor skipped"
+  ! grep -q 'THIS MUST NOT RUN' console.log || { echo "a rejected mod ran" >&2; exit 1; }
+  echo breakme >&3       # a command that throws: logged once, the console and the game carry on
+  wait_for 'mod broken-listener failed in command /breakme: java.lang.IllegalStateException: deliberate failure in a command' 30
+  wait_for 'mod broken-listener failed in server_tick: java.lang.IllegalStateException: deliberate failure in a tick listener' 30
+  wait_for 'mod broken-listener failed in scheduled task: java.lang.IllegalStateException: deliberate failure in a scheduled task' 60
+  echo "robustness: provider/consumer service call, broken and unloadable mods skipped, failures isolated"
+else
+  wait_for 'arbor: 1 mod(s) loaded: hello-arbor' 30
+fi
 wait_for 'repeating task ran 3 times, cancelled' 30
 if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   # In the background, so the console can target the bot while it is online; failures show up in the waits.
@@ -98,7 +122,7 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   ! grep -q 'Missing translations' console.log || { echo "the game reported missing translations with the mod loaded" >&2; exit 1; }
   expect "lore=\['Made by hello-arbor.', 'A virtual item.'\]" ruby.line "the lore"
   echo "proof: client received: $(head -1 ruby.line)"
-  expect 'got reply: .*arbor: 1 mod\(s\) loaded' bot.log "the /arbor reply"
+  expect 'got reply: .*arbor: [0-9]+ mod\(s\) loaded' bot.log "the /arbor reply"
   expect 'got reply: .*Hi there, Alex' bot.log "the /hello Alex reply"
   expect 'got reply: .*Nothing marked yet' bot.log "the no-mark reply"
   expect 'got reply: .*This server runs arbor' bot.log "the scheduled chat message"

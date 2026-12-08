@@ -43,4 +43,18 @@ public interface ModContext {
 
     /** Messages between this mod's server and client sides (see {@link Network}). */
     Network network();
+
+    /** The arbor API version this loader implements ("0.1.0"). */
+    default String arborVersion() { return "unknown"; }
+
+    /** Descriptors of all loaded mods, in load order (a live view: complete once loading has finished). */
+    default List<ModInfo> modInfos() { return List.of(); }
+
+    /** The descriptor of one loaded mod, if it is loaded. */
+    default java.util.Optional<ModInfo> modInfo(String id) {
+        return modInfos().stream().filter(m -> m.id().equals(id)).findFirst();
+    }
+
+    /** Services between mods (see {@link Services}). */
+    default Services services() { throw new UnsupportedOperationException("no services in this context"); }
 }

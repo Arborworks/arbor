@@ -240,7 +240,7 @@ public final class DispatchSmokeTest {
         }
         String out = captured.toString();
         System.out.print(out);
-        check(mods.equals(List.of("hello-arbor-client", "hello-arbor")), "both example mods loaded: " + mods);
+        check(mods.equals(List.of("hello-arbor", "hello-arbor-client")), "both example mods loaded: " + mods);
         check(out.contains("greeting=\"Hi there\""), "config file value read");
         check(count(out, "server started; hello from arbor") == 1, "server_started fired once");
         check(out.contains("[arbor/hello-arbor] tick 600"), "tick listener saw tick 600");
@@ -254,7 +254,7 @@ public final class DispatchSmokeTest {
         check(out.contains("Steve used block at 3, -61, -7"), "block use");
         check(count(out, "Steve broke block at 3, -61, -7") == 1, "block break fired once, only when true");
         check(out.contains("chat from Steve: hi all"), "chat");
-        check(out.contains("(reply to Steve) arbor: 2 mod(s) loaded: hello-arbor-client, hello-arbor"), "/arbor reply");
+        check(out.contains("(reply to Steve) arbor: 2 mod(s) loaded: hello-arbor, hello-arbor-client"), "/arbor reply");
         check(out.contains("/hello run by Steve"), "/hello handler");
         check(out.contains("server stopping after 640 ticks"), "stopping event");
         check(out.contains("Steve died: Steve fell off a ladder (minecraft:generic_kill)"), "player death");

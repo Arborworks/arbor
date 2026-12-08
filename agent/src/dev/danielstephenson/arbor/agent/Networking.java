@@ -289,9 +289,23 @@ final class Networking {
         return new Network() {
             @Override public void onMessageFromPlayer(String channel, BiConsumer<Player, Message> handler) {
                 checkChannel(channel);
-                fromPlayers.computeIfAbsent(channel, k -> new CopyOnWriteArrayList<>()).add(handler);
+                fromPlayers.computeIfAbsent(channel, k -> new CopyOnWriteArrayList<>()).add((p, m) -> {
+                    try {
+                        handler.accept(p, m);
+                    } catch (Throwable t) {
+                        ModFailures.report(modId, "network " + channel, t);
+                    }
+                });
             }
-            @Override public void onPlayerReady(Consumer<Player> listener) { playerReady.add(listener); }
+            @Override public void onPlayerReady(Consumer<Player> listener) {
+                playerReady.add(p -> {
+                    try {
+                        listener.accept(p);
+                    } catch (Throwable t) {
+                        ModFailures.report(modId, "player ready", t);
+                    }
+                });
+            }
             @Override public boolean hasArbor(Player player) { return arborPlayers.contains(player.uuid()); }
             @Override public boolean sendToPlayer(Player player, String channel, byte[] data) {
                 checkChannel(channel);
@@ -299,9 +313,23 @@ final class Networking {
             }
             @Override public void onMessageFromServer(String channel, Consumer<Message> handler) {
                 checkChannel(channel);
-                fromServer.computeIfAbsent(channel, k -> new CopyOnWriteArrayList<>()).add(handler);
+                fromServer.computeIfAbsent(channel, k -> new CopyOnWriteArrayList<>()).add(m -> {
+                    try {
+                        handler.accept(m);
+                    } catch (Throwable t) {
+                        ModFailures.report(modId, "network " + channel, t);
+                    }
+                });
             }
-            @Override public void onServerReady(Consumer<List<String>> listener) { serverReady.add(listener); }
+            @Override public void onServerReady(Consumer<List<String>> listener) {
+                serverReady.add(l -> {
+                    try {
+                        listener.accept(l);
+                    } catch (Throwable t) {
+                        ModFailures.report(modId, "server ready", t);
+                    }
+                });
+            }
             @Override public boolean serverHasArbor() { return serverHasArbor; }
             @Override public boolean sendToServer(String channel, byte[] data) {
                 checkChannel(channel);
