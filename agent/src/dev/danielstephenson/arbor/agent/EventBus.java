@@ -3,6 +3,8 @@ package dev.danielstephenson.arbor.agent;
 import dev.danielstephenson.arbor.api.BlockEvent;
 import dev.danielstephenson.arbor.api.BlockInteractEvent;
 import dev.danielstephenson.arbor.api.BossBar;
+import dev.danielstephenson.arbor.api.ContainerOpen;
+import dev.danielstephenson.arbor.api.ContainerOpenEvent;
 import dev.danielstephenson.arbor.api.PlayerMove;
 import dev.danielstephenson.arbor.api.Sidebar;
 import dev.danielstephenson.arbor.api.Cancellable;
@@ -51,6 +53,7 @@ final class EventBus implements ArborBridge.Sink {
     private final GameBossBars bossBars = new GameBossBars(() -> gameServer);
     private final GameSidebar sidebar = new GameSidebar(() -> gameServer);
     private final PlayerMoves moves = new PlayerMoves();
+    private boolean moveCheckFailed;
     private volatile long serverTicks;
     private volatile long clientTicks;
     private volatile boolean inWorld;
@@ -81,6 +84,8 @@ final class EventBus implements ArborBridge.Sink {
         converters.put(HookPoint.ENTITY_INTERACT, Facades::entityInteract);
         converters.put(HookPoint.BEFORE_BLOCK_INTERACT, Facades::beforeBlockInteract);
         converters.put(HookPoint.PLAYER_MOVED, (a, b) -> b);
+        converters.put(HookPoint.BEFORE_CONTAINER_OPEN, Facades::beforeContainerOpen);
+        converters.put(HookPoint.CONTAINER_OPEN, Facades::containerOpen);
         converters.put(HookPoint.HUD_TEXT, Facades::hud);
         converters.put(HookPoint.CLIENT_STARTED, (a, b) -> client.client(a));
         converters.put(HookPoint.TITLE_SCREEN, (a, b) -> client.client(a));
@@ -121,6 +126,10 @@ final class EventBus implements ArborBridge.Sink {
                 add(HookPoint.BEFORE_BLOCK_INTERACT, modId, l);
             }
             @Override public void onPlayerMove(Consumer<PlayerMove> l) { add(HookPoint.PLAYER_MOVED, modId, l); }
+            @Override public void onBeforeContainerOpen(Consumer<ContainerOpenEvent> l) {
+                add(HookPoint.BEFORE_CONTAINER_OPEN, modId, l);
+            }
+            @Override public void onContainerOpen(Consumer<ContainerOpen> l) { add(HookPoint.CONTAINER_OPEN, modId, l); }
         };
     }
 
@@ -221,6 +230,7 @@ final class EventBus implements ArborBridge.Sink {
                 playerGone(a);
             }
             case HookPoint.PLAYER_RESPAWN -> respawned(a, b);
+            case HookPoint.BEFORE_CONTAINER_OPEN -> Facades.OPENING.set(b);
             case HookPoint.PAYLOAD_DECODED, HookPoint.PAYLOAD_ENCODE, HookPoint.PAYLOAD_TO_SERVER, HookPoint.PAYLOAD_TO_CLIENT -> {
                 network(event, a, b);
                 return null;
@@ -285,7 +295,10 @@ final class EventBus implements ArborBridge.Sink {
             moves.tick(serverTicks, GameAccess.players(gameServer),
                     m -> dispatch(HookPoint.PLAYER_MOVED, null, m), Facades::player);
         } catch (RuntimeException e) {
-            System.err.println("[arbor] player move check failed: " + e);
+            if (!moveCheckFailed) {
+                moveCheckFailed = true; // once: it would repeat every few ticks
+                System.err.println("[arbor] player move check failed (not repeated): " + e);
+            }
         }
     }
 

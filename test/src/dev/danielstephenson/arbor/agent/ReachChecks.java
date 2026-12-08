@@ -64,6 +64,20 @@ final class ReachChecks {
         public List<Object> getPlayers() { return players; }
     }
 
+    /** MenuProvider (a block entity) and AbstractContainerMenu stand-in: getDisplayName().getString(), getBlockPos(), getType(). */
+    public static final class Prov {
+        private final String title;
+
+        Prov(String title) {
+            this.title = title;
+        }
+
+        public Prov getDisplayName() { return this; }
+        public String getString() { return title; }
+        public DispatchSmokeTest.FakeBlockPos getBlockPos() { return new DispatchSmokeTest.FakeBlockPos(-60); }
+        public Object getType() { return this; }
+    }
+
     /** InteractionHand stand-in: name(). */
     public enum Hand { MAIN_HAND, OFF_HAND }
 
@@ -82,6 +96,13 @@ final class ReachChecks {
         Box area = Box.of(10, -64, 10, 5, 320, 5);   // corners in any order
         events.onEnterArea("test", "minecraft:overworld", area, p -> seen.add("enter " + p.name()));
         events.onLeaveArea("test", "minecraft:overworld", area, p -> seen.add("leave " + p.name()));
+        List<String> menus = new ArrayList<>();
+        events.onBeforeContainerOpen(e -> {
+            if (e.title().equals("Barrel")) {
+                e.cancel();
+            }
+        });
+        events.onContainerOpen(e -> menus.add(e.player().name() + " " + e.menuType() + " " + e.title() + " " + e.pos().orElseThrow()));
         ArborBridge.install(bus);
 
         Walker steve = new Walker("Steve", 1);
@@ -93,6 +114,12 @@ final class ReachChecks {
                 "Steve minecraft:oak_trapdoor 3, -61, -7 minecraft:overworld OFF_HAND")), "interaction facade: " + seen);
         seen.clear();
 
+        check(!ArborBridge.cancel(HookPoint.BEFORE_CONTAINER_OPEN, steve, new Prov("Chest")), "chest allowed");
+        check(ArborBridge.cancel(HookPoint.BEFORE_CONTAINER_OPEN, steve, new Prov("Barrel")), "barrel cancelled by title");
+        check(!ArborBridge.cancel(HookPoint.BEFORE_CONTAINER_OPEN, steve, null), "no provider: no event, no cancel");
+        ArborBridge.cancel(HookPoint.BEFORE_CONTAINER_OPEN, steve, new Prov("Chest"));
+        ArborBridge.fire(HookPoint.CONTAINER_OPEN, steve, new Prov("ignored"));
+        check(menus.equals(List.of("Steve minecraft:generic_9x3 Chest 3, -60, -7")), "container open facade: " + menus);
         // Moves: every 5th tick, only when the block changed; a player moving every tick gives 2 events in 10 ticks.
         Srv server = new Srv();
         server.players.add(steve);

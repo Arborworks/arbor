@@ -208,6 +208,17 @@ public final class HookTransformer implements ClassFileTransformer {
             default -> {
                 // An object: return the static field the hook names, "owner.NAME:descriptor".
                 String f = returnField;
+                if (f != null && f.startsWith("invoke:")) {
+                    // "invoke:owner.name:descriptor": the result of a static method, e.g. OptionalInt.empty()
+                    String call = f.substring("invoke:".length());
+                    int colon = call.indexOf(':');
+                    int dot = call.lastIndexOf('.', colon);
+                    b.invokestatic(ClassDesc.ofInternalName(call.substring(0, dot)), call.substring(dot + 1, colon),
+                            MethodTypeDesc.ofDescriptor(call.substring(colon + 1)));
+                    b.areturn();
+                    b.labelBinding(proceed);
+                    return;
+                }
                 if (f == null || !f.contains(".") || !f.contains(":")) {
                     throw new IllegalArgumentException("CANCEL_ENTRY on an object method needs a return field: " + hook);
                 }

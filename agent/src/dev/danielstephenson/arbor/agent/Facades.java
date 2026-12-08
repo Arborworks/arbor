@@ -3,6 +3,8 @@ package dev.danielstephenson.arbor.agent;
 import dev.danielstephenson.arbor.api.BlockEvent;
 import dev.danielstephenson.arbor.api.BlockInteractEvent;
 import dev.danielstephenson.arbor.api.BlockPos;
+import dev.danielstephenson.arbor.api.ContainerOpen;
+import dev.danielstephenson.arbor.api.ContainerOpenEvent;
 import dev.danielstephenson.arbor.api.CancellableBlockEvent;
 import dev.danielstephenson.arbor.api.CancellableChat;
 import dev.danielstephenson.arbor.api.ChatMessage;
@@ -150,6 +152,44 @@ final class Facades {
             @Override public void cancel() { cancelled = true; }
             @Override public boolean isCancelled() { return cancelled; }
         };
+    }
+
+    /** The MenuProvider of the {@code openMenu} call in progress on this (the server) thread. */
+    static final ThreadLocal<Object> OPENING = new ThreadLocal<>();
+
+    private static String providerTitle(Object provider) {
+        Object title = call(call(provider, "getDisplayName"), "getString");
+        return title == null ? "" : title.toString();
+    }
+
+    /** A block entity is its own menu provider and has {@code getBlockPos()}; other providers give empty. */
+    private static Optional<BlockPos> providerPos(Object provider) {
+        return hasMethod(provider, "getBlockPos") ? Optional.of(blockPos(call(provider, "getBlockPos"))) : Optional.empty();
+    }
+
+    /** Before a menu opens: subjects are the ServerPlayer and the MenuProvider. Null (no event) for a null provider. */
+    static ContainerOpenEvent beforeContainerOpen(Object serverPlayer, Object provider) {
+        if (provider == null) {
+            return null;
+        }
+        Player p = player(serverPlayer);
+        String title = providerTitle(provider);
+        Optional<BlockPos> pos = providerPos(provider);
+        return new ContainerOpenEvent() {
+            private volatile boolean cancelled;
+            @Override public Player player() { return p; }
+            @Override public String title() { return title; }
+            @Override public Optional<BlockPos> pos() { return pos; }
+            @Override public void cancel() { cancelled = true; }
+            @Override public boolean isCancelled() { return cancelled; }
+        };
+    }
+
+    /** After the screen packet: subjects are the ServerPlayer and the AbstractContainerMenu (provider from {@link #OPENING}). */
+    static ContainerOpen containerOpen(Object serverPlayer, Object menu) {
+        Object provider = OPENING.get();
+        return new ContainerOpen(player(serverPlayer), GameAccess.menuTypeId(menu),
+                provider == null ? "" : providerTitle(provider), provider == null ? Optional.empty() : providerPos(provider));
     }
 
     /** Entity interaction: subjects are the player and the target entity. */

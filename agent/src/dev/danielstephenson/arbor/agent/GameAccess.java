@@ -181,6 +181,14 @@ final class GameAccess {
         });
     }
 
+    /** {@code AbstractContainerMenu.getType()} looked up in {@code BuiltInRegistries.MENU}: {@code minecraft:generic_9x3}. */
+    static String menuTypeId(Object menu) {
+        return unchecked("menu type id", () -> {
+            Object registry = Reflect.gameClass(menu, "net.minecraft.core.registries.BuiltInRegistries").getField("MENU").get(null);
+            return String.valueOf(Reflect.call(registry, "getKey", Reflect.call(menu, "getType")));
+        });
+    }
+
     // ---- entities, damage, items. 26.3 names (javap): Entity.getType(), EntityType.getKey(EntityType)
     // (static, returns Identifier), DamageSource.typeHolder()/getMsgId()/getEntity(), Holder.unwrapKey(),
     // ResourceKey.identifier(), LivingEntity.getCombatTracker(), CombatTracker.getDeathMessage(),

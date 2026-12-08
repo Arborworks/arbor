@@ -89,6 +89,15 @@ public interface Events {
     void onBeforeBlockInteract(Consumer<BlockInteractEvent> listener);
 
     /**
+     * A player is about to open a menu (see {@link ContainerOpenEvent}); {@code event.cancel()} keeps it shut.
+     * {@link #onContainerOpen} does not fire for a refused one.
+     */
+    void onBeforeContainerOpen(Consumer<ContainerOpenEvent> listener);
+
+    /** A menu was opened for a player, with its menu type id (see {@link ContainerOpen}). Observe only. */
+    void onContainerOpen(Consumer<ContainerOpen> listener);
+
+    /**
      * A player is in another block (or dimension) than at the last check. The loader checks every
      * {@value #MOVE_CHECK_TICKS} ticks (a quarter second), so a listener runs at most five times a
      * second per player, however fast they move, and a trip through a block and back between two

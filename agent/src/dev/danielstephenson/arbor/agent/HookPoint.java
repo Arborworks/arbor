@@ -97,6 +97,10 @@ public record HookPoint(String owner, String method, String descriptor, At at, S
     public static final String ENTITY_INTERACT = "entity_interact";
     /** Cancellable: a player right-clicks a block ({@code useItemOn}), before anything is used or placed. */
     public static final String BEFORE_BLOCK_INTERACT = "before_block_interact";
+    /** Cancellable: a player is about to open a menu ({@code ServerPlayer.openMenu}). */
+    public static final String BEFORE_CONTAINER_OPEN = "before_container_open";
+    /** A menu was built and its screen packet sent, just before {@code initMenu}. */
+    public static final String CONTAINER_OPEN = "container_open";
     /** Internal, fired by the agent from the server tick: players whose block position changed. */
     public static final String PLAYER_MOVED = "player_moved";
     /** Internal: a new command tree exists (server start and /reload); the agent registers commands. */
@@ -231,6 +235,16 @@ public record HookPoint(String owner, String method, String descriptor, At at, S
                             + "Lnet/minecraft/world/phys/BlockHitResult;)Lnet/minecraft/world/InteractionResult;",
                     At.CANCEL_ENTRY_SLOTS, BEFORE_BLOCK_INTERACT, 1, NONE,
                     "2,4,5;net/minecraft/world/InteractionResult.FAIL:Lnet/minecraft/world/InteractionResult$Fail;"),
+            // ServerPlayer.openMenu(MenuProvider=1)OptionalInt: every menu from a block or a villager goes through
+            // it. Cancel = OptionalInt.empty(), the value the game returns first for a null provider (before
+            // anything is created, so no chest lid opens). The second hook is the call to initMenu(menu)
+            // after the ClientboundOpenScreenPacket was sent; local 2 is the AbstractContainerMenu.
+            new HookPoint("net/minecraft/server/level/ServerPlayer", "openMenu",
+                    "(Lnet/minecraft/world/MenuProvider;)Ljava/util/OptionalInt;", At.CANCEL_ENTRY,
+                    BEFORE_CONTAINER_OPEN, 0, 1, "invoke:java/util/OptionalInt.empty:()Ljava/util/OptionalInt;"),
+            new HookPoint("net/minecraft/server/level/ServerPlayer", "openMenu",
+                    "(Lnet/minecraft/world/MenuProvider;)Ljava/util/OptionalInt;", At.BEFORE_CALL,
+                    CONTAINER_OPEN, 0, 2, "initMenu"),
             new HookPoint("net/minecraft/commands/Commands", "<init>",
                     "(Lnet/minecraft/commands/Commands$CommandSelection;Lnet/minecraft/commands/CommandBuildContext;)V",
                     At.VOID_RETURN, COMMANDS_CREATED, 0),

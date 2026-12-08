@@ -46,6 +46,7 @@ cp build/jars/hello-arbor.jar "$DIR/mods/"
 # protect-at-or-below-y=-62: the flat world's dirt; the bot may break the grass at -61, not the dirt under it.
 # deny-place-at-or-above-y=-60: placing on top of the grass is refused, placing lower is allowed.
 printf 'greeting=Hi there\nreport-every-seconds=30\nprotect-at-or-below-y=-62\ndeny-place-at-or-above-y=-60\ncancel-generic-damage-above=6\ndeny-use-item=minecraft:snowball\n' > "$DIR/config/hello-arbor.properties"
+printf 'deny-interact-block=minecraft:oak_trapdoor\ndeny-container-title=Barrel\n' >> "$DIR/config/hello-arbor.properties"   # server reach: this block may not be used
 
 # Robustness proof (ARBOR_TEST_MODS=1, set by check.sh): a provider and a consumer of its service, a mod that
 # throws in onLoad, one that throws in a tick listener / command / task, one with a missing dependency and
@@ -263,6 +264,70 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   wait_for 'ArborBot interacts with minecraft:pig ' 60
   echo "damage @e[tag=arbortest,limit=1] 100 minecraft:player_attack by ArborBot" >&3
   wait_for 'entity died: minecraft:pig .*killer ArborBot, minecraft:player_attack' 60
+  # Server reach: refusable block interaction, areas from the throttled move check, boss bar and sidebar.
+  # Blocks next to the bot (the bot clicks the top face; interaction range is 4.5 blocks): a lever (allowed),
+  # an oak trapdoor (the test config refuses it) and an acacia trapdoor (allowed, a control for the refused one).
+  echo "execute at ArborBot run setblock ~2 ~ ~ minecraft:lever[face=floor,powered=false]" >&3
+  echo "execute at ArborBot run setblock ~2 ~ ~2 minecraft:oak_trapdoor[open=false,half=bottom]" >&3
+  echo "execute at ArborBot run setblock ~2 ~ ~3 minecraft:acacia_trapdoor[open=false,half=bottom]" >&3
+  sleep 1
+  cue "useon 2 0 0"
+  wait_for 'ArborBot interacts with minecraft:lever at ' 60
+  sleep 1
+  echo "execute at ArborBot if block ~2 ~ ~ minecraft:lever[powered=true] run say LEVER-IS-ON" >&3
+  wait_for 'LEVER-IS-ON' 60
+  cue "useon 2 0 3"
+  wait_for 'ArborBot interacts with minecraft:acacia_trapdoor at ' 60
+  sleep 1
+  echo "execute at ArborBot if block ~2 ~ ~3 minecraft:acacia_trapdoor[open=true] run say ACACIA-IS-OPEN" >&3
+  wait_for 'ACACIA-IS-OPEN' 60
+  cue "useon 2 0 2"
+  wait_for 'refused ArborBot interacting with minecraft:oak_trapdoor at .*(minecraft:overworld, MAIN_HAND)' 60
+  sleep 1
+  echo "execute at ArborBot if block ~2 ~ ~2 minecraft:oak_trapdoor[open=false] run say OAK-IS-STILL-CLOSED" >&3
+  wait_for 'OAK-IS-STILL-CLOSED' 60
+  echo "proof: the refused trapdoor stayed closed, the lever and the other trapdoor reacted to the same click"
+  # Move cues: a teleport into the demo area (x/z 100..104), a step inside it (no second enter), a teleport out.
+  echo "tp ArborBot 102 -60 102" >&3
+  wait_for 'ArborBot entered area demo-area at 102, -60, 102' 60
+  echo "tp ArborBot 102 -60 103" >&3
+  sleep 2
+  echo "tp ArborBot 0 -60 0" >&3
+  wait_for 'ArborBot left area demo-area at 0, -60, 0' 60
+  [ "$(grep -c 'ArborBot entered area demo-area' "$LOG")" = 1 ] || { echo "the area was entered more than once" >&2; exit 1; }
+  echo "proof: area enter and leave fired once each (move check every 5 ticks)"
+  # Containers: a chest opens (menu type and block in the server log, the screen packet at the bot), a barrel is refused.
+  echo "execute at ArborBot run setblock ~2 ~ ~ minecraft:chest" >&3
+  echo "execute at ArborBot run setblock ~2 ~ ~2 minecraft:barrel" >&3
+  sleep 1
+  cue "useon 2 0 0"
+  wait_for 'ArborBot opened minecraft:generic_9x3 "Chest" at -\?[0-9]*, -\?[0-9]*, -\?[0-9]*' 60
+  wait_bot "open screen container [0-9]* type 2 title 'Chest'" 60
+  cue "useon 2 0 2"
+  wait_for 'refused ArborBot opening "Barrel" at ' 60
+  sleep 2
+  [ "$(grep -c "bot: open screen" bot4.log)" = 1 ] || { echo "the refused barrel still opened a screen" >&2; exit 1; }
+  echo "proof: the chest opened (generic_9x3), the refused barrel sent no screen to the client"
+  # Boss bar (the bot decodes the packets a vanilla client would show): show, update, remove.
+  echo "arborbar ArborBot 60" >&3
+  wait_for 'boss bar hello-arbor:demo shown to ArborBot at 60%' 60
+  wait_bot "boss bar add 'Arbor demo bar' progress 0.60 color 3 overlay 2" 60
+  echo "arborbar ArborBot 25" >&3
+  wait_bot "boss bar progress 0.25" 60
+  echo "arborbaroff" >&3
+  wait_bot "boss bar remove" 60
+  # Sidebar: objective + display slot 1 (sidebar) + one score per line, top line highest; then cleared.
+  echo "arborside third line" >&3
+  wait_for 'sidebar set with line "third line"' 60
+  wait_bot "objective 'arbor_sidebar' method 0 title 'Arbor sidebar'" 60
+  wait_bot "display slot 1 objective 'arbor_sidebar'" 60
+  wait_bot "score 'first line' = 3 in 'arbor_sidebar'" 60
+  wait_bot "score 'second line' = 2 in 'arbor_sidebar'" 60
+  wait_bot "score 'third line' = 1 in 'arbor_sidebar'" 60
+  echo "arborsideoff" >&3
+  wait_for 'sidebar cleared' 60
+  wait_bot "objective 'arbor_sidebar' method 1" 60
+  echo "proof: boss bar add/update/remove and sidebar title, lines and clear reached the client"
   cue leave
   wait "$BOT_PID" || true
   cat bot4.log

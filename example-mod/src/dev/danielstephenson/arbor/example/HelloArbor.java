@@ -282,6 +282,15 @@ public final class HelloArbor implements ArborMod {
                 log.info(e.player().name() + " interacts with " + what);
             }
         });
+        String denyContainer = context.config().get("deny-container-title", "");
+        events.onBeforeContainerOpen(e -> {
+            if (!denyContainer.isEmpty() && e.title().equals(denyContainer)) {
+                e.cancel();
+                log.info("refused " + e.player().name() + " opening \"" + e.title() + "\" at " + e.pos().map(Object::toString).orElse("no block"));
+            }
+        });
+        events.onContainerOpen(e -> log.info(e.player().name() + " opened " + e.menuType() + " \"" + e.title()
+                + "\" at " + e.pos().map(Object::toString).orElse("no block")));
         Box demo = Box.of(100, -64, 100, 104, 320, 104);
         events.onEnterArea("demo-area", Location.OVERWORLD, demo,
                 p -> log.info(p.name() + " entered area demo-area at " + p.location().blockPos()));

@@ -27,7 +27,9 @@ Environment: ARBOR_BOT_PLACE_AFTER (seconds before --place places, default 4), A
 
 With --events the bot only joins and then does what the console tells it, by system messages of the form
 "arbor-cue <name>" (tellraw): respawn (client command PERFORM_RESPAWN), use (use-item, main hand), interact
-(interact with the last entity added), leave.
+(interact with the last entity added), leave, `useon <dx> <dy> <dz>` (right-click the block at that offset
+from the bot's feet, top face). With --events the bot also prints boss bar, scoreboard objective, display
+slot and score packets (title, progress, lines) and open-screen packets (menu type, title).
 
 Usage: python3 -I join_bot.py <port> [name] [seconds] [--act] [--place] [--mark] [--back] [--events]
                               [--set-cmd=NAME] [--back-cmd=NAME]
@@ -65,6 +67,9 @@ SB_CLIENT_COMMAND, SB_INTERACT, SB_USE_ITEM = 12, 26, 67
 CB_ADD_ENTITY = 1
 # entity_type registry id of minecraft:pig (registries.json from the data-generator report)
 ENTITY_TYPE_PIG = 101
+# server display packets (packets.json ids; layouts: javap -c of each STREAM_CODEC / constructor)
+CB_BOSS_EVENT, CB_RESET_SCORE, CB_SET_DISPLAY_OBJECTIVE, CB_SET_OBJECTIVE, CB_SET_SCORE = 9, 80, 100, 108, 112
+CB_OPEN_SCREEN = 60  # container id varint, menu type registry id varint, title component NBT
 # chunk_batch_finished (clientbound 11, batch size varint) must be answered with chunk_batch_received
 # (serverbound 11, desiredChunksPerTick float), or the server stops sending chunks and entities to a
 # respawned player; --events needs the pig to be sent.
@@ -349,7 +354,55 @@ def answer_pack(c, data, pack_response_id):
         c.send(pack_response_id, uid + varint(action))
 
 
-def run_cue(c, cue, entities):
+def read_string(data, pos):
+    """FriendlyByteBuf.readUtf: varint byte length, UTF-8 bytes; returns (text, new position)."""
+    n, pos = _varint_at(data, pos)
+    return data[pos:pos + n].decode("utf-8", errors="replace"), pos + n
+
+
+def print_display_packet(pid, data):
+    """Boss bar (uuid, operation varint: ADD 0 / REMOVE 1 / PROGRESS 2 / NAME 3 / STYLE 4 / PROPERTIES 5;
+    ADD = component NBT, float, color varint, overlay varint, flags byte), set_objective (name string, method
+    byte 0 add / 1 remove / 2 change, then component NBT + render type varint), set_display_objective (slot
+    varint, name string), set_score (owner string, objective string, score varint), reset_score (owner string)."""
+    if pid == CB_BOSS_EVENT:
+        op, p = _varint_at(data, 16)
+        if op == 0:
+            title, p = nbt_nameless(data, p)
+            (progress,) = struct.unpack(">f", data[p:p + 4])
+            color, p = _varint_at(data, p + 4)
+            overlay, p = _varint_at(data, p)
+            print("bot: boss bar add '%s' progress %.2f color %d overlay %d" % (text_of(title), progress, color, overlay), flush=True)
+        elif op == 1:
+            print("bot: boss bar remove", flush=True)
+        elif op == 2:
+            print("bot: boss bar progress %.2f" % struct.unpack(">f", data[p:p + 4]), flush=True)
+        elif op == 3:
+            print("bot: boss bar name '%s'" % text_of(nbt_nameless(data, p)[0]), flush=True)
+        else:
+            print("bot: boss bar operation %d" % op, flush=True)
+    elif pid == CB_SET_OBJECTIVE:
+        name, p = read_string(data, 0)
+        method = data[p]
+        title = text_of(nbt_nameless(data, p + 1)[0]) if method in (0, 2) else ""
+        print("bot: objective '%s' method %d title '%s'" % (name, method, title), flush=True)
+    elif pid == CB_SET_DISPLAY_OBJECTIVE:
+        slot, p = _varint_at(data, 0)
+        print("bot: display slot %d objective '%s'" % (slot, read_string(data, p)[0]), flush=True)
+    elif pid == CB_SET_SCORE:
+        owner, p = read_string(data, 0)
+        objective, p = read_string(data, p)
+        score, _ = _varint_at(data, p)
+        print("bot: score '%s' = %d in '%s'" % (owner, score, objective), flush=True)
+    elif pid == CB_OPEN_SCREEN:
+        container, p = _varint_at(data, 0)
+        menu_type, p = _varint_at(data, p)
+        print("bot: open screen container %d type %d title '%s'" % (container, menu_type, text_of(nbt_nameless(data, p)[0])), flush=True)
+    elif pid == CB_RESET_SCORE:
+        print("bot: score reset '%s'" % read_string(data, 0)[0], flush=True)
+
+
+def run_cue(c, cue, entities, args=(), pos=None):
     """--events mode: the console tells the bot what to do with `tellraw ArborBot "arbor-cue <name>"`."""
     global use_sequence
     if cue == "respawn":
@@ -361,6 +414,13 @@ def run_cue(c, cue, entities):
         use_sequence += 1
         c.send(SB_USE_ITEM, varint(0) + varint(use_sequence) + struct.pack(">ff", 0.0, 0.0))
         print("bot: used the item in the main hand", flush=True)
+    elif cue == "useon":
+        # ServerboundUseItemOnPacket as in act(): hand, BlockHitResult (top face), sequence
+        use_sequence += 1
+        x, y, z = (int(v // 1) + int(d.strip("\"'")) for v, d in zip(pos, args))
+        c.send(SB_USE_ITEM_ON, varint(0) + block_pos(x, y, z) + varint(1) + struct.pack(">fff", 0.5, 1.0, 0.5)
+               + b"\x00\x00" + varint(use_sequence))
+        print("bot: used the block at %d, %d, %d" % (x, y, z), flush=True)
     elif cue == "interact":
         if not entities:
             print("bot: no entity to interact with", flush=True)
@@ -501,7 +561,9 @@ def main():
                 if cue == "leave":
                     end = 0
                 else:
-                    run_cue(c, cue, entities)
+                    run_cue(c, cue, entities, text.split("arbor-cue ", 1)[1].split()[1:], pos)
+        elif pid in (CB_OPEN_SCREEN, CB_BOSS_EVENT, CB_RESET_SCORE, CB_SET_DISPLAY_OBJECTIVE, CB_SET_OBJECTIVE, CB_SET_SCORE) and events:
+            print_display_packet(pid, data)
         elif pid == CB_CHUNK_BATCH_FINISHED and events:
             c.send(SB_CHUNK_BATCH_RECEIVED, struct.pack(">f", 10.0))
         elif pid == CB_ADD_ENTITY and events:

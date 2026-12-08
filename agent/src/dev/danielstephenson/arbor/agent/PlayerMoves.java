@@ -47,7 +47,7 @@ final class PlayerMoves {
                             Optional.ofNullable(before).map(Seen::location), now));
                 }
             } catch (RuntimeException e) {
-                ModLoader.log("player move check failed: " + e);
+                throw new IllegalStateException("player move check failed: " + e, e);
             }
         }
     }
