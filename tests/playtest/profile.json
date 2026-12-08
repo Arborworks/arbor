@@ -2,7 +2,7 @@
   "name": "arbor",
   "title": "arbor test server",
   "description": "a loopback Minecraft 26.3 dedicated server running the arbor agent and mods, seen through the server's own Swing window, with a scripted bot as the player",
-  "repository": "dmccoystephenson/mc-arbor",
+  "repository": "Arborworks/arbor",
   "driver": "x11",
   "build": {
     "command": "./gradlew -q jars",
