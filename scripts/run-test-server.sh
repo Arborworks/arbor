@@ -363,7 +363,7 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   echo "proof: per-player sidebars: ArborBot and ArborTwo each saw only their own lines, the shared sidebar came back on clear"
   # Round 4 hooks (dsh-link): advancement, world saved, server stats, empty server.
   echo "advancement grant ArborBot only minecraft:story/mine_stone" >&3
-  wait_for 'ArborBot earned advancement minecraft:story/mine_stone \(title "Stone Age"\)' 60
+  wait_for 'ArborBot earned advancement minecraft:story/mine_stone (title "Stone Age")' 60
   [ "$(grep -c 'earned advancement minecraft:story/mine_stone' "$LOG")" = 1 ] || { echo "the advancement fired more than once" >&2; exit 1; }
   echo "advancement revoke ArborBot only minecraft:story/mine_stone" >&3
   echo "advancement grant ArborBot only minecraft:story/mine_stone" >&3
@@ -371,10 +371,10 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   [ "$(grep -c 'earned advancement minecraft:story/mine_stone' "$LOG")" = 2 ] || { echo "the re-earned advancement did not fire once more" >&2; exit 1; }
   echo "proof: advancement event with id and title, once per completion: $(grep -m1 'earned advancement' "$LOG" | sed 's/^.*\] //')"
   echo "save-all flush" >&3
-  wait_for 'world saved \(shutdown: false\)' 60
+  wait_for 'world saved (shutdown: false)' 60
   echo "proof: world saved event after /save-all flush: $(grep -m1 'world saved' "$LOG" | sed 's/^.*\] //')"
   echo "arborstats" >&3
-  wait_for 'stats: tps [0-9.]+, mspt [0-9.]+, players 2/[0-9]+, uptime [0-9]+ s' 60
+  wait_for 'stats: tps [0-9.]*, mspt [0-9.]*, players 2/[0-9]*, uptime [0-9]* s' 60
   grep -m1 'stats: tps' "$LOG" | sed -E 's/.*stats: tps ([0-9.]+), mspt ([0-9.]+).*/\1 \2/' | awk '{ if ($1 > 0 && $1 <= 20.01 && $2 > 0) ok = 1 } END { exit !ok }' \
     || { echo "stats out of range (tps must be in (0, 20.01], mspt > 0)" >&2; exit 1; }
   echo "proof: server stats from the running server: $(grep -m1 'stats: tps' "$LOG" | sed 's/^.*\] //')"
@@ -382,7 +382,7 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   cue leave
   wait "$BOT_PID" || true
   cat bot4.log
-  wait_for 'server empty \(online: 0\)' 60
+  wait_for 'server empty (online: 0)' 60
   [ "$(grep -c 'server empty' "$LOG")" = 1 ] || { echo "server empty fired more than once" >&2; exit 1; }
   echo "proof: server empty fired once after the last bot left"
   expect 'bot: used the item in the main hand' bot4.log "the use-item packet"
