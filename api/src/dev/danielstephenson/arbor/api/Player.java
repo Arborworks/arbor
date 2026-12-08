@@ -48,6 +48,14 @@ public interface Player {
      */
     int take(String itemId, int count);
 
+    /**
+     * A sidebar only this player sees (packets to this player's connection only; the shared scoreboard
+     * and other players are untouched). It takes the slot from {@link Server#sidebar()} for this player
+     * until {@link Sidebar#clear()}, which gives the slot back to the shared sidebar if it is showing.
+     * The sidebar is forgotten when the player leaves. Server thread only.
+     */
+    Sidebar sidebar();
+
     /** The game object, for mods that accept a dependency on one game version. */
     Object handle();
 }

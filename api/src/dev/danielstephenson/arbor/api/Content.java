@@ -21,6 +21,21 @@ public interface Content {
      */
     ItemHandle item(String id, ItemSpec spec);
 
+    /**
+     * Registers an item for real: a new entry in the game's item registry, usable by vanilla commands
+     * ({@code /give @p <id>}), on the side this mod loads on. Call it from {@link ArborMod#onLoad}
+     * only: the registry freezes before the game starts, and a later call throws IllegalStateException.
+     * The same id must be registered, in a mod, on the server and on every Arbor client that joins it
+     * (the game does not synchronize item registries); a vanilla client cannot hold such an item.
+     * {@code spec.standIn()} is the vanilla item the stack is <em>saved as</em> (so a world stays valid
+     * without the mod); {@code spec.maxStack()} is the stack size. Same id rules as {@link #item}; a
+     * duplicate id throws.
+     */
+    ItemHandle registerItem(String id, ItemSpec spec);
+
+    /** The ids of the items registered with {@link #registerItem}, sorted (also their registry order). */
+    List<String> registeredItemIds();
+
     /** A defined item (of any mod), by full id. */
     Optional<ItemHandle> item(String id);
 

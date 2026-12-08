@@ -27,7 +27,7 @@ agent reads the game version and only hooks versions it knows (26.4 gets its own
   display (Xvfb, Mesa software OpenGL), joins it to the test server and waits for the proof lines;
   `scripts/client-steps-keys-screens.sh` drives keys, the mod screen and rebinding with xdotool, and
   `scripts/client-steps-mods-screen.sh` the Mods button and screen, config screens, HUD anchors and join/leave events.
-- Virtual items (design A0, [docs/design-registries.md](docs/design-registries.md)): a mod defines an item backed by a vanilla stand-in item (name, lore, `item_model`, stack size) and gives it to players; nothing is registered, a vanilla client holds it, and a world stays valid without the mod. Proven on a real server including mod removal ([phase 0 findings](docs/registries-phase0.md)). Virtual blocks are next.
+- Virtual items (design A0, [docs/design-registries.md](docs/design-registries.md)): a mod defines an item backed by a vanilla stand-in item (name, lore, `item_model`, stack size) and gives it to players; nothing is registered, a vanilla client holds it, and a world stays valid without the mod. Proven on a real server including mod removal ([phase 0 findings](docs/registries-phase0.md)). Virtual blocks are next. Items can also be **registered for real** (`registerItem`: a new entry in the game's item registry on server and client, `/give` works; an Arbor client with the same mod is required, and removing the mod drops those stacks while the world still loads; see [phase 2-4](docs/registries-phase0.md)).
   A model is optional: without one the item looks like its stand-in; with one, servers should push
   their resource pack (clients without it see the missing-model texture; docs/hooks.md, "Virtual items").
 
@@ -59,7 +59,7 @@ flowchart LR
 
 | Side | Events (`context.events()` / `context.clientEvents()`) |
 |------|--------|
-| Server | `onServerStarted`, `onTick`, `onPlayerJoin`, `onPlayerLeave`, `onServerStopping`, `onBlockUse`, `onBlockBreak`, `onChat`; cancellable: `onBeforeBlockBreak`, `onBeforeBlockPlace`, `onBeforeChat`; server reach: `onBeforeBlockInteract` (cancellable: a door, chest or lever does not react), `onBeforeContainerOpen` (cancellable) / `onContainerOpen`, `onPlayerMove` (checked every 5 ticks), `onEnterArea` / `onLeaveArea`; `context.server().bossBar(id)` and `.sidebar()` show boss bars and a scoreboard sidebar that vanilla clients display |
+| Server | `onServerStarted`, `onTick`, `onPlayerJoin`, `onPlayerLeave`, `onServerStopping`, `onBlockUse`, `onBlockBreak`, `onChat`; cancellable: `onBeforeBlockBreak`, `onBeforeBlockPlace`, `onBeforeChat`; server reach: `onBeforeBlockInteract` (cancellable: a door, chest or lever does not react), `onBeforeContainerOpen` (cancellable) / `onContainerOpen`, `onPlayerMove` (checked every 5 ticks), `onEnterArea` / `onLeaveArea`; `context.server().bossBar(id)` and `.sidebar()` show boss bars and a scoreboard sidebar that vanilla clients display; `player.sidebar()` shows one player their own lines |
 | Client | `onClientStarted`, `onTitleScreen`, `onClientTick`, `onClientStopping`, `onHudText`, `onJoinWorld`, `onLeaveWorld`, `registerKey`, `registerConfigScreen` (plus `Client.showMessage/showActionBar/openScreen/openModsScreen/closeScreen`) |
 
 Cancelling (`event.cancel()`) makes the game take its own refusal path: a kept block is resent to
@@ -122,6 +122,15 @@ the client mods (id, version, name; `ArborMod.name()`/`version()` or the jar man
 connected to an Arbor server, the server's mods, with a **Configure** button for every mod that called
 `events.registerConfigScreen(() -> ModScreen...)`. `onJoinWorld` / `onLeaveWorld` fire when the client enters
 or leaves a world or server, so a mod can reset its state.
+
+A long list scrolls with the mouse wheel (Done stays in view), and a mod that has a config file but no screen of its
+own gets a generated config screen: an edit box per property, Save writes `config/<id>.properties` and calls
+`ArborMod.onConfigChanged(ModConfig)`. `ModScreen` has `field(...)`, `formButton(...)` and `footerButton(...)` for mods'
+own screens.
+
+![A long Mods screen, scrolled to the end](docs/media/client-mods-screen-scrolled.png)
+
+![The generated config screen, edited](docs/media/client-auto-config-screen.png)
 
 ![The Mods screen opened from the pause menu](docs/media/client-mods-screen.png)
 

@@ -4,11 +4,37 @@
 
 - Ready for a public repo: CONTRIBUTING.md (clean room, running `check.sh` with your own game files and EULA
   file, save safety), the Arborworks logo (CC0) in the README, and no links to private tooling.
+- **Registered items are experimental:** a mod opts in with `experimental=registries` in
+  `arbor-mod.properties` (otherwise `registerItem` throws), and every registration logs that removing the mod
+  later deletes those items from worlds.
 - **Install and distribution:** `./gradlew dist` builds `build/dist/arbor-<version>.zip` (agent, bridge,
   example mods, `start-server.sh`/`.bat` with a Java 25 check and no EULA handling, `arbor-launcher-args.py`/`.ps1`
   that print the JVM argument for the official launcher, `README-INSTALL.md`, licence; reproducible, no game
   files). `check.sh` unit-tests the argument quoting and runs the unpacked zip's start script on the real
   server (path with a space); the real-client harness now takes its `-javaagent` argument from the same tool.
+- **Registered items (design A1, items only):** `content().registerItem(id, spec)` in `onLoad` adds a real entry to
+  the game's item registry on the server and on the client (new internal hook `registries_open`, the entry of
+  `BuiltInRegistries.freeze()`), so `/give @p mod:thing` works. The same mod and ids must be on both sides; a
+  server with registered items removes a player who lacks them with a readable message (`arbor/registry`
+  handshake, `-Darbor.registry.grace-ticks`). A vanilla client cannot hold such an item (it disconnects with a
+  decoder error); a world with registered items still loads on the plain game, which drops only the unknown
+  stacks with a warning. New example mod `hello-registry`. Blocks: analysis only, not built.
+  See docs/registries-phase0.md.
+- **Per-player sidebar:** `player.sidebar()` shows one player their own title and lines, by packets to that
+  player's connection only (the shared scoreboard and other players are untouched). Clearing gives the slot
+  back to `server.sidebar()` when that is showing. `server.sidebar()` works as before.
+- **Mods screen scrolls:** a `ModScreen` taller than the window scrolls with the mouse wheel (game
+  `ScrollableLayout`, with a scroll bar); the Mods screen no longer cuts lists at 6 lines. New `ModScreen`
+  builder methods: `field` (an edit box), `formButton`, `footerButton`, `footerFormButton` (buttons that stay in
+  view). `ModScreen.Button` now carries an action that gets the field values.
+- **Generated config screens:** a mod with a config file and no config screen of its own gets "Configure" in the
+  Mods screen: an edit box per property and Save, which writes `config/<id>.properties` and calls the new
+  `ArborMod.onConfigChanged(ModConfig)`.
+- Playtester smoke: the Nether teleport command is typed again (into a cleared field, after a pause) on each
+  attempt, so a first character dropped on a loaded machine no longer fails the smoke.
+- Tests: `tests/mods/config-demo` and `tests/mods/filler-mods` (client mods for the Mods screen run, in
+  `build/client-test-mods`), `scripts/client-steps-mods-scroll.sh`, a second real-client run in `check.sh`, and
+  a second bot in the server run for the per-player sidebar.
 
 ## 0.2.0 (2026-12-07)
 

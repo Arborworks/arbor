@@ -47,6 +47,7 @@ val jars by tasks.registering(Sync::class) {
     from(project(":agent").tasks.named("jar"))
     from(project(":example-mod").tasks.named("jar"))
     from(project(":example-client-mod").tasks.named("jar"))
+    from(project(":example-registry").tasks.named("jar"))
     from(project(":mods:playtest-probe").tasks.named("jar"))
     into(layout.buildDirectory.dir("jars"))
 }
@@ -61,10 +62,20 @@ val testMods by tasks.registering(Sync::class) {
     into(layout.buildDirectory.dir("test-mods"))
 }
 
+/** Client mods for the real-client Mods screen proofs (a long list, a mod with a config file but no screen). */
+val clientTestMods by tasks.registering(Sync::class) {
+    group = "build"
+    description = "Builds the Mods screen test mods into build/client-test-mods."
+    for (n in listOf("config-demo", "filler-mods")) {
+        from(project(":tests:mods:$n").tasks.named("jar"))
+    }
+    into(layout.buildDirectory.dir("client-test-mods"))
+}
+
 tasks.register("check") {
     group = "verification"
     description = "Builds the jars and runs the smoke test (plus TransformCheck when the game jars are given)."
-    dependsOn(jars, testMods, ":test:smokeTest", ":test:robustnessTest", ":test:transformCheck")
+    dependsOn(jars, testMods, clientTestMods, ":test:smokeTest", ":test:robustnessTest", ":test:transformCheck")
 }
 
 /**

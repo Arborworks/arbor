@@ -65,6 +65,29 @@ final class PropertiesConfig implements ModConfig {
         return file;
     }
 
+    /** The keys the Mods screen shows: those in the file and those the mod asked for, with the current values. */
+    Map<String, String> entries() {
+        Map<String, String> all = new TreeMap<>(defaults);
+        for (String k : values.stringPropertyNames()) {
+            all.put(k, values.getProperty(k));
+        }
+        return all;
+    }
+
+    /** The Mods screen's Save: the edited values replace the current ones and the file is written (temp file, then move). */
+    void save(String modId, Map<String, String> edited) throws IOException {
+        Properties next = new Properties();
+        next.putAll(entries());
+        next.putAll(edited);
+        Files.createDirectories(file.getParent());
+        Path tmp = file.resolveSibling(file.getFileName() + ".tmp");
+        try (Writer w = Files.newBufferedWriter(tmp, StandardCharsets.UTF_8)) {
+            next.store(w, "arbor config for " + modId + " (saved from the Mods screen)");
+        }
+        Files.move(tmp, file, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        values.putAll(next);
+    }
+
     /** After onLoad: if there was no file and the mod asked for keys, write them with their defaults. */
     void writeDefaultsIfMissing(String modId) {
         if (existed || defaults.isEmpty()) {
