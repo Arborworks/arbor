@@ -18,6 +18,8 @@
 # ARBOR_CLIENT_STEPS (a script sourced once the player is in the world; it can use the helpers below,
 # e.g. `client_key F8`, `client_shot name`, `wait_client 'pattern' 30`, `wait_for 'pattern' 30` (server)).
 set -euo pipefail
+# A relative ARBOR_CLIENT_STEPS is relative to where this script was started.
+[ -z "${ARBOR_CLIENT_STEPS:-}" ] || ARBOR_CLIENT_STEPS="$(realpath "$ARBOR_CLIENT_STEPS")"
 cd "$(dirname "$0")/.."
 REPO="$PWD"
 : "${JAVA_HOME:?set JAVA_HOME to a JDK 25}"
