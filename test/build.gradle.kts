@@ -70,3 +70,14 @@ tasks.register("transformCheck") {
     group = "verification"
     dependsOn(transformCheckServer, transformCheckClient)
 }
+
+val robustnessDir = layout.buildDirectory.dir("robustness")
+val robustnessTest by tasks.registering(JavaExec::class) {
+    group = "verification"
+    description = "Mod metadata, dependency order, rejected and failing mods, services (no game)."
+    dependsOn(rootProject.tasks.named("testMods"))
+    classpath = sourceSets.main.get().runtimeClasspath
+    mainClass.set("dev.danielstephenson.arbor.agent.ModRobustnessTest")
+    args(rootProject.layout.buildDirectory.dir("test-mods").get().asFile.absolutePath,
+        file("mod-template/TemplateMod.java.txt").absolutePath, robustnessDir.get().asFile.absolutePath)
+}

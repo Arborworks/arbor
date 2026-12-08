@@ -49,7 +49,14 @@ public record HookPoint(String owner, String method, String descriptor, At at, S
          * Before every {@code areturn}: {@code fire(event, <the returned object>, <secondSlot or null>)}.
          * The returned object stays on the stack.
          */
-        OBJECT_RETURN
+        OBJECT_RETURN,
+        /**
+         * Like CANCEL_ENTRY, with any number of extra local variables: {@link HookPoint#call()} is
+         * {@code "<slot>,<slot>,...;<return field>"} (the field as in CANCEL_ENTRY, for an object method;
+         * the part before {@code ;} may stay empty). The bridge gets the second subject as
+         * {@code Object[]} of those locals, in order (an {@code int}/{@code float} slot is not supported).
+         */
+        CANCEL_ENTRY_SLOTS
     }
 
     HookPoint(String owner, String method, String descriptor, At at, String event, int subjectSlot) {
@@ -88,6 +95,14 @@ public record HookPoint(String owner, String method, String descriptor, At at, S
     public static final String BEFORE_ITEM_USE = "before_item_use";
     /** A player interacts with an entity. */
     public static final String ENTITY_INTERACT = "entity_interact";
+    /** Cancellable: a player right-clicks a block ({@code useItemOn}), before anything is used or placed. */
+    public static final String BEFORE_BLOCK_INTERACT = "before_block_interact";
+    /** Cancellable: a player is about to open a menu ({@code ServerPlayer.openMenu}). */
+    public static final String BEFORE_CONTAINER_OPEN = "before_container_open";
+    /** A menu was built and its screen packet sent, just before {@code initMenu}. */
+    public static final String CONTAINER_OPEN = "container_open";
+    /** Internal, fired by the agent from the server tick: players whose block position changed. */
+    public static final String PLAYER_MOVED = "player_moved";
     /** Internal: a new command tree exists (server start and /reload); the agent registers commands. */
     public static final String COMMANDS_CREATED = "commands_created";
 
@@ -111,6 +126,14 @@ public record HookPoint(String owner, String method, String descriptor, At at, S
     public static final String CLIENT_OPTIONS = "client_options";
     /** Internal: a {@code ClientLanguage} was built; the agent adds mod translations (key names). */
     public static final String CLIENT_LANGUAGE = "client_language";
+    /** Internal: {@code TitleScreen.init} finished, its vanilla widgets exist; the agent adds the Mods button. */
+    public static final String TITLE_SCREEN_BUILT = "title_screen_built";
+    /** Internal: {@code PauseScreen.init} finished; the agent adds the Mods button. */
+    public static final String PAUSE_SCREEN_BUILT = "pause_screen_built";
+    /** {@code ClientPacketListener.handleLogin} finished: the client joined a world or server. */
+    public static final String JOIN_WORLD = "join_world";
+    /** {@code Minecraft.disconnect}: the client left its world or server. */
+    public static final String LEAVE_WORLD = "leave_world";
     /** Internal, fired by the generated mod-screen class (not a hook table entry): its {@code init()} ran. */
     public static final String SCREEN_INIT = "screen_init";
 
@@ -203,6 +226,25 @@ public record HookPoint(String owner, String method, String descriptor, At at, S
             new HookPoint("net/minecraft/world/entity/player/Player", "interactOn",
                     "(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/InteractionHand;Lnet/minecraft/world/phys/Vec3;)"
                             + "Lnet/minecraft/world/InteractionResult;", At.ENTRY, ENTITY_INTERACT, 0, 1),
+            // useItemOn(ServerPlayer=1, Level=2, ItemStack=3, InteractionHand=4, BlockHitResult=5): the same
+            // method as block_use. Cancel = FAIL at entry, the value the game itself returns first when the
+            // block's feature is disabled (before the block, the item or any other check ran).
+            new HookPoint(GAME_MODE, "useItemOn",
+                    "(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/world/level/Level;"
+                            + "Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/InteractionHand;"
+                            + "Lnet/minecraft/world/phys/BlockHitResult;)Lnet/minecraft/world/InteractionResult;",
+                    At.CANCEL_ENTRY_SLOTS, BEFORE_BLOCK_INTERACT, 1, NONE,
+                    "2,4,5;net/minecraft/world/InteractionResult.FAIL:Lnet/minecraft/world/InteractionResult$Fail;"),
+            // ServerPlayer.openMenu(MenuProvider=1)OptionalInt: every menu from a block or a villager goes through
+            // it. Cancel = OptionalInt.empty(), the value the game returns first for a null provider (before
+            // anything is created, so no chest lid opens). The second hook is the call to initMenu(menu)
+            // after the ClientboundOpenScreenPacket was sent; local 2 is the AbstractContainerMenu.
+            new HookPoint("net/minecraft/server/level/ServerPlayer", "openMenu",
+                    "(Lnet/minecraft/world/MenuProvider;)Ljava/util/OptionalInt;", At.CANCEL_ENTRY,
+                    BEFORE_CONTAINER_OPEN, 0, 1, "invoke:java/util/OptionalInt.empty:()Ljava/util/OptionalInt;"),
+            new HookPoint("net/minecraft/server/level/ServerPlayer", "openMenu",
+                    "(Lnet/minecraft/world/MenuProvider;)Ljava/util/OptionalInt;", At.BEFORE_CALL,
+                    CONTAINER_OPEN, 0, 2, "initMenu"),
             new HookPoint("net/minecraft/commands/Commands", "<init>",
                     "(Lnet/minecraft/commands/Commands$CommandSelection;Lnet/minecraft/commands/CommandBuildContext;)V",
                     At.VOID_RETURN, COMMANDS_CREATED, 0),
@@ -222,6 +264,21 @@ public record HookPoint(String owner, String method, String descriptor, At at, S
                     "(Lnet/minecraft/client/GameLoadCookie;)V", At.ENTRY, CLIENT_STARTED, 0),
             new HookPoint("net/minecraft/client/gui/screens/TitleScreen", "init", "()V",
                     At.ENTRY, TITLE_SCREEN, 0),
+            new HookPoint("net/minecraft/client/gui/screens/TitleScreen", "init", "()V",
+                    At.VOID_RETURN, TITLE_SCREEN_BUILT, 0),
+            new HookPoint("net/minecraft/client/gui/screens/PauseScreen", "init", "()V",
+                    At.VOID_RETURN, PAUSE_SCREEN_BUILT, 0),
+            // handleLogin(ClientboundLoginPacket): builds the ClientLevel, calls Minecraft.setLevel, creates
+            // the LocalPlayer; the hook is at its end (it gets the listener; the agent uses the client it knows).
+            new HookPoint("net/minecraft/client/multiplayer/ClientPacketListener", "handleLogin",
+                    "(Lnet/minecraft/network/protocol/game/ClientboundLoginPacket;)V", At.VOID_RETURN, JOIN_WORLD, 0),
+            // disconnect(Screen, boolean, boolean): the teardown behind every disconnect (Pause screen's
+            // Disconnect via disconnectFromWorld, the death screen, a kick through onDisconnect, the
+            // connect screen's cancel); the 2-argument overload only delegates. It also runs when there is
+            // no world (e.g. cancelling a connection attempt), so the agent only fires the event after a join.
+            // (clearClientLevel is NOT it: handleConfigurationStart calls that one, in the middle of a session.)
+            new HookPoint("net/minecraft/client/Minecraft", "disconnect",
+                    "(Lnet/minecraft/client/gui/screens/Screen;ZZ)V", At.ENTRY, LEAVE_WORLD, 0),
             new HookPoint("net/minecraft/client/Minecraft", "tick", "()V", At.ENTRY, CLIENT_TICK, 0),
             new HookPoint("net/minecraft/client/Minecraft", "stop", "()V", At.ENTRY, CLIENT_STOPPING, 0),
             // Hud.extractRenderState(GuiGraphicsExtractor=1, DeltaTracker=2): before its call to

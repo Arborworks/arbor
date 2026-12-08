@@ -26,6 +26,15 @@ public interface Server {
     /** The block id at a location ("minecraft:stone", "minecraft:air"), or empty if the dimension is unknown. */
     Optional<String> blockAt(Location location);
 
+    /**
+     * The boss bar with this id (made on first use, then the same object). Vanilla clients show it.
+     * Ids are shared by all mods: prefix yours (for example {@code "mymod:raid"}).
+     */
+    BossBar bossBar(String id);
+
+    /** The scoreboard sidebar every player sees. */
+    Sidebar sidebar();
+
     /** The game object, for mods that accept a dependency on one game version. */
     Object handle();
 }

@@ -61,6 +61,7 @@ final class Networking {
     private final List<Consumer<List<String>>> serverReady = new CopyOnWriteArrayList<>();
     private final Set<UUID> arborPlayers = ConcurrentHashMap.newKeySet();
     private volatile boolean serverHasArbor;
+    private volatile List<String> serverMods = List.of();
 
     Networking(Supplier<Object> gameServer, Supplier<Object> gameClient, Supplier<List<String>> mods) {
         this.gameServer = gameServer;
@@ -143,6 +144,17 @@ final class Networking {
     /** Back on the title screen: no server any more. */
     void clientDisconnected() {
         serverHasArbor = false;
+        serverMods = List.of();
+    }
+
+    /** Whether the server we are connected to answered with its hello (client side). */
+    boolean serverHasArbor() {
+        return serverHasArbor;
+    }
+
+    /** The mod ids the server's hello listed (empty when not connected to an Arbor server). */
+    List<String> serverMods() {
+        return serverMods;
     }
 
     // ---- dispatch (game thread) ----
@@ -170,6 +182,7 @@ final class Networking {
         if (channel.equals(HELLO)) {
             List<String> serverMods = data.length == 0 ? List.of()
                     : List.of(new String(data, StandardCharsets.UTF_8).split(","));
+            this.serverMods = serverMods;
             serverHasArbor = true;
             ModLoader.log("network: the server runs Arbor (server mods: " + String.join(", ", serverMods) + ")");
             sendToServer(HELLO, String.join(",", mods.get()).getBytes(StandardCharsets.UTF_8));
@@ -289,9 +302,23 @@ final class Networking {
         return new Network() {
             @Override public void onMessageFromPlayer(String channel, BiConsumer<Player, Message> handler) {
                 checkChannel(channel);
-                fromPlayers.computeIfAbsent(channel, k -> new CopyOnWriteArrayList<>()).add(handler);
+                fromPlayers.computeIfAbsent(channel, k -> new CopyOnWriteArrayList<>()).add((p, m) -> {
+                    try {
+                        handler.accept(p, m);
+                    } catch (Throwable t) {
+                        ModFailures.report(modId, "network " + channel, t);
+                    }
+                });
             }
-            @Override public void onPlayerReady(Consumer<Player> listener) { playerReady.add(listener); }
+            @Override public void onPlayerReady(Consumer<Player> listener) {
+                playerReady.add(p -> {
+                    try {
+                        listener.accept(p);
+                    } catch (Throwable t) {
+                        ModFailures.report(modId, "player ready", t);
+                    }
+                });
+            }
             @Override public boolean hasArbor(Player player) { return arborPlayers.contains(player.uuid()); }
             @Override public boolean sendToPlayer(Player player, String channel, byte[] data) {
                 checkChannel(channel);
@@ -299,9 +326,23 @@ final class Networking {
             }
             @Override public void onMessageFromServer(String channel, Consumer<Message> handler) {
                 checkChannel(channel);
-                fromServer.computeIfAbsent(channel, k -> new CopyOnWriteArrayList<>()).add(handler);
+                fromServer.computeIfAbsent(channel, k -> new CopyOnWriteArrayList<>()).add(m -> {
+                    try {
+                        handler.accept(m);
+                    } catch (Throwable t) {
+                        ModFailures.report(modId, "network " + channel, t);
+                    }
+                });
             }
-            @Override public void onServerReady(Consumer<List<String>> listener) { serverReady.add(listener); }
+            @Override public void onServerReady(Consumer<List<String>> listener) {
+                serverReady.add(l -> {
+                    try {
+                        listener.accept(l);
+                    } catch (Throwable t) {
+                        ModFailures.report(modId, "server ready", t);
+                    }
+                });
+            }
             @Override public boolean serverHasArbor() { return serverHasArbor; }
             @Override public boolean sendToServer(String channel, byte[] data) {
                 checkChannel(channel);

@@ -124,6 +124,14 @@ public final class TransformCheck {
         {"net/minecraft/client/gui/components/Button", "builder", null},
         {"net/minecraft/client/gui/components/Button$Builder", "bounds", null},
         {"net/minecraft/client/gui/components/Button$Builder", "build", null},
+        {"net/minecraft/client/gui/screens/PauseScreen", "showsPauseMenu", "()Z"},
+        {"net/minecraft/client/gui/GuiGraphicsExtractor", "fill", "(IIIII)V"},
+        {"net/minecraft/client/gui/GuiGraphicsExtractor", "pose", "()Lorg/joml/Matrix3x2fStack;"},
+        {"net/minecraft/client/gui/GuiGraphicsExtractor", "guiWidth", "()I"},
+        {"net/minecraft/client/gui/GuiGraphicsExtractor", "guiHeight", "()I"},
+        {"org/joml/Matrix3x2fStack", "pushMatrix", "()Lorg/joml/Matrix3x2fStack;"},
+        {"org/joml/Matrix3x2fStack", "popMatrix", "()Lorg/joml/Matrix3x2fStack;"},
+        {"org/joml/Matrix3x2f", "scale", "(FF)Lorg/joml/Matrix3x2f;"},
         {"net/minecraft/client/gui/components/Button$OnPress", "onPress",
             "(Lnet/minecraft/client/gui/components/Button;)V"},
         {"net/minecraft/network/chat/Component", "literal", "(Ljava/lang/String;)Lnet/minecraft/network/chat/MutableComponent;"},
@@ -175,7 +183,7 @@ public final class TransformCheck {
     /** The bridge method each kind of hook calls, so two hooks in one method are counted apart. */
     private static String bridgeMethod(HookPoint h) {
         return switch (h.at()) {
-            case CANCEL_ENTRY -> "cancel";
+            case CANCEL_ENTRY, CANCEL_ENTRY_SLOTS -> "cancel";
             case CANCEL_ENTRY_FLOAT -> "cancelWithAmount";
             case OBJECT_RETURN -> "fireResult";
             case TRUE_RETURN -> "fireIfTrue";

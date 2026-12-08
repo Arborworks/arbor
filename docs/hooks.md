@@ -43,6 +43,10 @@ A release candidate may be dry-run but is never listed as supported.
 | `entity_death` | `net.minecraft.world.entity.LivingEntity` | `die(DamageSource)V` | before its call to `handleKillingBlow()`, i.e. after the `isRemoved() \|\| dead` guard | `this` and local 1; players never get here (`ServerPlayer.die` has its own body) |
 | `before_item_use` (cancellable) | `net.minecraft.server.level.ServerPlayerGameMode` | `useItem(ServerPlayer, Level, ItemStack, InteractionHand)InteractionResult` | method entry: `if (ArborBridge.cancel(...)) return InteractionResult.FAIL;` | local 1 (`ServerPlayer`) and local 4 (`InteractionHand`); the stack is `getItemInHand(hand)` |
 | `entity_interact` | `net.minecraft.world.entity.player.Player` | `interactOn(Entity, InteractionHand, Vec3)InteractionResult` | method entry (`ServerGamePacketListenerImpl.handleInteract` calls it for the right-click packet; attacks are another packet) | `this` and local 1 (the target `Entity`) |
+| `before_block_interact` (cancellable) | `net.minecraft.server.level.ServerPlayerGameMode` | `useItemOn(ServerPlayer, Level, ItemStack, InteractionHand, BlockHitResult)InteractionResult` (the method `block_use` hooks) | method entry: `if (ArborBridge.cancel(...)) return InteractionResult.FAIL;`, before `block_use` | local 1 (`ServerPlayer`) and `Object[] {local 2 Level, local 4 InteractionHand, local 5 BlockHitResult}` |
+| `before_container_open` (cancellable) | `net.minecraft.server.level.ServerPlayer` | `openMenu(MenuProvider)OptionalInt` | method entry: `if (ArborBridge.cancel(...)) return OptionalInt.empty();` | `this` and local 1 (`MenuProvider`; `getDisplayName().getString()` is the title, `getBlockPos()` exists when it is a `BlockEntity`) |
+| `container_open` | `net.minecraft.server.level.ServerPlayer` | `openMenu(MenuProvider)OptionalInt` | before its call to `initMenu(AbstractContainerMenu)`, after `ClientboundOpenScreenPacket` was sent | `this` and local 2 (the menu; `getType()` looked up in `BuiltInRegistries.MENU`); the provider is the one seen by `before_container_open` |
+| `player_moved` (internal, no hook) | `MinecraftServer.tickServer` (`server_tick`) | none: the agent reads `getPlayerList().getPlayers()` locations every 5th tick | from the tick | per player whose block position or dimension differs from the last look; see Server reach |
 | `commands_created` (internal) | `net.minecraft.commands.Commands` | `<init>(Commands$CommandSelection, CommandBuildContext)V` | before its `return` | `this`; the agent adds mod commands to `getDispatcher()` |
 
 New hook kinds for these: `CANCEL_ENTRY_FLOAT` (cancellable, with a float parameter: `ArborBridge.cancelWithAmount`)
@@ -116,6 +120,45 @@ The tree is literal -> each argument in order; every node from the last required
 `executes`, which is how optional arguments work. Brigadier's `then` builds the child at once, so
 the chain is built from the last node back.
 
+### Server reach: block interaction, containers, moves, boss bars, sidebar
+
+- **Block interaction (`before_block_interact`).** `ServerPlayerGameMode.useItemOn` (javap -c) begins
+  with `BlockHitResult.getBlockPos`, `Level.getBlockState`, `Block.isEnabled(enabledFeatures)`; when the
+  block's feature is off it does `getstatic InteractionResult.FAIL; areturn`, before the block or the item is
+  touched. A cancel returns the same `FAIL` at entry (a `Fail`, so `consumesAction()` is false: no swing, no
+  advancement trigger, the item is not used up). The only caller, `ServerGamePacketListenerImpl.handleUseItemOn`,
+  then does what it does for any non-consumed click (resends the clicked block and the one next to it, acks the
+  sequence), which undoes the client's prediction (a door that looked open closes again). `block_use` comes after
+  the cancel check, so a refused click fires neither it nor `onBlockUse`. The hook needs three locals, so
+  `At.CANCEL_ENTRY_SLOTS` passes an `Object[]` as the second subject. It fires for both hands and for an empty hand.
+- **Containers.** Every block and villager menu is `ServerPlayer.openMenu(MenuProvider)` (javap -c: null provider ->
+  `OptionalInt.empty()`; then `nextContainerCounter`, `provider.createMenu(...)`, a `null` menu -> `empty()`, the
+  `ClientboundOpenScreenPacket`, `initMenu(menu)`, `OptionalInt.of(id)`). The cancel returns `OptionalInt.empty()` at
+  entry, the same value as its null-provider exit, before any menu exists (a chest's `startOpen` / lid never runs).
+  It cannot report the menu type (the menu is built after), so `container_open` is a second hook before `initMenu`
+  with the menu in local 2; `Facades.OPENING` carries the provider from the first hook to the second so the event has
+  title and block. `openHorseInventory`, `openNautilusInventory`, `openItemGui` and `openCommandBlock` are other
+  methods and are not hooked. A double chest's provider is an anonymous `MenuProvider` (no `getBlockPos`), so its `pos()` is empty.
+  New transformer detail: a cancel on an object method can return the result of a static call
+  (`"invoke:java/util/OptionalInt.empty:()Ljava/util/OptionalInt;"`).
+- **Moves and areas.** No per-packet hook: players are moved by movement packets, teleports, vehicles and
+  portals from different methods. `PlayerMoves` reads each player's location every `Events.MOVE_CHECK_TICKS`
+  (5) server ticks and reports those whose block position or dimension changed (the first look after joining has
+  an empty `from`). It costs nothing while no listener exists. `onEnterArea` / `onLeaveArea` are default methods on
+  `Events` built on `onPlayerMove` (and `onPlayerLeave` for a disconnect inside an area).
+- **Boss bars.** The game's own `ServerBossEvent` (extends `BossEvent`), no hook: `new ServerBossEvent(UUID, Component,
+  BossBarColor, BossBarOverlay)`, `setName`, `setProgress(float)`, `setColor`, `setOverlay`, `addPlayer(ServerPlayer)`,
+  `removePlayer`, `removeAllPlayers`; the game sends the add/update/remove packets. Enum constants `PINK BLUE RED GREEN
+  YELLOW PURPLE WHITE` and `PROGRESS NOTCHED_6 NOTCHED_10 NOTCHED_12 NOTCHED_20` match the API enums by name. A player who
+  leaves (`player_left`) is removed from every bar, a player who respawns after death (`player_respawn`, new object) is added again.
+- **Sidebar.** The server's `ServerScoreboard` (`MinecraftServer.getScoreboard()`), no hook: objective `arbor_sidebar` from
+  `Scoreboard.addObjective(String, ObjectiveCriteria.DUMMY, Component, RenderType.INTEGER, false, BlankFormat.INSTANCE)`
+  (blank number format: the scores are not printed), `setDisplayObjective(DisplaySlot.SIDEBAR, objective)`, one score holder per
+  line from the static `ScoreHolder.forNameOnly(String)` with `getOrCreatePlayerScore(holder, objective).set(n)` counting down
+  from the top, `resetSinglePlayerScore` for lines that went, `removeObjective` on clear. The game sends the packets. The
+  objective is removed at `server_stopping` (the hook is at the entry of `stopServer`, before the world is saved), so the
+  world file never holds it.
+
 ## Game names the API uses (server)
 
 All by reflection through the game's own class loader (`Reflect`, `GameAccess`); read with javap
@@ -135,6 +178,10 @@ from the 26.3 server jar.
 | `Player.heldItem/ItemView` | `LivingEntity.getMainHandItem()`, `getItemInHand(InteractionHand)`, `ItemStack.isEmpty/getItem/getCount`, `BuiltInRegistries.ITEM`, `Registry.getKey(Item)`, `DataComponentHolder.get(DataComponentType)` with `DataComponents.CUSTOM_DATA`, `CustomData.copyTag()`, `CompoundTag.getString(String)` -> `Optional<String>` (key `arbor_id`) |
 | `Player.give` | `Identifier.tryParse`, `Registry.containsKey(Identifier)` / `getValue(Identifier)`, `new ItemStack(ItemLike, int)` (one, then `getMaxStackSize()` / `setCount` per stack), `Player.getInventory()`, `Inventory.add(ItemStack)`, leftovers `Entity.spawnAtLocation(ServerLevel, ItemStack)` |
 | `Player.take` | `Inventory.getNonEquipmentItems()` (the 36 main slots), `ItemStack.shrink(int)`, `Inventory.setChanged()` |
+| `BlockInteractEvent.blockId/dimension/hand` | `Level.getBlockState(BlockPos)`, `BlockState.getBlock()`, `BuiltInRegistries.BLOCK.getKey`, `Level.dimension()`, `InteractionHand.name()` |
+| `ContainerOpenEvent`, `ContainerOpen` | `MenuProvider.getDisplayName()`, `Component.getString()`, `BlockEntity.getBlockPos()`, `AbstractContainerMenu.getType()`, `BuiltInRegistries.MENU`, `Registry.getKey` |
+| `Server.bossBar` | `ServerBossEvent` and `BossEvent$BossBarColor` / `BossEvent$BossBarOverlay` as above |
+| `Server.sidebar` | `MinecraftServer.getScoreboard()`, `Scoreboard`, `Objective.setDisplayName`, `ScoreAccess.set(int)`, `DisplaySlot.SIDEBAR` as above |
 | `Server.blockAt` | `new BlockPos(int, int, int)`, `Level.getBlockState(BlockPos)`, `BlockState.getBlock()`, `BuiltInRegistries.BLOCK.getKey(Block)` |
 
 ### Virtual items (no hook; design A0)
@@ -183,6 +230,10 @@ next to `mods/`, written through a temporary file and an atomic rename.
 | `client_tick` | `net.minecraft.client.Minecraft` | `tick()V` | method entry | `this` |
 | `client_stopping` | `net.minecraft.client.Minecraft` | `stop()V` | method entry | `this` |
 | `hud_text` | `net.minecraft.client.gui.Hud` | `extractRenderState(GuiGraphicsExtractor, DeltaTracker)V` | before its `invokevirtual extractChat` | `this` and local 1 (`GuiGraphicsExtractor`) |
+| `title_screen_built` (internal) | `net.minecraft.client.gui.screens.TitleScreen` | `init()V` | before every `return` (a second hook on the method that has `title_screen`) | `this` |
+| `pause_screen_built` (internal) | `net.minecraft.client.gui.screens.PauseScreen` | `init()V` (protected) | before every `return` | `this` |
+| `join_world` | `net.minecraft.client.multiplayer.ClientPacketListener` | `handleLogin(ClientboundLoginPacket)V` | before its `return` | `this` (the agent passes the `Minecraft` it already knows) |
+| `leave_world` | `net.minecraft.client.Minecraft` | `disconnect(Screen, boolean, boolean)V` | method entry | `this` |
 | `client_options` (internal) | `net.minecraft.client.Options` | `<init>(Minecraft, File)V` | before its one `invokevirtual load()V` (the last call of the constructor) | `this` (the `Options` being built) |
 | `client_language` (internal) | `net.minecraft.client.resources.language.ClientLanguage` | `<init>(Map, boolean)V` (private) | before its `return` | `this` |
 
@@ -210,6 +261,16 @@ client's libraries (e.g. authlib) for hierarchy lookups: pass them as `MC_CLIENT
 `DedicatedServer` overrides `tickServer` and `stopServer` and calls `super` unconditionally near the
 start of each, so the entry hooks fire once. `DedicatedPlayerList` extends `PlayerList` and does not
 override `placeNewPlayer`.
+
+#### HUD drawing beyond text (`HudCanvas`)
+
+`GuiGraphicsExtractor` (javap, 26.3): `fill(int x0, int y0, int x1, int y1, int color)` (ARGB; the
+`RenderPipeline` overloads are not used), `pose()` returning the JOML `Matrix3x2fStack`
+(`pushMatrix()`, `popMatrix()` declared on the stack class, `scale(float, float)` inherited from
+`Matrix3x2f`) and `Font.width(String)`. Scaled text pushes the pose, scales by `s`, draws at `x/s, y/s`
+and pops, the way the game's own scaled text does. `HudCanvas.Anchor` placement (top-left/right,
+bottom-left/right, center, with margins) is pure arithmetic on `guiWidth()`/`guiHeight()` and the text
+size, in the API (default methods), so it needs no further game names.
 
 ### Client keys (`ClientEvents.registerKey`)
 
@@ -261,7 +322,48 @@ then restores a rebound key from options.txt, and `save()` writes it back, with 
   `java.lang.reflect.Proxy` (a single method `onPress(Button)`), through the protected
   `Screen.addRenderableWidget`. Escape closes it (the game's own `Screen.keyPressed`). All of these names
   are checked by `TransformCheck client` ("client API reflection names").
-- Offline proof: `TransformCheck client` runs the real transformer on `Options.<init>` and
+
+### Mods screen, Mods button, config screens, join/leave (lane I)
+
+- The Mods button: `TitleScreen.init()V` and `PauseScreen.init()V` (protected, called by the final
+  `Screen.init(int, int)` after `clearWidgets()` on every open and resize) build the vanilla widgets; a hook
+  before each method's `return` runs after they exist, and the agent adds one plain `Button`
+  (`Button.builder(Component, OnPress).bounds(x, y, w, h).build()` through `Screen.addRenderableWidget`, the
+  same path as mod screen buttons) at GUI (4, 4), 60x20, top-left. Neither screen has a widget there at the
+  harness size (854x480, GUI scale 2): the title screen's menu starts at `height / 4 + 48`, the pause menu's
+  title is centered; checked by screenshot (`scripts/client-steps-mods-screen.sh`). The pause screen only
+  builds its menu when `PauseScreen.showsPauseMenu()` is true; the button is skipped otherwise.
+- The Mods screen is an ordinary `ModScreen` built on each open: client mods (id, version, name; the version
+  is `ArborMod.version()` or the jar manifest's `Implementation-Version`), the server's mods (the list of its
+  `arbor/hello` payload, see Network; "not connected to an Arbor server" otherwise) and a "Configure" button
+  per mod that called `ClientEvents.registerConfigScreen`.
+- Closing a mod screen returns to the screen that was open when it was opened (`Gui.screen()` before
+  `Gui.setScreen`), so Done goes back to the pause menu or title screen, Close on a config screen back to the
+  Mods list; Escape still closes to the game (the game's own `Screen.keyPressed`).
+- `join_world`: `ClientPacketListener.handleLogin(ClientboundLoginPacket)V` builds the `ClientLevel`, calls
+  `Minecraft.setLevel`, creates the `LocalPlayer` and at its end finishes the join; the hook is before its
+  `return`. It also runs when the server restarts the session (`handleConfigurationStart` ->
+  configuration -> login again), without a leave in between; dimension changes go through `handleRespawn`
+  and do not fire it.
+- `leave_world`: `Minecraft.disconnect(Screen, boolean, boolean)V` is the teardown every disconnect ends in
+  (`disconnectFromWorld` from the pause menu's Disconnect, `disconnectWithSavingScreen` from the death screen,
+  `ClientCommonPacketListenerImpl.onDisconnect` for kicks and lost connections, via the two-argument
+  overload). `Minecraft.clearClientLevel(Screen)` was tried first and is NOT it: javap shows its only caller
+  is `ClientPacketListener.handleConfigurationStart`, and a real run did not fire it on Disconnect. Since
+  `disconnect` also runs with no world (the connect screen's cancel), the agent fires the event only after a
+  `join_world`.
+- Offline proof: `TransformCheck client` runs the real transformer on every hook above and the verifier on
+  the result; its reflected-name list gained `PauseScreen.showsPauseMenu`, `GuiGraphicsExtractor.fill/pose/
+  guiWidth/guiHeight`, `Matrix3x2fStack.pushMatrix/popMatrix` and `Matrix3x2f.scale`. `DispatchSmokeTest`
+  checks the anchor arithmetic, the scaled-text call sequence, join/leave, the mod info lines and the
+  example config screen against stand-ins.
+- Real-client proof: `scripts/client-steps-mods-screen.sh` (run by check.sh after the keys steps through
+  `scripts/client-steps-all.sh`): HUD anchors screenshot, pause menu with the Mods button, the Mods screen with
+  the server's mod, Configure -> the example config screen -> Close -> Done -> pause menu, Disconnect ->
+  `left the world or server` -> multiplayer list -> Back -> title screen with its Mods button -> Mods screen
+  without a server. Screenshots `20-` to `27-`.
+
+- Offline proof (keys): `TransformCheck client` runs the real transformer on `Options.<init>` and
   `ClientLanguage.<init>`, runs the JDK verifier on the generated `ArborModScreen` against the real client jar,
   and checks every reflected name exists with the expected descriptor. `DispatchSmokeTest` runs the key,
   language, chat and action-bar paths against stand-in classes with the game's names (`test/src-fakes`).

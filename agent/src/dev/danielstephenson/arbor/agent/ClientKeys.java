@@ -178,7 +178,7 @@ final class ClientKeys {
                 try {
                     e.getKey().onPressed().accept(client);
                 } catch (Throwable t) {
-                    System.err.println("[arbor] mod " + e.getKey().modId() + " failed in key " + e.getKey().id() + ": " + t);
+                    ModFailures.report(e.getKey().modId(), "key " + e.getKey().id(), t);
                 }
             }
         }

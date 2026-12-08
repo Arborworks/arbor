@@ -27,6 +27,11 @@ subprojects {
         options.compilerArgs.addAll(listOf("-Xlint:all", "-Werror"))
     }
 
+    // The robustness test mods (tests/mods/*): one jar each, named after the folder.
+    if (path.startsWith(":tests:mods:")) {
+        tasks.withType<Jar>().configureEach { archiveFileName.set("${project.name}.jar") }
+    }
+
     tasks.withType<Jar>().configureEach {
         // Same bytes for the same sources: no timestamps, stable order.
         isPreserveFileTimestamps = false
@@ -46,8 +51,18 @@ val jars by tasks.registering(Sync::class) {
     into(layout.buildDirectory.dir("jars"))
 }
 
+/** The tiny test mods (provider, consumer, a broken one, ...) where check.sh and the tests expect them. */
+val testMods by tasks.registering(Sync::class) {
+    group = "build"
+    description = "Builds the robustness test mods into build/test-mods."
+    for (n in listOf("svc-provider", "svc-consumer", "broken-load", "broken-listener", "missing-dep", "needs-newer")) {
+        from(project(":tests:mods:$n").tasks.named("jar"))
+    }
+    into(layout.buildDirectory.dir("test-mods"))
+}
+
 tasks.register("check") {
     group = "verification"
     description = "Builds the jars and runs the smoke test (plus TransformCheck when the game jars are given)."
-    dependsOn(jars, ":test:smokeTest", ":test:transformCheck")
+    dependsOn(jars, testMods, ":test:smokeTest", ":test:robustnessTest", ":test:transformCheck")
 }

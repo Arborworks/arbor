@@ -276,7 +276,7 @@ final class CommandRegistry {
             entry.handler().run(sender);
             return 1;
         } catch (Throwable t) {
-            System.err.println("[arbor] mod " + entry.modId() + " failed in /" + name + ": " + t);
+            ModFailures.report(entry.modId(), "command /" + name, t);
             sender.reply("/" + name + " failed: " + t.getClass().getSimpleName());
             return 0;
         }

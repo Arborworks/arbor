@@ -1,6 +1,8 @@
 package dev.danielstephenson.arbor.example;
 
 import dev.danielstephenson.arbor.api.ArgType;
+import dev.danielstephenson.arbor.api.BossBar;
+import dev.danielstephenson.arbor.api.Box;
 import dev.danielstephenson.arbor.api.Commands;
 import dev.danielstephenson.arbor.api.DataStore;
 import dev.danielstephenson.arbor.api.Events;
@@ -218,6 +220,7 @@ public final class HelloArbor implements ArborMod {
                     int taken = target.take(sender.args().string("item"), sender.args().integer("count"));
                     log.info("took " + taken + " of " + sender.args().string("item") + " from " + target.name());
                 });
+        serverReach(context);
         // /mark and /back: per-player data, teleport, block lookup
         commands.command("mark").executes(sender -> {
             Optional<Player> who = sender.player();
@@ -258,6 +261,63 @@ public final class HelloArbor implements ArborMod {
                 return;
             }
             log.info("took " + p.name() + " back from " + from + " to " + to + "; now at " + p.location());
+        });
+    }
+
+    /**
+     * Server reach: a refusable block interaction, an area with enter and leave, and server display that
+     * vanilla clients show (a boss bar and the scoreboard sidebar): {@code /arborbar <player> <percent>},
+     * {@code /arborbaroff}, {@code /arborside <text>}, {@code /arborsideoff}.
+     */
+    private static void serverReach(ModContext context) {
+        ModLogger log = context.logger();
+        String denyBlock = context.config().get("deny-interact-block", "");
+        Events events = context.events();
+        events.onBeforeBlockInteract(e -> {
+            String what = e.blockId() + " at " + e.pos() + " (" + e.dimension() + ", " + e.hand() + ")";
+            if (!denyBlock.isEmpty() && e.blockId().equals(denyBlock)) {
+                e.cancel();
+                log.info("refused " + e.player().name() + " interacting with " + what);
+            } else {
+                log.info(e.player().name() + " interacts with " + what);
+            }
+        });
+        String denyContainer = context.config().get("deny-container-title", "");
+        events.onBeforeContainerOpen(e -> {
+            if (!denyContainer.isEmpty() && e.title().equals(denyContainer)) {
+                e.cancel();
+                log.info("refused " + e.player().name() + " opening \"" + e.title() + "\" at " + e.pos().map(Object::toString).orElse("no block"));
+            }
+        });
+        events.onContainerOpen(e -> log.info(e.player().name() + " opened " + e.menuType() + " \"" + e.title()
+                + "\" at " + e.pos().map(Object::toString).orElse("no block")));
+        Box demo = Box.of(100, -64, 100, 104, 320, 104);
+        events.onEnterArea("demo-area", Location.OVERWORLD, demo,
+                p -> log.info(p.name() + " entered area demo-area at " + p.location().blockPos()));
+        events.onLeaveArea("demo-area", Location.OVERWORLD, demo,
+                p -> log.info(p.name() + " left area demo-area at " + p.location().blockPos()));
+        Commands commands = context.commands();
+        commands.command("arborbar").permission(2).argument("target", ArgType.PLAYER)
+                .argument("percent", ArgType.INTEGER).executes(sender -> {
+                    Player target = sender.args().player("target");
+                    int percent = sender.args().integer("percent");
+                    BossBar bar = context.server().bossBar("hello-arbor:demo").title("Arbor demo bar")
+                            .color(BossBar.Color.GREEN).style(BossBar.Style.NOTCHED_10)
+                            .progress(percent / 100f).show(target);
+                    log.info("boss bar " + bar.id() + " shown to " + target.name() + " at " + percent + "%");
+                });
+        commands.command("arborbaroff").permission(2).executes(sender -> {
+            context.server().bossBar("hello-arbor:demo").remove();
+            log.info("boss bar hello-arbor:demo removed");
+        });
+        commands.command("arborside").permission(2).argument("text", ArgType.TEXT).executes(sender -> {
+            String text = sender.args().string("text");
+            context.server().sidebar().title("Arbor sidebar").lines("first line", "second line", text);
+            log.info("sidebar set with line \"" + text + "\"");
+        });
+        commands.command("arborsideoff").permission(2).executes(sender -> {
+            context.server().sidebar().clear();
+            log.info("sidebar cleared");
         });
     }
 

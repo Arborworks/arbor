@@ -1,0 +1,16 @@
+package testmod;
+
+import dev.danielstephenson.arbor.api.ArborMod;
+import dev.danielstephenson.arbor.api.ModContext;
+
+/** Source for the mod jars ModRobustnessTest generates (@ID@ and @CLS@ are replaced; no binaries are committed). */
+public final class @CLS@ implements ArborMod {
+    @Override public String id() { return "@ID@"; }
+
+    @Override public void onLoad(ModContext context) {
+        if ("@ID@".startsWith("boom")) {
+            throw new IllegalStateException("deliberate failure in onLoad");
+        }
+        context.logger().info("template mod @ID@ loaded");
+    }
+}

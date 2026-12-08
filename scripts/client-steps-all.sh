@@ -1,0 +1,4 @@
+# check.sh's client steps: keys, chat, action bar, mod screens and rebinding, then the Mods screen,
+# HUD anchors and join/leave events (which ends by disconnecting to the title screen).
+source "$REPO/scripts/client-steps-keys-screens.sh"
+source "$REPO/scripts/client-steps-mods-screen.sh"

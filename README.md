@@ -7,8 +7,9 @@ API serve both sides.
 
 Status: early, **server-first**. Target **Minecraft 26.3** (unobfuscated, needs **Java 25**); the
 agent reads the game version and only hooks versions it knows (26.4 gets its own table once released).
-- Server: 17 events (5 of them cancellable: block break/place, chat, entity damage, item use),
-  including player death and respawn, entity death, entity interaction, and item access on
+- Server: 23 events (7 of them cancellable: block break/place/interact, chat, entity damage, item use, container open),
+  including player death and respawn, entity death, entity interaction, player moves and areas, boss bars and a
+  sidebar that vanilla clients show, and item access on
   `Player` (`heldItem()` with the `arbor_id` custom-data key, `give`, `take`), commands with arguments and permission levels,
   per-mod config, a tick scheduler, persistent per-player and per-server data, messages (chat,
   action bar, title), teleport across dimensions and permission checks, all proven on a real
@@ -22,7 +23,8 @@ agent reads the game version and only hooks versions it knows (26.4 gets its own
   output and simple mod screens, proven offline against the real 26.3 client jar (transform +
   verifier, and dispatch) **and on the real 26.3 client**: `./check.sh` launches it on a virtual
   display (Xvfb, Mesa software OpenGL), joins it to the test server and waits for the proof lines;
-  `scripts/client-steps-keys-screens.sh` drives keys, the mod screen and rebinding with xdotool.
+  `scripts/client-steps-keys-screens.sh` drives keys, the mod screen and rebinding with xdotool, and
+  `scripts/client-steps-mods-screen.sh` the Mods button and screen, config screens, HUD anchors and join/leave events.
 - Virtual items (design A0, [docs/design-registries.md](docs/design-registries.md)): a mod defines an item backed by a vanilla stand-in item (name, lore, `item_model`, stack size) and gives it to players; nothing is registered, a vanilla client holds it, and a world stays valid without the mod. Proven on a real server including mod removal ([phase 0 findings](docs/registries-phase0.md)). Virtual blocks are next.
 
 - Showcase, all of it at once on the real client and server (`scripts/client-steps-keys-screens.sh`):
@@ -53,8 +55,8 @@ flowchart LR
 
 | Side | Events (`context.events()` / `context.clientEvents()`) |
 |------|--------|
-| Server | `onServerStarted`, `onTick`, `onPlayerJoin`, `onPlayerLeave`, `onServerStopping`, `onBlockUse`, `onBlockBreak`, `onChat`; cancellable: `onBeforeBlockBreak`, `onBeforeBlockPlace`, `onBeforeChat` |
-| Client | `onClientStarted`, `onTitleScreen`, `onClientTick`, `onClientStopping`, `onHudText`, `registerKey` (plus `Client.showMessage/showActionBar/openScreen/closeScreen`) |
+| Server | `onServerStarted`, `onTick`, `onPlayerJoin`, `onPlayerLeave`, `onServerStopping`, `onBlockUse`, `onBlockBreak`, `onChat`; cancellable: `onBeforeBlockBreak`, `onBeforeBlockPlace`, `onBeforeChat`; server reach: `onBeforeBlockInteract` (cancellable: a door, chest or lever does not react), `onBeforeContainerOpen` (cancellable) / `onContainerOpen`, `onPlayerMove` (checked every 5 ticks), `onEnterArea` / `onLeaveArea`; `context.server().bossBar(id)` and `.sidebar()` show boss bars and a scoreboard sidebar that vanilla clients display |
+| Client | `onClientStarted`, `onTitleScreen`, `onClientTick`, `onClientStopping`, `onHudText`, `onJoinWorld`, `onLeaveWorld`, `registerKey`, `registerConfigScreen` (plus `Client.showMessage/showActionBar/openScreen/openModsScreen/closeScreen`) |
 
 Cancelling (`event.cancel()`) makes the game take its own refusal path: a kept block is resent to
 the client, a refused placement keeps the item, a dropped chat message reaches nobody
@@ -106,6 +108,21 @@ String mark = mine.get("mark", "none");
 HUD: `context.clientEvents().onHudText(hud -> hud.text("hello", 4, 4, 0xFFFFFF))` draws a line every
 frame while the HUD is visible (below chat and the player list).
 
+HUD anchors, panels and scale: `hud.anchoredLabel("PING 20", Anchor.TOP_RIGHT, 4, 4, 0xFFFF55, true, 1f, 0xA0000000, 2)`
+draws text on a translucent panel pinned to a corner (offsets are margins from the edge; `CENTER` is
+offset from the middle), `anchoredText`, `fill(x, y, w, h, color)`, `text(..., shadow, scale)`, `textWidth`
+and `anchorX/anchorY` are there for custom layouts. All in GUI pixels, no game types.
+
+The Mods screen: a **Mods** button (top-left of the title screen and of the pause menu) opens a screen listing
+the client mods (id, version, name; `ArborMod.name()`/`version()` or the jar manifest's version) and, when
+connected to an Arbor server, the server's mods, with a **Configure** button for every mod that called
+`events.registerConfigScreen(() -> ModScreen...)`. `onJoinWorld` / `onLeaveWorld` fire when the client enters
+or leaves a world or server, so a mod can reset its state.
+
+![The Mods screen opened from the pause menu](docs/media/client-mods-screen.png)
+
+![HUD anchors: panels in the corners and a scaled label in the middle](docs/media/client-hud-anchors.png)
+
 Keys, chat and screens (client):
 
 ```java
@@ -148,11 +165,12 @@ bot: back at the saved spot at 3.5, -60.0, -6.5
 | `api/` | What mods compile against, both sides: `ArborMod`, `ModContext`, `Events`, `ClientEvents`, `Commands`, `ModConfig`, `Scheduler`, `DataStore`, `Location`, facades |
 | `agent/src` | Agent entry (side and version detection), mod loader, config, data, scheduler, commands, event bus, hook tables, game access (Java 21+) |
 | `agent/src25` | `HookTransformer` (`java.lang.classfile`, Java 25) |
-| `example-mod/` | `hello-arbor` (server): uses every server feature: logs every event, `/hello [name]`, operator-only `/poke <player> [times]`, `/mark` + `/back` (per-player data, teleport across dimensions, refuses a blocked spot), keeps blocks at or below `protect-at-or-below-y`, refuses placements at or above `deny-place-at-or-above-y`, drops chat containing `blocked-word`, a start counter in server data, scheduled welcome message + action bar + title, a self-cancelling repeating task |
-| `example-client-mod/` | `hello-arbor-client`: logs client started, title screen, every 200 client ticks, stop; HUD text top-left; keys J (chat + action bar) and K (a mod screen with text and buttons) |
+| `example-mod/` | `hello-arbor` (server): uses every server feature: logs every event, `/hello [name]`, operator-only `/poke <player> [times]`, `/mark` + `/back` (per-player data, teleport across dimensions, refuses a blocked spot), keeps blocks at or below `protect-at-or-below-y`, refuses placements at or above `deny-place-at-or-above-y`, drops chat containing `blocked-word`, a start counter in server data, scheduled welcome message + action bar + title, a self-cancelling repeating task, and server reach (`deny-interact-block`, `deny-container-title`, a demo area with enter/leave, `/arborbar`, `/arborside`) |
+| `example-client-mod/` | `hello-arbor-client`: logs client started, title screen, every 200 client ticks, stop; HUD text top-left plus anchored labels in the other corners and the middle, a config screen reachable from the Mods screen, join/leave log lines; keys J (chat + action bar) and K (a mod screen with text and buttons) |
 | `mods/playtest-probe/` | `playtest-probe`: a [playtester](https://github.com/Preponderous-Software/playtester) probe (API only); off unless `-Darbor.playtest.out=DIR` |
 | `tests/playtest/` | playtester profile (`profile.json`, `profile.md`) and `launch.sh` that starts the server with its own window and the bot |
-| `test/src` | `DispatchSmokeTest`: real loader + real mod jars, events fired through the bridge; scheduler, data store and version checks |
+| `tests/mods/` | six tiny test mods (a service provider and consumer, one that throws in `onLoad`, one that throws in a listener/command/task, one with a missing dependency, one that needs a newer Arbor); `check.sh` loads them next to `hello-arbor` in the real server run |
+| `test/src` | `ModRobustnessTest` (metadata, load order, rejected and failing mods, services; generates small mod jars from `test/mod-template`), `DispatchSmokeTest`: real loader + real mod jars, events fired through the bridge; scheduler, data store and version checks; `ReachChecks`: block interaction, containers, throttled moves and areas |
 | `test/src25` | `TransformCheck`: real transformer on real game classes + JDK verifier (needs the jars) |
 | `scripts/` | `run-test-server.sh` (two server runs on one fresh world), `test-server-lib.sh` (its server helpers, also sourced by mods in other repos), `join_bot.py` (scripted offline-mode client) |
 | `docs/` | `hooks.md` (every hook and game name, how it was verified), `design-registries.md` (blocks and items: design, A0 items implemented), `registries-phase0.md` (phase 0 findings) |
@@ -262,7 +280,18 @@ run, a player joins, `/mark` and `/back` work across dimensions, and the probe's
 Implement `ArborMod`, list the class in `META-INF/services/dev.danielstephenson.arbor.api.ArborMod`,
 compile against the `api` classes (`compileOnly(project(":api"))`, see `example-mod/build.gradle.kts`),
 and drop the jar in `mods/`. See `example-mod/` (server), `example-client-mod/` (client). Events of the other side simply never fire, so one mod can do both.
-Listeners and command handlers that throw are logged and skipped; the game keeps running.
+Listeners, command handlers, scheduled tasks and network handlers that throw are logged once per
+(mod, place) as `[arbor] mod X failed in <where>: <exception>` (again at the 10th, 100th ... failure) and
+skipped; the game and the other mods keep running.
+
+### Mod metadata, dependencies and services
+
+Put an `arbor-mod.properties` in the jar (id, version, name, description, authors, `requires-arbor`,
+`depends`, `optional-depends`; optional: a jar without one still loads). Mods load dependencies first, in
+a stable order; a mod with a missing or too-old dependency, a too-new `requires-arbor`, a duplicate id or
+a dependency cycle is skipped with one log line and everything else loads. Mods can read each other's
+metadata (`context.modInfos()`) and offer services to dependents (`context.services().provide/lookup`).
+See [docs/mod-metadata.md](docs/mod-metadata.md). Tiny test mods for all of this live in `tests/mods/`.
 
 ### Mods in other repos
 

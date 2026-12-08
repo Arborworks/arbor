@@ -1,6 +1,7 @@
 package dev.danielstephenson.arbor.api;
 
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /**
  * Client event registration. Listeners run on the client's main thread; a listener that throws is
@@ -25,6 +26,22 @@ public interface ClientEvents {
      * stay on top. Keep it cheap: it runs on the render thread every frame.
      */
     void onHudText(Consumer<HudCanvas> listener);
+
+    /**
+     * The client joined a world or server: its level exists and the player is about to appear (also fires
+     * when a single-player world opens). Use it to reset per-session state. Not fired for dimension changes; fires again if the server restarts the session
+     * (a configuration phase), which has no leave event in between.
+     */
+    void onJoinWorld(Consumer<Client> listener);
+
+    /** The client left its world or server (disconnect, kick, quit to title). Fires before the title screen shows. */
+    void onLeaveWorld(Consumer<Client> listener);
+
+    /**
+     * Registers this mod's config screen. Arbor's Mods screen then shows a "Configure" button for the mod;
+     * {@code screen} is asked for a fresh {@link ModScreen} on every click. One per mod (a second call replaces it).
+     */
+    void registerConfigScreen(Supplier<ModScreen> screen);
 
     /**
      * Registers a key. It shows up in the game's Controls screen under {@code category}, the player can

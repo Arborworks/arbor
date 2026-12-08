@@ -17,6 +17,7 @@ final class ClientAccess {
     private volatile Thread clientThread;
     private final LongSupplier ticks;
     private final ClientScreens screens;
+    private volatile java.util.function.Supplier<ModScreen> modsScreen;
 
     ClientAccess(LongSupplier ticks, ClientScreens screens) {
         this.ticks = ticks;
@@ -29,6 +30,11 @@ final class ClientAccess {
         if (tick) {
             clientThread = Thread.currentThread();
         }
+    }
+
+    /** The Mods screen builder (set once by the event bus). */
+    void modsScreen(java.util.function.Supplier<ModScreen> modsScreen) {
+        this.modsScreen = modsScreen;
     }
 
     ClientScreens screens() {
@@ -53,6 +59,7 @@ final class ClientAccess {
                 }
                 onClientThread(() -> screens.open(minecraft(), screen, ClientAccess.this::client));
             }
+            @Override public void openModsScreen() { openScreen(modsScreen.get()); }
             @Override public void closeScreen() { onClientThread(() -> screens.close(minecraft())); }
         };
     }

@@ -29,6 +29,8 @@ final class ClientScreens {
 
     private final Map<Object, ModScreen> open = Collections.synchronizedMap(new WeakHashMap<>());
     private final Map<Object, Function<Object, Client>> clientFor = Collections.synchronizedMap(new WeakHashMap<>());
+    /** The screen that was showing when a mod screen opened, restored when it closes. */
+    private final Map<Object, Object> previous = Collections.synchronizedMap(new WeakHashMap<>());
     private volatile Class<?> generated;
 
     /** Shows {@code spec} to the player (client thread). */
@@ -36,6 +38,10 @@ final class ClientScreens {
         GameAccess.unchecked("open mod screen", () -> {
             Class<?> type = screenClass(minecraft);
             Object screen = Reflect.create(type, GameAccess.text(minecraft, spec.title()));
+            Object before = Reflect.call(Facades.field(minecraft, "gui"), "screen");
+            if (before != null) {
+                previous.put(screen, before);
+            }
             open.put(screen, spec);
             clientFor.put(screen, clients);
             Reflect.call(Facades.field(minecraft, "gui"), "setScreen", screen);
@@ -49,7 +55,7 @@ final class ClientScreens {
             Object gui = Facades.field(minecraft, "gui");
             Object current = Reflect.call(gui, "screen");
             if (current != null && open.containsKey(current)) {
-                Reflect.call(gui, "setScreen", (Object) null);
+                Reflect.call(gui, "setScreen", previous.get(current));
             }
             return null;
         });
@@ -76,8 +82,6 @@ final class ClientScreens {
         ClassLoader loader = screen.getClass().getClassLoader();
         Class<?> component = Class.forName("net.minecraft.network.chat.Component", false, loader);
         Class<?> stringWidget = Class.forName("net.minecraft.client.gui.components.StringWidget", false, loader);
-        Class<?> button = Class.forName("net.minecraft.client.gui.components.Button", false, loader);
-        Class<?> onPress = Class.forName("net.minecraft.client.gui.components.Button$OnPress", false, loader);
         Method add = addRenderableWidget(screen.getClass());
 
         int total = lineHeight + 14 + (spec.lines().size()) * (lineHeight + 3)
@@ -94,23 +98,43 @@ final class ClientScreens {
         }
         Function<Object, Client> clients = clientFor.get(screen);
         for (ModScreen.Button b : spec.buttons()) {
-            InvocationHandler handler = (proxy, method, args) -> {
-                if (method.getDeclaringClass() == Object.class) {
-                    return method.getName().equals("toString") ? "ArborButton(" + b.label() + ")" : null;
-                }
-                try {
-                    b.onClick().accept(clients == null ? null : clients.apply(screen));
-                } catch (Throwable t) {
-                    System.err.println("[arbor] mod screen button " + b.label() + " failed: " + t);
-                }
-                return null;
-            };
-            Object press = Proxy.newProxyInstance(loader, new Class<?>[] {onPress}, handler);
-            Object builder = Reflect.call(button, "builder", Reflect.call(component, "literal", b.label()), press);
-            builder = Reflect.call(builder, "bounds", (width - BUTTON_WIDTH) / 2, y, BUTTON_WIDTH, BUTTON_HEIGHT);
-            add.invoke(screen, Reflect.call(builder, "build"));
+            add.invoke(screen, button(screen, b.label(), (width - BUTTON_WIDTH) / 2, y, BUTTON_WIDTH, BUTTON_HEIGHT,
+                    () -> b.onClick().accept(clients == null ? null : clients.apply(screen))));
             y += BUTTON_HEIGHT + 4;
         }
+    }
+
+    /**
+     * Adds a plain game button to any screen ({@code screen} is a game {@code Screen} whose widgets were just
+     * built): {@code Button.builder(Component, OnPress).bounds(x, y, w, h).build()} through
+     * {@code Screen.addRenderableWidget}. {@code onClick} runs on the client thread.
+     */
+    void addButton(Object screen, String label, int x, int y, int w, int h, Runnable onClick)
+            throws ReflectiveOperationException {
+        addRenderableWidget(screen.getClass()).invoke(screen, button(screen, label, x, y, w, h, onClick));
+    }
+
+    private static Object button(Object screen, String label, int x, int y, int w, int h, Runnable onClick)
+            throws ReflectiveOperationException {
+        ClassLoader loader = screen.getClass().getClassLoader();
+        Class<?> component = Class.forName("net.minecraft.network.chat.Component", false, loader);
+        Class<?> button = Class.forName("net.minecraft.client.gui.components.Button", false, loader);
+        Class<?> onPress = Class.forName("net.minecraft.client.gui.components.Button$OnPress", false, loader);
+        InvocationHandler handler = (proxy, method, args) -> {
+            if (method.getDeclaringClass() == Object.class) {
+                return method.getName().equals("toString") ? "ArborButton(" + label + ")" : null;
+            }
+            try {
+                onClick.run();
+            } catch (Throwable t) {
+                System.err.println("[arbor] button " + label + " failed: " + t);
+            }
+            return null;
+        };
+        Object press = Proxy.newProxyInstance(loader, new Class<?>[] {onPress}, handler);
+        Object builder = Reflect.call(button, "builder", Reflect.call(component, "literal", label), press);
+        builder = Reflect.call(builder, "bounds", x, y, w, h);
+        return Reflect.call(builder, "build");
     }
 
     /** A centered line of text: {@code new StringWidget(x, y, w, h, Component, Font)}. */

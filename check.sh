@@ -38,6 +38,11 @@ fi
 
 step() { printf '\n== %s\n' "$*"; }
 
+# The agent's own version (Versions.ARBOR, what requires-arbor is checked against) must match the build's.
+GRADLE_VERSION=$(sed -n 's/^ *version = "\([^"]*\)".*/\1/p' build.gradle.kts | head -1)
+AGENT_VERSION=$(sed -n 's/.*String ARBOR = "\([^"]*\)".*/\1/p' agent/src/dev/danielstephenson/arbor/agent/Versions.java)
+[ "${GRADLE_VERSION%-SNAPSHOT}" = "$AGENT_VERSION" ] \
+  || { echo "version mismatch: build.gradle.kts $GRADLE_VERSION, Versions.ARBOR $AGENT_VERSION" >&2; exit 1; }
 step "build, smoke test, TransformCheck"
 [ -f "$MC_SERVER_INNER_JAR" ] || { echo "no server inner jar at $MC_SERVER_INNER_JAR" >&2; exit 1; }
 ./gradlew --console=plain -q check
@@ -53,12 +58,12 @@ WORK="$(mktemp -d "${TMPDIR:-/tmp}/arbor-check.XXXXXX")"
 trap 'rm -rf "$WORK"' EXIT
 EULA_FILE="${ARBOR_EULA_FILE:-/root/scratch/arbor-server/eula.txt}"
 if grep -qs '^eula=true' "$EULA_FILE"; then cp "$EULA_FILE" "$WORK/eula.txt"; fi
-ARBOR_SERVER_DIR="$WORK" ARBOR_JOIN_BOT=1 scripts/run-test-server.sh
+ARBOR_SERVER_DIR="$WORK" ARBOR_JOIN_BOT=1 ARBOR_TEST_MODS=1 scripts/run-test-server.sh
 
 if [ "${ARBOR_SKIP_CLIENT:-}" != 1 ] && ls "$DL"/client/libs/*natives-linux*.jar >/dev/null 2>&1 && [ -d "$DL/assets/indexes" ]; then
   step "real $VERSION client on a virtual display, joined to a fresh test server"
-  # Keys, chat, action bar, mod screen and rebinding in Controls, driven with xdotool (ARBOR_CLIENT_STEPS= to skip).
-  ARBOR_CLIENT_STEPS="${ARBOR_CLIENT_STEPS-scripts/client-steps-keys-screens.sh}" scripts/run-test-client.sh
+  # Keys, chat, action bar, mod screens, rebinding, Mods screen, HUD anchors, join/leave, driven with xdotool (ARBOR_CLIENT_STEPS= to skip).
+  ARBOR_CLIENT_STEPS="${ARBOR_CLIENT_STEPS-scripts/client-steps-all.sh}" scripts/run-test-client.sh
 else
   step "real client skipped (ARBOR_SKIP_CLIENT=1, or no natives/assets: python3 -I scripts/fetch-client-files.py)"
 fi
