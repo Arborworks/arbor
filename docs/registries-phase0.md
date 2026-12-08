@@ -65,7 +65,7 @@ Real-client proof (the model actually rendering from the pack) is still owed: it
 
 # Phase 2-4: really registered items (design A1 on both sides), Minecraft 26.3
 
-Lane R, 2026-12-07. Scope: **items only**. Blocks were not attempted (see "Blocks: analysis only"). Every name
+Lane R, 2026-12-07. Scope: **items only** (blocks: see "Phase 0 for blocks" below). Every name
 below was read with `javap -p` / `javap -c` on the 26.3 server and client jars; rows marked *run* were observed
 on the real 26.3 server, the real 26.3 client (Xvfb) or the plain game. Proof scripts: `scripts/run-test-registry.sh`
 (server, bot, plain game), `scripts/client-steps-registry.sh` (Arbor client), `scripts/client-steps-vanilla-gem.sh`
@@ -88,7 +88,7 @@ on the real 26.3 server, the real 26.3 client (Xvfb) or the plain game. Proof sc
 
 API: `ModContext.content().registerItem("<mod>:<name>", ItemSpec)` in `onLoad` only (a later call throws:
 the window is closed). `spec.name()` becomes the client language entry, `spec.maxStack()` the stack size;
-`spec.standIn()` is required but reserved (see phase 4). `ItemHandle.give(player, n)` of a registered item puts
+`spec.standIn()` is required and validated: what the item is saved as (phase 4). `ItemHandle.give(player, n)` of a registered item puts
 a real stack in the inventory; `/give @p mod:thing` works on the stock server. With nothing registered,
 `registries_open` does nothing.
 
@@ -105,9 +105,9 @@ join it sends `arbor/registry` (the sorted id list); an Arbor client answers wit
 is missing or different is removed with a readable message after 100 ticks (`-Darbor.registry.grace-ticks=N`;
 `N <= 0` turns the gate off, used by the bot stages). *Run* (stage 4): `removing ArborBot: This server needs the
 Arbor client with its registered items (hello-registry:gem)` and the client's `lost connection` carries that
-text. Limit: the saved inventory is sent before the check, so a vanilla client whose saved inventory already
-holds a registered item hits the decoder (R6) first; same result (disconnected, nothing saved wrongly). A
-login-phase handshake would fix it; not built. Servers that must stay open to vanilla clients should use
+text. Limit (round 3): the saved inventory is sent before the check, so a vanilla client whose saved inventory already
+holds a registered item hit the decoder (R6) first. **Round 4 fixed it:** the query and the refusal now happen in the
+configuration phase (docs/hooks.md, "Login-phase registry gate"), before the player is placed and before any item is sent. Servers that must stay open to vanilla clients should use
 virtual items (A0).
 
 ## Phase 3: client side
@@ -127,25 +127,51 @@ hello-registry:gem 5` puts five in the hotbar drawn with the pack's blue gem mod
 
 ## Phase 4: save safety (the owner's first fear)
 
-Verdict, proven on the plain game (R8): **a world holding registered items still loads on the plain game with the
-mod removed.** No crash, no refusal, no loss of other data. What is **not** preserved: the registered stacks
-themselves. The plain game drops them with its warning, and the next save makes that permanent. Removing a
-mod that registers items deletes those items from the world, unlike virtual items (A0), which survive as
-stand-in items. Not built: writing a stand-in on save. It would need `ItemStack.MAP_CODEC` replaced during
-class initialization by a generated `MapCodec` subclass plus a load-side mapping, and a component patch computed
-against the registered item's defaults does not fit onto the stand-in's. `ItemSpec.standIn` is reserved for it.
+Round 3 verdict (R8, plain game, no stand-ins): a world holding registered items loads on the plain game with the
+mod removed, but the plain game **drops the registered stacks** with a warning, and the next save makes that
+permanent. That was the first design: stand-in writing was analysed (replace `ItemStack.MAP_CODEC` during class
+initialization by a generated `MapCodec`; a patch computed against the registered item's defaults does not fit onto
+the stand-in's) and not built.
 
-## Blocks: analysis only (not attempted)
+**Round 4 (lane B) built it, with a smaller change:** see `docs/hooks.md`, "Lossless registered items". The codec is
+not replaced: the "id" and "components" field getters of the `ItemStack` and `ItemStackTemplate` record codecs are
+wrapped, and the constructors the codecs call get rewritten arguments. The patch mismatch disappears because the
+patch is written unchanged (relative to the registered item) plus the identity, name and stack size the stand-in
+needs, and read back by removing exactly those. Proven on the real server (`scripts/run-test-registry.sh`, stages
+2, 3 and 5): inventory, ender chest, chest, nested shulker box, barrel, shulker box block and item, dropped item,
+item frame; with the mod they are registered items (components intact), without it stand-ins with no warning and
+nothing dropped, with the mod re-added registered items again. The R8 table row above describes the old behaviour
+(no stand-ins) and is kept as the record of the first measurement. `ItemSpec.standIn` is now required and
+validated.
 
-An `Item` needs only the unfrozen item registry and an appended id. A block adds (design sections 1-2):
-`Block.BLOCK_STATE_REGISTRY` (an `IdMapper` filled once at the end of the `Blocks` static initializer, so the
-agent must `add` each state itself, same order on both sides); a **block-state id in every chunk palette** and
-block-update packet; `BLOCK` tags and the tags packet (numeric ids); the block item, loot, recipe, blockstate
-and model data; and on the save side `block_states` palettes by name where an unknown name is a **section
-decode error** whose handling (skip, regenerate, crash) was **not measured**. That is the gate: a missing block
-could cost a whole 16x16x16 section, not one stack, so phase 4 for blocks must be measured on the plain game
-(place the block, remove the mod, load) before any block registration ships. The same `registries_open`
-window and the same "identical ids on both sides" gate would apply.
+## Phase 0 for blocks (measured, lane C, 2026-12-07)
+
+The gate of the analysis above ("what does the plain game do with a chunk section that names a block it does not
+know?") was measured on the real 26.3 server before any API was built. The unknown block was produced honestly: the
+agent registers `hello-registry:marble` at `registries_open` (names below), `/setblock` places it, the world is
+saved, then the **plain game (no agent, no mod)** loads the same world. Hand-run script:
+`scripts/measure-unknown-block.sh` (three runs; `scripts/dump-sections.py` reads the region files, read-only).
+
+| # | Question | Finding | Verified by |
+|---|----------|---------|-------------|
+| B1 | How is a block registered? | `BlockBehaviour$Properties.of()` (public static), `.setId(ResourceKey)`, `.strength(float, float)`; `new Block(Properties)` (its constructor calls `BuiltInRegistries.BLOCK.createIntrusiveHolder`, then builds the `StateDefinition` and registers the default state, so one plain block = one state); `Registry.register(BuiltInRegistries.BLOCK, key, block)`. | javap -c `Block.<init>`; *run* |
+| B2 | Where do state ids come from? | `Block.BLOCK_STATE_REGISTRY` (`IdMapper`) is filled by a loop at the end of the `Blocks` static initializer: for every block, every state of `getStateDefinition().getPossibleStates()`: `IdMapper.add(state)` then `state.initCache()`. The agent repeats that loop for its own block. The first mod state gets id **35723** (vanilla states are 0..35722). | javap -c `Blocks.<clinit>` tail; *run* log `registered block hello-registry:marble (1 state(s) from state id 35723, block item id 1659)` |
+| B3 | Block item | `new BlockItem(Block, Item$Properties)` with `setId` and `useBlockDescriptionPrefix()`, plus `registerBlocks(Item.BY_BLOCK, item)` (what `Items.registerBlock` does), registered in `BuiltInRegistries.ITEM` under the same id. The item name is the language key `block.<ns>.<path>`; the Arbor client adds it to its language table (`client_language` hook, as for items). | javap -c `Items.registerBlock`, `BlockItem`; *run* |
+| B4 | **Does the plain game load a world with an unknown block?** | **Yes. No crash, no refusal, no regeneration.** The server starts normally (`Done`). For each section that names the unknown block it logs one line at ERROR level: `Recoverable errors when loading section [0, -4, 0]: (Failed to parse either. First: Unknown registry key in ResourceKey[minecraft:root / minecraft:block]: hello-registry:marble; Second: Not a map: "hello-registry:marble" -> using default)`. The section is **read with the default block state (air) in place of the unknown entry**. | *run*: `m2.log`, three marble sections in two chunks gave three lines |
+| B5 | What else in the section or chunk is kept? | **Everything else.** In the same section (y -64..-49): the flat-world bedrock, dirt and grass, a diamond block, a gold block, an emerald block and a chest **with its contents** all stayed (`data get block` shows the emerald). In a second section of the same chunk an iron block stayed; in the neighbouring chunk a lapis block stayed; a chunk with no marble was untouched. Only the three marble positions became air. The chunk stayed `status=minecraft:full` (not regenerated). | *run*: 15 positions probed with `execute if block`, region palettes before and after |
+| B6 | Is the loss permanent? | Yes, after the plain game's next save. The region file palette written by the plain game no longer lists `hello-registry:marble` (before: `[..., "hello-registry:marble", ...]`; after: only vanilla names). A third plain start prints no error and reads identical blocks. | *run*: `scripts/dump-sections.py` before/after, `m3.log` has 0 ERROR lines |
+| B7 | What did the plain save write for the missing block? | The block is air: a hole where the block was. It is not a stand-in. Not measured here: scheduled block ticks of an unknown block (`block_ticks` uses the same name codec; the example block never schedules one) and light data of the replaced position (it is recalculated by the game; not inspected). | analysis of the codec (design doc, section 5); not run |
+| B8 | What does a vanilla client do with an unknown block-state id? | It **disconnects**: `Client disconnected with reason: Internal Exception: io.netty.handler.codec.DecoderException: Failed to decode packet 'clientbound/minecraft:block_update'` (the block-update packet carries the numeric state id 35723, which the client's `BLOCK_STATE_REGISTRY` lacks). Same class of result as an unknown item id (R6). Only `block_update` was run; a chunk-data packet with the id in a palette is expected to fail alike but was **not run**. The server's join gate (`arbor/registry`, now listing `block <id>` entries) removes clients without the mod anyway. | *run*: plain client, `scripts/client-steps-vanilla-block.sh` with `-Darbor.registry.grace-ticks=0` (hand-run) |
+| B9 | Does the Arbor client draw it? | Yes. The same mod jar on the client registers the block in the client's own registries (same hook, same ids); the pack's `blockstates/marble.json` and `models/block/marble.json` give it a texture. Without a pack it would be the missing-model cube. `docs/media/registered-block.png` is the real client's screenshot; `check.sh` asserts the face colour. | *run*: `scripts/client-steps-registry.sh` |
+
+**Decision.** The gate passed: removing the mod loses **the block itself and nothing else** (it becomes air), the
+world loads, other blocks, containers and terrain are preserved, and nothing is regenerated. So a prototype was built
+(`content().registerBlock`, experimental, `docs/hooks.md` "Registered blocks"). It is as lossy as registered items
+(R8): the registered thing is deleted, not replaced by a stand-in. A stand-in written on save (so the block
+survives removal as, say, stone) would need `PalettedContainer` writing to substitute names; not built, same
+reasoning as for items. Limits of the prototype: one state per block, no block entities (a chest-like block needs a
+`BlockEntityType`, whose id is on the wire and in chunk data), no custom shape, sound or light, no loot table (so
+nothing drops in survival), no tags or recipes. Prefer virtual items/blocks (A0) when the content must survive removal.
 
 ## Verification notes
 

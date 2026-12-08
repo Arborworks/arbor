@@ -27,7 +27,7 @@ agent reads the game version and only hooks versions it knows (26.4 gets its own
   display (Xvfb, Mesa software OpenGL), joins it to the test server and waits for the proof lines;
   `scripts/client-steps-keys-screens.sh` drives keys, the mod screen and rebinding with xdotool, and
   `scripts/client-steps-mods-screen.sh` the Mods button and screen, config screens, HUD anchors and join/leave events.
-- Virtual items (design A0, [docs/design-registries.md](docs/design-registries.md)): a mod defines an item backed by a vanilla stand-in item (name, lore, `item_model`, stack size) and gives it to players; nothing is registered, a vanilla client holds it, and a world stays valid without the mod. Proven on a real server including mod removal ([phase 0 findings](docs/registries-phase0.md)). Virtual blocks are next. Items can also be **registered for real** (`registerItem`: a new entry in the game's item registry on server and client, `/give` works; an Arbor client with the same mod is required, and removing the mod drops those stacks while the world still loads; see [phase 2-4](docs/registries-phase0.md)).
+- Virtual items (design A0, [docs/design-registries.md](docs/design-registries.md)): a mod defines an item backed by a vanilla stand-in item (name, lore, `item_model`, stack size) and gives it to players; nothing is registered, a vanilla client holds it, and a world stays valid without the mod. Proven on a real server including mod removal ([phase 0 findings](docs/registries-phase0.md)). Virtual blocks are next. Items (and, experimentally, plain one-state blocks via `registerBlock`) can also be **registered for real** (`registerItem`: a new entry in the game's item registry on server and client, `/give` works; an Arbor client with the same mod is required, and removing the mod drops those stacks while the world still loads; see [phase 2-4](docs/registries-phase0.md)).
   A model is optional: without one the item looks like its stand-in; with one, servers should push
   their resource pack (clients without it see the missing-model texture; docs/hooks.md, "Virtual items").
 
@@ -199,7 +199,7 @@ the zip is unpacked into a folder with a space in its name and its own start scr
 | `test/src` | `ModRobustnessTest` (metadata, load order, rejected and failing mods, services; generates small mod jars from `test/mod-template`), `DispatchSmokeTest`: real loader + real mod jars, events fired through the bridge; scheduler, data store and version checks; `ReachChecks`: block interaction, containers, throttled moves and areas |
 | `test/src25` | `TransformCheck`: real transformer on real game classes + JDK verifier (needs the jars) |
 | `scripts/` | `run-test-server.sh` (two server runs on one fresh world), `test-server-lib.sh` (its server helpers, also sourced by mods in other repos), `join_bot.py` (scripted offline-mode client) |
-| `docs/` | `hooks.md` (every hook and game name, how it was verified), `design-registries.md` (blocks and items: design, A0 items implemented), `registries-phase0.md` (phase 0 findings) |
+| `docs/` | `hooks.md` (every hook and game name, how it was verified), `design-registries.md` (blocks and items: design, A0 items implemented), `registries-phase0.md` (phase 0 findings), `getting-started.md` (first mod), `versioning.md` (stability, releases) |
 
 ## Build and check
 
@@ -319,6 +319,12 @@ a stable order; a mod with a missing or too-old dependency, a too-new `requires-
 a dependency cycle is skipped with one log line and everything else loads. Mods can read each other's
 metadata (`context.modInfos()`) and offer services to dependents (`context.services().provide/lookup`).
 See [docs/mod-metadata.md](docs/mod-metadata.md). Tiny test mods for all of this live in `tests/mods/`.
+
+### Writing a mod
+
+[docs/getting-started.md](docs/getting-started.md) takes you from an empty folder to a first mod (listener,
+command, config, client part, a local test server); the code is `examples/getting-started`. What is stable
+and what is experimental, how game versions map and how releases are cut: [docs/versioning.md](docs/versioning.md).
 
 ### Mods in other repos
 

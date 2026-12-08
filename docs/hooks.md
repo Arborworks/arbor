@@ -455,9 +455,10 @@ entries give `tps = min(tickrate, 1000 / max(mean ms, 1000 / tickrate))`), `tick
 ## Registered items (design A1)
 
 **Experimental, opt-in.** A mod must put `experimental=registries` in its `arbor-mod.properties`; without it
-`registerItem` throws. Each registration logs a WARN: **if the mod is later removed, the plain game deletes
-those items from the world on its next save** (it loads the world, drops the unknown stacks, and warns).
-Virtual items (`content().item`) do not have this problem; prefer them unless a real registry entry is needed.
+`registerItem` throws. Each registration logs a WARN. Since the stand-in work (below) removing the mod no longer
+deletes the items: the plain game keeps them as stand-ins. The flag stays until every kind of save is proven
+(per-player statistics and advancements keyed by item id are not covered). Virtual items (`content().item`) need
+no registry entry and no client mod; prefer them unless a real registry entry is needed.
 
 Mods call `context.content().registerItem(id, spec)` in `onLoad`; the agent registers them at `registries_open`,
 sorted by id, on whichever side the mod loads on. Game names (javap, both jars): `Item$Properties.<init>/setId/
@@ -467,3 +468,98 @@ ResourceKey, Object)`, `MappedRegistry.getId`, `ClientLanguage.storage` (item na
 remove a player who lacks the same items; `-Darbor.registry.grace-ticks=N` sets the wait (default 100, `<= 0` off),
 removal is `ServerGamePacketListenerImpl.disconnect(Component)` (public, inherited from
 `ServerCommonPacketListenerImpl`). Findings and runs: `docs/registries-phase0.md`, "Phase 2-4".
+
+### Lossless registered items (stand-ins)
+
+A stack of a registered item is **written** as its `ItemSpec.standIn` (a vanilla item; required, must be
+`minecraft:<item>`, checked by `registerItem` and again against the real registry at `registries_open`, where a bad
+one refuses that item with a log line) and **read** back as the registered item. Result: with the mod, nothing
+changes for the player; without it, the plain game loads the world with ordinary stand-ins (named like the item)
+and no warning, and a later run with the mod turns them into registered items again.
+
+What is written for a stack (item R, patch P = its components relative to R's defaults): the stand-in item, the
+same count, patch P, plus `custom_data.arbor_reg = "<mod>:<name>"` (merged into the stack's own custom_data),
+`item_name` = the spec's name (unless P sets or removes `item_name`) and `max_stack_size` = R's value (unless P
+sets or removes it; a stand-in with a smaller stack size must still hold the count). Reading reverses exactly that:
+the added key, and an `item_name` / `max_stack_size` that still equals what was added, are dropped, and the rest of
+the patch is applied to R's own defaults. A stand-in whose `arbor_reg` names an item this run does not have (mod
+removed, item gone) stays a stand-in.
+
+**Where (verified with javap on the 26.3 server and client jars):** every save the game does goes through two
+record codecs, `ItemStack` (`MAP_CODEC` = `MapCodec.recursive`, built by `ItemStack.lambda$static$1(RecordCodecBuilder$Instance)`:
+`group(Item.CODEC_WITH_BOUND_COMPONENTS.fieldOf("id").forGetter(ItemStack::typeHolder), count, DataComponentPatch.CODEC
+.optionalFieldOf("components").forGetter(lambda$static$2)).apply(ItemStack::new)`) and `ItemStackTemplate`
+(`lambda$static$0`, the same three fields; used by `ItemContainerContents`, bundles and other nested stacks).
+`ItemStackWithSlot`, inventories, `ContainerHelper`, item entities, frames and equipment all delegate to them. Three
+hook kinds, new in this change:
+
+| Hook | Class / method | Where | What |
+|------|----------------|-------|------|
+| `item_codec_holder` (`WRAP_INDY`, n=0) | `ItemStack.lambda$static$1`, `ItemStackTemplate.lambda$static$0` | right after the first `invokedynamic` (the "id" getter `Function`) | `ArborBridge.wrapFunction` swaps in a function that returns the stand-in's holder for a registered item's holder |
+| `item_codec_patch` (`WRAP_INDY`, n=2) | same two methods | after the third `invokedynamic` (the "components" getter) | the wrapper returns the patch described above |
+| `item_codec_decode` (`REWRITE_ARGS`, slots 1 and 3) | `ItemStack.<init>(Holder, int, DataComponentPatch)`, `ItemStackTemplate.<init>(same)` | entry, before `this(...)`; these are the constructors the codecs call (`ItemStack::new` / the record constructor, `invokedynamic` n=3) | `ArborBridge.rewriteArgs` changes the holder and patch of a stand-in carrying `arbor_reg` |
+
+Why this and not the earlier idea (replace `ItemStack.MAP_CODEC` during class initialization by a generated
+`MapCodec`): the codec is built by two lambdas whose getters are plain `Function`s, so wrapping those is a few
+instructions per method and leaves the codec object, its fields, `DataResult` handling and the data fixer path
+as the game made them; no generated class, no class-init ordering. The component-patch mismatch of that
+analysis is solved by writing P unchanged (relative to R) and adding only what the stand-in needs on top, so
+reading is exact. The network codecs (`ItemStack.STREAM_CODEC`, numeric ids) and ordinary `new ItemStack(...)`
+are not touched: a stand-in only exists in serialized form. Cost: a registered-holder identity lookup per
+encoded stack and per `ItemStack(Holder, int, patch)` construction, nothing when no item is registered.
+The class-file API verifier needs the DataFixerUpper jar for these methods (`check.sh` adds the client's copy
+to the server verifier libs, like fastutil).
+
+*Proven on the real 26.3 server* (`scripts/run-test-registry.sh`): player inventory (plain, and with `custom_name` +
+own `custom_data`), ender chest, chest, a shulker box **inside** a chest holding the item (nested), barrel, shulker
+box block, shulker box item, dropped item entity, item frame. Round trip with the mod: each is a registered item
+again (an item predicate, which matches only the real registry item), components exactly intact. Mod removed: all
+are stand-ins, none dropped, no `WARN`, `Unknown registry key`, `Serialization errors` or exception. Mod re-added
+on the plain game's save: registered items again.
+
+**Not covered (loud):** per-player statistics and advancement/recipe-book data that name an item id are not
+rewritten (not measured on the plain game); data packs that mention a registered item by id (recipes, loot) still
+name the registered id; mobs' equipment and villager inventories use the same codecs but were not run; a stack
+written by *another* mod's own serializer (not the item codecs) is outside this.
+
+### Login-phase registry gate
+
+A server with registered items asks every connecting client for its list **during the configuration phase**, and
+refuses a client whose answer is missing or different before the player is placed in the world, so before any
+inventory, item entity or container is sent (the in-game gate of `arbor/registry` after join stays as a second
+line for clients that got through). Names (javap, server jar): `ServerConfigurationPacketListenerImpl.startConfiguration()V`
+(its first statement sends the brand `ClientboundCustomPayloadPacket`, so a custom payload may go out at its entry),
+`handleConfigurationFinished(ServerboundFinishConfigurationPacket)V` (the client leaving configuration; it is
+followed by `PlayerList.canPlayerLogin` and the placement that sends the inventory), inherited
+`ServerCommonPacketListenerImpl.send(Packet)` and `disconnect(Component)`; client: `ClientConfigurationPacketListenerImpl`
+extends `ClientCommonPacketListenerImpl`, whose `handleCustomPayload(ClientboundCustomPayloadPacket)` is already hooked
+(`payload_to_client`) and public `send(Packet)`.
+
+| Hook | Class / method | Where | What |
+|------|----------------|-------|------|
+| `config_started` | `ServerConfigurationPacketListenerImpl.startConfiguration()V` | `ENTRY` | send `arbor/registry` (sorted ids) on the listener |
+| `before_config_finish` | `ServerConfigurationPacketListenerImpl.handleConfigurationFinished(...)V` | `CANCEL_ENTRY` | if the listener has not answered the same list: `disconnect(Component)` and skip the method |
+
+The answer is read by the existing `payload_to_server` hook (a configuration listener has no `player`, so it is
+kept per listener), and the Arbor client answers from `payload_to_client` on the configuration listener at once
+(its game-thread machinery does not exist yet). Same switches as the in-game gate: nothing happens when no item
+is registered, `-Darbor.registry.grace-ticks <= 0` turns it off. A vanilla client never answers, so it is refused
+at the end of configuration with "This server needs the Arbor client with its registered items (...)".
+*Proven* (`scripts/run-test-registry.sh` stage 6, vanilla-protocol bot): the server logs `refusing ArborBot at login,
+before any item is sent`, the bot receives the message, no `logged in`/`joined the game` line, no inventory packet; the
+real Arbor client run (`client-steps-registry.sh`) still joins.
+
+## Registered blocks (EXPERIMENTAL)
+
+Same opt-in (`experimental=registries`) and window as registered items. `context.content().registerBlock(id, BlockSpec)`
+in `onLoad`; at `registries_open`, after the items and in sorted id order, the agent: builds `BlockBehaviour$Properties.of()`
+then `setId(ResourceKey)` and `strength(float, float)`; `new Block(Properties)` (its constructor needs the unfrozen
+registry, like `Item`); `Registry.register(BuiltInRegistries.BLOCK, key, block)`; then repeats the last step of the
+`Blocks` static initializer for its own block, `Block.BLOCK_STATE_REGISTRY.add(state)` and `BlockState.initCache()` for
+each of `block.getStateDefinition().getPossibleStates()` (first mod state id = 35723, the vanilla state count); then
+registers `new BlockItem(block, new Item$Properties().setId(itemKey).useBlockDescriptionPrefix())` under the same id
+and calls `registerBlocks(Item.BY_BLOCK, item)` as the game does for its own block items. The `arbor/registry` list
+gains a `block <id>` entry per block. All names from `javap` on the 26.3 server jar (the client has the same classes).
+**Removing the mod:** the plain game loads the world and replaces only the unknown block with air; see
+`docs/registries-phase0.md`, "Phase 0 for blocks". Not supported: block entities, custom shapes or sounds, loot
+tables (the block drops nothing), tags, recipes.

@@ -30,7 +30,7 @@ if [ -z "${MC_SERVER_LIBS:-}" ] && [ -d "$DL/brig" ]; then
 fi
 # fastutil (LivingEntity's frames mention its maps; the bundler jar carries it, the client libs have a copy)
 MC_SERVER_LIBS="${MC_SERVER_LIBS:-} $(ls "$DL"/client/libs/fastutil-*.jar 2>/dev/null | tr '\n' ' ')"
-# gson and DataFixerUpper (PlayerAdvancements frames mention JsonIOException, DynamicOps; same copies from the client libs)
+# gson and DataFixerUpper (PlayerAdvancements frames mention JsonIOException, DynamicOps; the ItemStack codec hooks mention App; same copies from the client libs)
 MC_SERVER_LIBS="${MC_SERVER_LIBS:-} $(ls "$DL"/client/libs/{gson,datafixerupper}-*.jar 2>/dev/null | tr '\n' ' ')"
 export MC_SERVER_LIBS="${MC_SERVER_LIBS:-}"
 if [ -z "${MC_CLIENT_JAR:-}" ] && [ -f "$DL/client/client.jar" ]; then
@@ -49,6 +49,14 @@ step "build, smoke test, TransformCheck"
 [ -f "$MC_SERVER_INNER_JAR" ] || { echo "no server inner jar at $MC_SERVER_INNER_JAR" >&2; exit 1; }
 ./gradlew --console=plain -q check
 
+step "release tooling and mod-author docs: release notes, doc snippets, the standalone mod build (api jar from build/release)"
+python3 -I scripts/test_release_notes.py
+python3 -I scripts/check-doc-snippets.py --self-test
+python3 -I scripts/check-doc-snippets.py
+./gradlew --console=plain -q releaseAssets
+(cd build/release && sha256sum -c SHA256SUMS)
+scripts/test-standalone-build.sh
+
 if [ "${ARBOR_SKIP_SERVER:-}" = 1 ]; then
   step "real server skipped (ARBOR_SKIP_SERVER=1)"
   exit 0
@@ -66,7 +74,7 @@ step "distribution zip: unit tests of the launcher argument, then the zip's own 
 python3 -I dist/test_launcher_args.py
 scripts/run-dist-server.sh
 
-step "registered items (design A1): real server, plain-game removal, join gate"
+step "registered items (design A1): real server, lossless stand-in saving, plain-game removal, re-add, login-phase gate"
 REG="$(mktemp -d "${TMPDIR:-/tmp}/arbor-registry.XXXXXX")"
 trap 'rm -rf "$WORK" "$REG"' EXIT
 if grep -qs '^eula=true' "$EULA_FILE"; then cp "$EULA_FILE" "$REG/eula.txt"; fi

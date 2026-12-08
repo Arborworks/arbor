@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Registered blocks (EXPERIMENTAL, phase 0 measured):** `content().registerBlock(id, BlockSpec)` (needs
+  `experimental=registries`) adds a real block with one state, appended after the 35723 vanilla states, plus a
+  block item, in the same `registries_open` window as registered items, on server and Arbor client. Measured on the
+  real 26.3 server: with the mod removed the plain game loads the world, logs one `Recoverable errors when loading
+  section` ERROR per affected section and turns **only the unknown block into air** (neighbours, containers and
+  terrain kept); the next save makes that permanent. A vanilla client is disconnected (decode error on the block
+  update). `docs/registries-phase0.md`, "Phase 0 for blocks". No block entities, shapes or sounds; no loot table.
 - **Server hooks for dsh-link:** `events.onWorldSaved` (once per full save: autosave, `/save-all`, the save on stop
   with `shutdown() == true`), `events.onAdvancement` (player, advancement id, title; once when it becomes done),
   `events.onServerEmpty` (the last player left; not during shutdown), `server.stats()` (`ServerStats`: tps over 20
@@ -9,9 +16,31 @@
   `check.sh` proves them on a real server. `check.sh` also adds gson and DataFixerUpper to the verifier libs.
 - Ready for a public repo: CONTRIBUTING.md (clean room, running `check.sh` with your own game files and EULA
   file, save safety), the Arborworks logo (CC0) in the README, and no links to private tooling.
+- **Releases:** `.github/workflows/release.yml` builds and publishes a GitHub release when a `v*` tag is pushed,
+  on a hosted runner and without game files: `./gradlew releaseAssets` writes `build/release` (the dist zip,
+  `arbor-agent.jar`, `arbor-bridge.jar`, `arbor-api-<version>.jar`, `SHA256SUMS`); the release notes are the
+  CHANGELOG section of the version (`scripts/release-notes.py`, unit-tested); `scripts/check-release-version.sh`
+  checks tag, build version, `Versions.ARBOR` and CHANGELOG agree. Actions are pinned by commit SHA.
+- **Docs for mod authors:** `docs/versioning.md` (what is stable, what is experimental, game versions, the
+  release checklist) and `docs/getting-started.md` (a first mod from zero, standalone Gradle build against the
+  release api jar with a pinned sha256). The tutorial mod is `examples/getting-started` (`greeter`); it is
+  compiled by `check`, its doc snippets are verified against the source (`scripts/check-doc-snippets.py`), the
+  standalone build is rebuilt from `build/release` (`scripts/test-standalone-build.sh`), and the dist-zip server
+  run loads it, runs `/greet` and checks its config file.
 - **Registered items are experimental:** a mod opts in with `experimental=registries` in
-  `arbor-mod.properties` (otherwise `registerItem` throws), and every registration logs that removing the mod
-  later deletes those items from worlds.
+  `arbor-mod.properties` (otherwise `registerItem` throws).
+- **Registered items are saved losslessly (stand-ins):** every stack of a registered item is written as its
+  `ItemSpec.standIn` (a vanilla item, now required and validated) named like the item, with the identity in
+  `custom_data.arbor_reg`, and read back as the registered item. Removing the mod leaves vanilla stand-ins in
+  inventories, ender chests, chests, barrels, shulker boxes (nested too), dropped items and item frames; nothing
+  is dropped and the plain game logs no warning. Done in the `ItemStack` and `ItemStackTemplate` record codecs
+  only (new hook kinds `WRAP_INDY`, `REWRITE_ARGS`; `ArborBridge.wrapFunction`/`rewriteArgs`); the network
+  codecs are untouched. Not covered: per-player statistics and advancement data keyed by item id. See
+  docs/hooks.md "Lossless registered items".
+- **Login-phase registry gate:** a client that lacks the server's registered items is refused during the
+  configuration phase (new hooks `config_started`, `before_config_finish`) with a readable message, before the
+  player is placed in the world and before any inventory or item is sent; the Arbor client answers the query
+  there. The in-game gate stays as a second line.
 - **Install and distribution:** `./gradlew dist` builds `build/dist/arbor-<version>.zip` (agent, bridge,
   example mods, `start-server.sh`/`.bat` with a Java 25 check and no EULA handling, `arbor-launcher-args.py`/`.ps1`
   that print the JVM argument for the official launcher, `README-INSTALL.md`, licence; reproducible, no game
@@ -22,8 +51,7 @@
   `BuiltInRegistries.freeze()`), so `/give @p mod:thing` works. The same mod and ids must be on both sides; a
   server with registered items removes a player who lacks them with a readable message (`arbor/registry`
   handshake, `-Darbor.registry.grace-ticks`). A vanilla client cannot hold such an item (it disconnects with a
-  decoder error); a world with registered items still loads on the plain game, which drops only the unknown
-  stacks with a warning. New example mod `hello-registry`. Blocks: analysis only, not built.
+  decoder error); a world with registered items loads on the plain game with stand-ins (see above). New example mod `hello-registry`. Blocks: analysis only, not built.
   See docs/registries-phase0.md.
 - **Per-player sidebar:** `player.sidebar()` shows one player their own title and lines, by packets to that
   player's connection only (the shared scoreboard and other players are untouched). Clearing gives the slot

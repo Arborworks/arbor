@@ -65,6 +65,10 @@ final class Networking {
     private final List<Consumer<List<String>>> serverReady = new CopyOnWriteArrayList<>();
     private final Set<UUID> arborPlayers = ConcurrentHashMap.newKeySet();
     private final Set<UUID> registryOk = ConcurrentHashMap.newKeySet();
+    /** Login phase: the registry list each connecting client answered (by configuration listener), weakly held. */
+    private final Map<Object, String> configReplies = Collections.synchronizedMap(new WeakHashMap<>());
+    private final Set<Object> configRefused = Collections.synchronizedSet(
+            java.util.Collections.newSetFromMap(new WeakHashMap<>()));
     private volatile Supplier<List<String>> registered = List::of;
     private volatile dev.danielstephenson.arbor.api.Scheduler gateScheduler;
     private volatile boolean serverHasArbor;
@@ -127,12 +131,86 @@ final class Networking {
             try {
                 player = listener.getClass().getField("player").get(listener);
             } catch (NoSuchFieldException e) {
-                return; // configuration phase: no player yet
+                // configuration phase: no player yet; the registry answer is kept for the gate at the end of it
+                if (channel.equals(REGISTRY)) {
+                    configReplies.put(listener, new String(data, StandardCharsets.UTF_8));
+                }
+                return;
             }
             Object p = player;
             onGameThread(gameServer.get(), () -> fromPlayer(p, channel, data));
+        } else if (channel.equals(REGISTRY) && listener.getClass().getName().endsWith("ClientConfigurationPacketListenerImpl")) {
+            answerRegistryInConfiguration(listener); // login phase: answer at once, on this thread
         } else {
             onGameThread(gameClient.get(), () -> fromServer(channel, data));
+        }
+    }
+
+    /** Client, configuration phase: the server asked which registered items we have; answer on the listener. */
+    private void answerRegistryInConfiguration(Object listener) throws ReflectiveOperationException {
+        String mine = String.join(",", registered.get());
+        Object packet = Reflect.create(Reflect.gameClass(listener,
+                "net.minecraft.network.protocol.common.ServerboundCustomPayloadPacket"),
+                payload(listener, REGISTRY, mine.getBytes(StandardCharsets.UTF_8)));
+        Reflect.call(listener, "send", packet);
+        ModLoader.log("network: answered the server's registry query during login with (" + mine + ")");
+    }
+
+    /** Server, entry of {@code startConfiguration}: ask the connecting client for its registered items. */
+    void configStarted(Object listener) {
+        List<String> ids = registered.get();
+        if (ids.isEmpty() || REGISTRY_GRACE_TICKS <= 0) {
+            return;
+        }
+        try {
+            Object packet = Reflect.create(Reflect.gameClass(listener,
+                    "net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket"),
+                    payload(listener, REGISTRY, String.join(",", ids).getBytes(StandardCharsets.UTF_8)));
+            Reflect.call(listener, "send", packet);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            ModLoader.log("network: could not send the registry query during login: " + e);
+        }
+    }
+
+    /**
+     * Server, {@code handleConfigurationFinished} (cancellable): the client leaves the configuration phase. A
+     * client that did not answer the registry query with the same list is disconnected here, before the player
+     * is placed in the world and before any inventory or item is sent to it. True = refused (the game's
+     * method is skipped). Off when no item is registered or the grace is {@code <= 0} (like the in-game gate).
+     */
+    boolean refuseAtLogin(Object listener) {
+        List<String> ids = registered.get();
+        if (ids.isEmpty() || REGISTRY_GRACE_TICKS <= 0) {
+            return false;
+        }
+        String mine = String.join(",", ids);
+        String theirs = configReplies.get(listener);
+        if (mine.equals(theirs)) {
+            return false;
+        }
+        String message = theirs == null
+                ? "This server needs the Arbor client with its registered items (" + mine + "); your game does not have them."
+                : "Registered items differ. Server: [" + mine + "], yours: [" + theirs + "]";
+        if (configRefused.add(listener)) {
+            ModLoader.log("network: refusing " + profileName(listener) + " at login, before any item is sent: " + message);
+            try {
+                Reflect.call(listener, "disconnect", GameAccess.text(listener, message));
+            } catch (ReflectiveOperationException | RuntimeException e) {
+                ModLoader.log("network: could not disconnect at login: " + e);
+                configRefused.remove(listener);
+                return false; // fail open to the in-game gate
+            }
+        }
+        return true;
+    }
+
+    private static String profileName(Object listener) {
+        try {
+            java.lang.reflect.Field f = listener.getClass().getDeclaredField("gameProfile");
+            f.setAccessible(true);
+            return String.valueOf(Reflect.call(f.get(listener), "name"));
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return "a connecting player";
         }
     }
 

@@ -2,6 +2,8 @@ package dev.danielstephenson.arbor.example.registry;
 
 import dev.danielstephenson.arbor.api.ArgType;
 import dev.danielstephenson.arbor.api.ArborMod;
+import dev.danielstephenson.arbor.api.BlockHandle;
+import dev.danielstephenson.arbor.api.BlockSpec;
 import dev.danielstephenson.arbor.api.ItemHandle;
 import dev.danielstephenson.arbor.api.ItemSpec;
 import dev.danielstephenson.arbor.api.ModContext;
@@ -21,6 +23,10 @@ public final class HelloRegistry implements ArborMod {
         // A registered item. The stand-in is what it is saved as when the mod is removed (see the docs).
         ItemHandle gem = context.content().registerItem("hello-registry:gem",
                 ItemSpec.stand("minecraft:amethyst_shard").name("Hello gem").maxStack(32));
+        // A registered block (EXPERIMENTAL): one state, a block item with the same id. See docs/registries-phase0.md.
+        BlockHandle marble = context.content().registerBlock("hello-registry:marble",
+                BlockSpec.stone().name("Hello marble").strength(2f, 6f));
+        context.logger().info("registering " + marble.id() + " on the " + context.side());
         context.logger().info("registering " + gem.id() + " on the " + context.side());
         if (context.side() == Side.SERVER) {
             context.commands().command("gem").optionalArgument("target", ArgType.PLAYER).executes(sender -> {

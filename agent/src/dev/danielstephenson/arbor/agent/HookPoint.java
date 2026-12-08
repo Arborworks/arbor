@@ -56,7 +56,21 @@ public record HookPoint(String owner, String method, String descriptor, At at, S
          * the part before {@code ;} may stay empty). The bridge gets the second subject as
          * {@code Object[]} of those locals, in order (an {@code int}/{@code float} slot is not supported).
          */
-        CANCEL_ENTRY_SLOTS
+        CANCEL_ENTRY_SLOTS,
+        /**
+         * Right after the n-th {@code invokedynamic} of the method ({@link HookPoint#call()} is {@code "<n>"},
+         * counted from 0), which must push a {@code java.util.function.Function}: the function is replaced by
+         * {@code ArborBridge.wrapFunction(function, event)} (the agent may hand back a wrapper; with no
+         * answer the original stays). Used on the record codecs' field getters.
+         */
+        WRAP_INDY,
+        /**
+         * At method entry (also in a constructor, before its {@code this(...)}/{@code super(...)} call):
+         * the listed argument slots are put in an {@code Object[]}, {@code ArborBridge.rewriteArgs(event, array)}
+         * may change its elements, and they are stored back (checkcast to the listed type).
+         * {@link HookPoint#call()} is {@code "<slot>:<internal class name>,..."}; reference slots only.
+         */
+        REWRITE_ARGS
     }
 
     HookPoint(String owner, String method, String descriptor, At at, String event, int subjectSlot) {
@@ -148,6 +162,16 @@ public record HookPoint(String owner, String method, String descriptor, At at, S
      * the agent may register items; the subject is the {@code BuiltInRegistries} class (docs/registries-phase0.md).
      */
     public static final String REGISTRIES_OPEN = "registries_open";
+    /** Server, entry of {@code ServerConfigurationPacketListenerImpl.startConfiguration}: the login's configuration phase starts. */
+    public static final String CONFIG_STARTED = "config_started";
+    /** Cancellable, server: the client asks to leave the configuration phase ({@code handleConfigurationFinished}). */
+    public static final String BEFORE_CONFIG_FINISH = "before_config_finish";
+    /** WRAP_INDY on the item stack codecs' "id" getter: a registered item is written as its stand-in. */
+    public static final String ITEM_CODEC_HOLDER = "item_codec_holder";
+    /** WRAP_INDY on the item stack codecs' "components" getter: the identity goes into custom_data. */
+    public static final String ITEM_CODEC_PATCH = "item_codec_patch";
+    /** REWRITE_ARGS on the item stack constructors the codecs call: a stand-in becomes the registered item. */
+    public static final String ITEM_CODEC_DECODE = "item_codec_decode";
 
     private static final String GAME_MODE = "net/minecraft/server/level/ServerPlayerGameMode";
 
@@ -166,10 +190,42 @@ public record HookPoint(String owner, String method, String descriptor, At at, S
 
     /** The hook table for Minecraft Java Edition 26.3, dedicated server. */
     public static final List<HookPoint> SERVER_26_3 = concat(NETWORK_26_3, List.of(
+            // Login-phase registry gate: startConfiguration() sends the brand payload first, so a custom payload
+            // can go out at its entry; handleConfigurationFinished(ServerboundFinishConfigurationPacket) is where the
+            // client leaves configuration, before the player is placed and any inventory is sent.
+            new HookPoint("net/minecraft/server/network/ServerConfigurationPacketListenerImpl", "startConfiguration",
+                    "()V", At.ENTRY, CONFIG_STARTED, 0),
+            new HookPoint("net/minecraft/server/network/ServerConfigurationPacketListenerImpl",
+                    "handleConfigurationFinished",
+                    "(Lnet/minecraft/network/protocol/configuration/ServerboundFinishConfigurationPacket;)V",
+                    At.CANCEL_ENTRY, BEFORE_CONFIG_FINISH, 0, 1),
             // BuiltInRegistries.freeze()V (private static, no arguments): runs once, after createContents()
             // filled every registry and before they are frozen. The subject is the class constant (slot NONE).
             new HookPoint("net/minecraft/core/registries/BuiltInRegistries", "freeze", "()V",
                     At.ENTRY, REGISTRIES_OPEN, NONE),
+            // Registered items are saved as stand-ins (docs/hooks.md, "Lossless registered items"). The
+            // ItemStack and ItemStackTemplate record codecs: invokedynamic n=0 is the "id" getter, n=2 the
+            // "components" getter; the 3-argument constructors (Holder, int, DataComponentPatch) are what decoding calls.
+            new HookPoint("net/minecraft/world/item/ItemStack", "lambda$static$1",
+                    "(Lcom/mojang/serialization/codecs/RecordCodecBuilder$Instance;)Lcom/mojang/datafixers/kinds/App;",
+                    At.WRAP_INDY, ITEM_CODEC_HOLDER, NONE, NONE, "0"),
+            new HookPoint("net/minecraft/world/item/ItemStack", "lambda$static$1",
+                    "(Lcom/mojang/serialization/codecs/RecordCodecBuilder$Instance;)Lcom/mojang/datafixers/kinds/App;",
+                    At.WRAP_INDY, ITEM_CODEC_PATCH, NONE, NONE, "2"),
+            new HookPoint("net/minecraft/world/item/ItemStack", "<init>",
+                    "(Lnet/minecraft/core/Holder;ILnet/minecraft/core/component/DataComponentPatch;)V",
+                    At.REWRITE_ARGS, ITEM_CODEC_DECODE, NONE, NONE,
+                    "1:net/minecraft/core/Holder,3:net/minecraft/core/component/DataComponentPatch"),
+            new HookPoint("net/minecraft/world/item/ItemStackTemplate", "lambda$static$0",
+                    "(Lcom/mojang/serialization/codecs/RecordCodecBuilder$Instance;)Lcom/mojang/datafixers/kinds/App;",
+                    At.WRAP_INDY, ITEM_CODEC_HOLDER, NONE, NONE, "0"),
+            new HookPoint("net/minecraft/world/item/ItemStackTemplate", "lambda$static$0",
+                    "(Lcom/mojang/serialization/codecs/RecordCodecBuilder$Instance;)Lcom/mojang/datafixers/kinds/App;",
+                    At.WRAP_INDY, ITEM_CODEC_PATCH, NONE, NONE, "2"),
+            new HookPoint("net/minecraft/world/item/ItemStackTemplate", "<init>",
+                    "(Lnet/minecraft/core/Holder;ILnet/minecraft/core/component/DataComponentPatch;)V",
+                    At.REWRITE_ARGS, ITEM_CODEC_DECODE, NONE, NONE,
+                    "1:net/minecraft/core/Holder,3:net/minecraft/core/component/DataComponentPatch"),
             new HookPoint("net/minecraft/server/dedicated/DedicatedServer", "initServer", "()Z",
                     At.TRUE_RETURN, SERVER_STARTED, 0),
             new HookPoint("net/minecraft/server/MinecraftServer", "tickServer",
@@ -291,6 +347,29 @@ public record HookPoint(String owner, String method, String descriptor, At at, S
             // filled every registry and before they are frozen. The subject is the class constant (slot NONE).
             new HookPoint("net/minecraft/core/registries/BuiltInRegistries", "freeze", "()V",
                     At.ENTRY, REGISTRIES_OPEN, NONE),
+            // Registered items are saved as stand-ins (docs/hooks.md, "Lossless registered items"). The
+            // ItemStack and ItemStackTemplate record codecs: invokedynamic n=0 is the "id" getter, n=2 the
+            // "components" getter; the 3-argument constructors (Holder, int, DataComponentPatch) are what decoding calls.
+            new HookPoint("net/minecraft/world/item/ItemStack", "lambda$static$1",
+                    "(Lcom/mojang/serialization/codecs/RecordCodecBuilder$Instance;)Lcom/mojang/datafixers/kinds/App;",
+                    At.WRAP_INDY, ITEM_CODEC_HOLDER, NONE, NONE, "0"),
+            new HookPoint("net/minecraft/world/item/ItemStack", "lambda$static$1",
+                    "(Lcom/mojang/serialization/codecs/RecordCodecBuilder$Instance;)Lcom/mojang/datafixers/kinds/App;",
+                    At.WRAP_INDY, ITEM_CODEC_PATCH, NONE, NONE, "2"),
+            new HookPoint("net/minecraft/world/item/ItemStack", "<init>",
+                    "(Lnet/minecraft/core/Holder;ILnet/minecraft/core/component/DataComponentPatch;)V",
+                    At.REWRITE_ARGS, ITEM_CODEC_DECODE, NONE, NONE,
+                    "1:net/minecraft/core/Holder,3:net/minecraft/core/component/DataComponentPatch"),
+            new HookPoint("net/minecraft/world/item/ItemStackTemplate", "lambda$static$0",
+                    "(Lcom/mojang/serialization/codecs/RecordCodecBuilder$Instance;)Lcom/mojang/datafixers/kinds/App;",
+                    At.WRAP_INDY, ITEM_CODEC_HOLDER, NONE, NONE, "0"),
+            new HookPoint("net/minecraft/world/item/ItemStackTemplate", "lambda$static$0",
+                    "(Lcom/mojang/serialization/codecs/RecordCodecBuilder$Instance;)Lcom/mojang/datafixers/kinds/App;",
+                    At.WRAP_INDY, ITEM_CODEC_PATCH, NONE, NONE, "2"),
+            new HookPoint("net/minecraft/world/item/ItemStackTemplate", "<init>",
+                    "(Lnet/minecraft/core/Holder;ILnet/minecraft/core/component/DataComponentPatch;)V",
+                    At.REWRITE_ARGS, ITEM_CODEC_DECODE, NONE, NONE,
+                    "1:net/minecraft/core/Holder,3:net/minecraft/core/component/DataComponentPatch"),
             new HookPoint("net/minecraft/client/Minecraft", "onGameLoadFinished",
                     "(Lnet/minecraft/client/GameLoadCookie;)V", At.ENTRY, CLIENT_STARTED, 0),
             new HookPoint("net/minecraft/client/gui/screens/TitleScreen", "init", "()V",

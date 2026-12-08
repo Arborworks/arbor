@@ -46,6 +46,27 @@ COLORS = {".": (0, 0, 0, 0), "r": (110, 0, 20, 255), "R": (220, 30, 60, 255), "w
 BLUE = dict(COLORS, r=(10, 30, 110, 255), R=(40, 90, 230, 255), w=(190, 210, 255, 255))   # hello-registry:gem
 
 
+MARBLE = [
+    "oooooooooooooooo",
+    "oOOOOOOOwOOOOOOo",
+    "oOOOOOOwOOOOOOOo",
+    "oOOOOOOOOOOwOOOo",
+    "oOOwOOOOOOwOOOOo",
+    "oOOOwOOOOOOOOOOo",
+    "oOOOOOOOOOOOOwOo",
+    "oOOOOOOwOOOOOOOo",
+    "oOwOOOOOOOOOOOOo",
+    "oOOOOOOOOwOOOOOo",
+    "oOOOOOOOwOOOOOOo",
+    "oOOOwOOOOOOOOOOo",
+    "oOOOOOOOOOOwOOOo",
+    "oOwOOOOOOOOOOOOo",
+    "oOOOOOOOOOOOOOOo",
+    "oooooooooooooooo",
+]
+ORANGE = {"o": (180, 80, 10, 255), "O": (235, 125, 20, 255), "w": (255, 200, 120, 255)}   # hello-registry:marble
+
+
 def png(rows, colors=COLORS):
     """A minimal RGBA PNG (8 bit, no interlace) from rows of color keys."""
     raw = b"".join(b"\x00" + b"".join(bytes(colors[ch]) for ch in row) for row in rows)
@@ -72,6 +93,14 @@ def files():
         "assets/hello-registry/models/item/gem.json": json.dumps(
             {"parent": "minecraft:item/generated", "textures": {"layer0": "hello-registry:item/gem"}}, indent=2),
         "assets/hello-registry/textures/item/gem.png": png(GEM, BLUE),
+        # the really registered block (EXPERIMENTAL, docs/registries-phase0.md "Phase 0 for blocks"): state, model, item
+        "assets/hello-registry/blockstates/marble.json": json.dumps(
+            {"variants": {"": {"model": "hello-registry:block/marble"}}}, indent=2),
+        "assets/hello-registry/models/block/marble.json": json.dumps(
+            {"parent": "minecraft:block/cube_all", "textures": {"all": "hello-registry:block/marble"}}, indent=2),
+        "assets/hello-registry/textures/block/marble.png": png(MARBLE, ORANGE),
+        "assets/hello-registry/items/marble.json": json.dumps(
+            {"model": {"type": "minecraft:model", "model": "hello-registry:block/marble"}}, indent=2),
     }
 
 

@@ -21,6 +21,14 @@ public final class ArborBridge {
             accept(event, a, b);
             return false;
         }
+
+        /**
+         * A value-returning event ({@link #wrapFunction}, {@link #rewriteArgs}): the answer, or null for "no change".
+         * The default changes nothing.
+         */
+        default Object transform(String event, Object a, Object b) {
+            return null;
+        }
     }
 
     private static volatile Sink sink;
@@ -97,5 +105,42 @@ public final class ArborBridge {
         if (result) {
             fire(event, a, b);
         }
+    }
+
+    /**
+     * Injected right after an {@code invokedynamic} that pushed a {@code Function} (a record codec's field
+     * getter): the sink may answer with a wrapping Function; any other answer, or a failure, keeps the original.
+     */
+    @SuppressWarnings("unchecked")
+    public static java.util.function.Function<Object, Object> wrapFunction(
+            java.util.function.Function<Object, Object> original, String event) {
+        Sink s = sink;
+        if (s == null) {
+            return original;
+        }
+        try {
+            Object wrapped = s.transform(event, original, null);
+            return wrapped instanceof java.util.function.Function<?, ?> f
+                    ? (java.util.function.Function<Object, Object>) f : original;
+        } catch (Throwable t) {
+            System.err.println("[arbor] hook " + event + " failed, keeping the original: " + t);
+            return original;
+        }
+    }
+
+    /**
+     * Injected at the entry of a method or constructor: the sink may change the elements of {@code args}
+     * in place (they are stored back into the parameters). Always returns the same array.
+     */
+    public static Object[] rewriteArgs(String event, Object[] args) {
+        Sink s = sink;
+        if (s != null) {
+            try {
+                s.transform(event, args, null);
+            } catch (Throwable t) {
+                System.err.println("[arbor] hook " + event + " failed, arguments unchanged: " + t);
+            }
+        }
+        return args;
     }
 }

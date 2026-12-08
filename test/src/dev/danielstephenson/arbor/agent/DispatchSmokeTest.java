@@ -409,6 +409,33 @@ public final class DispatchSmokeTest {
         new VirtualItems("optin", itemRegistry, itemLogger, new RegisteredItems(), true)
                 .registerItem("optin:real", dev.danielstephenson.arbor.api.ItemSpec.stand("minecraft:emerald"));
         check(itemLog.stream().anyMatch(l -> l.startsWith("EXPERIMENTAL registered item optin:real")), "opt-in warns loudly");
+        for (String badStand : new String[] {"emerald", "mymod:other", "Minecraft:Emerald", "minecraft:"}) {
+            try {
+                new VirtualItems("optin", itemRegistry, itemLogger, new RegisteredItems(), true)
+                        .registerItem("optin:bad", dev.danielstephenson.arbor.api.ItemSpec.stand(badStand));
+                check(false, "bad standIn accepted: " + badStand);
+            } catch (IllegalArgumentException expected) {
+                check(expected.getMessage().contains("standIn"), "bad standIn names the problem: " + badStand);
+            }
+        }
+        try {
+            items.registerBlock("mymod:rock", dev.danielstephenson.arbor.api.BlockSpec.stone());
+            check(false, "registerBlock worked without experimental=registries");
+        } catch (IllegalStateException expected) {
+            check(expected.getMessage().contains("experimental=registries"), "registerBlock refusal names the opt-in");
+        }
+        RegisteredBlocks blocks = new RegisteredBlocks();
+        var blockContent = new VirtualItems("optin", itemRegistry, itemLogger, new RegisteredItems(), blocks, true);
+        blockContent.registerBlock("optin:b", dev.danielstephenson.arbor.api.BlockSpec.stone());
+        blockContent.registerBlock("optin:a", dev.danielstephenson.arbor.api.BlockSpec.stone());
+        check(blockContent.registeredBlockIds().equals(List.of("optin:a", "optin:b")), "registered blocks are sorted by id (their state id order)");
+        check(itemLog.stream().anyMatch(l -> l.startsWith("EXPERIMENTAL registered block optin:a")), "block opt-in warns loudly");
+        try {
+            blockContent.registerBlock("optin:a", dev.danielstephenson.arbor.api.BlockSpec.stone());
+            check(false, "duplicate block id accepted");
+        } catch (IllegalArgumentException expected) {
+            check(true, "duplicate block id refused");
+        }
         check(ModDescriptor.experimental("id=a\nexperimental=registries, other\n").contains("registries"), "descriptor opt-in parsed");
         check(ModDescriptor.experimental("id=a\n").isEmpty(), "no opt-in by default");
         for (String bad : new String[] {"gem", "other:gem", "mymod:Gem", "mymod:", null}) {
