@@ -26,11 +26,58 @@ final class VirtualItems implements Content {
     private final String modId;
     private final Registry registry;
     private final ModLogger log;
+    private final RegisteredItems registered;
 
     VirtualItems(String modId, Registry registry, ModLogger log) {
+        this(modId, registry, log, new RegisteredItems());
+    }
+
+    VirtualItems(String modId, Registry registry, ModLogger log, RegisteredItems registered) {
         this.modId = modId;
         this.registry = registry;
         this.log = log;
+        this.registered = registered;
+    }
+
+    private void checkId(String id, ItemSpec spec) {
+        int colon = id == null ? -1 : id.indexOf(':');
+        if (colon < 0 || !id.substring(0, colon).equals(modId) || !NAME.matcher(id.substring(colon + 1)).matches()) {
+            throw new IllegalArgumentException("item id must be \"" + modId + ":<name>\" (lowercase a-z 0-9 _ - . /): " + id);
+        }
+        if (spec == null) {
+            throw new IllegalArgumentException("item spec is null");
+        }
+    }
+
+    @Override
+    public ItemHandle registerItem(String id, ItemSpec spec) {
+        checkId(id, spec);
+        ItemHandle handle = new ItemHandle() {
+            @Override public String id() { return id; }
+            @Override public ItemSpec spec() { return spec; }
+            @Override public boolean give(Player player, int count) {
+                try {
+                    boolean ok = registered.give(id, player, count);
+                    if (ok) {
+                        log.info("gave " + count + " x " + id + " (registered item) to " + player.name());
+                    } else {
+                        log.warn("could not give registered item " + id + " (not registered in this game run)");
+                    }
+                    return ok;
+                } catch (IllegalStateException | IllegalArgumentException e) {
+                    log.warn("could not give " + id + ": " + e.getMessage());
+                    return false;
+                }
+            }
+            @Override public String toString() { return id; }
+        };
+        registered.add(id, spec, handle);
+        return handle;
+    }
+
+    @Override
+    public List<String> registeredItemIds() {
+        return registered.ids();
     }
 
     @Override

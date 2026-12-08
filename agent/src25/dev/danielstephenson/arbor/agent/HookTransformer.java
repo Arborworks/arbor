@@ -238,7 +238,13 @@ public final class HookTransformer implements ClassFileTransformer {
 
     private static void pushArgs(CodeBuilder b, HookPoint hook) {
         b.ldc(hook.event());
-        b.aload(hook.subjectSlot());
+        if (hook.subjectSlot() == HookPoint.NONE) {
+            // A static method with no object to pass (e.g. BuiltInRegistries.freeze): the subject is the
+            // hooked class itself (a class constant, so the agent can reach the game's class loader).
+            b.ldc(ClassDesc.ofInternalName(hook.owner()));
+        } else {
+            b.aload(hook.subjectSlot());
+        }
         if (two(hook)) {
             b.aload(hook.secondSlot());
         }

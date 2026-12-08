@@ -60,3 +60,94 @@ network-synchronized components; the server, the client protocol and the save fo
    log has no error or `[arbor` line.
 
 Real-client proof (the model actually rendering from the pack) is still owed: it needs the client harness.
+
+---
+
+# Phase 2-4: really registered items (design A1 on both sides), Minecraft 26.3
+
+Lane R, 2026-12-07. Scope: **items only**. Blocks were not attempted (see "Blocks: analysis only"). Every name
+below was read with `javap -p` / `javap -c` on the 26.3 server and client jars; rows marked *run* were observed
+on the real 26.3 server, the real 26.3 client (Xvfb) or the plain game. Proof scripts: `scripts/run-test-registry.sh`
+(server, bot, plain game), `scripts/client-steps-registry.sh` (Arbor client), `scripts/client-steps-vanilla-gem.sh`
+(plain client probe; run by hand, not part of `check.sh`).
+
+## Phase 1 research (registry order, freezing, sync, unknown ids, saves)
+
+| # | Question | Finding | Verified by |
+|---|----------|---------|-------------|
+| R1 | Where can an entry be added? | `BuiltInRegistries.bootStrap()` = `createContents()`, `freeze()`, `validate(REGISTRY)` (both jars; the client's `Main` calls `Bootstrap.bootStrap` too). The private static `freeze()V` is the last moment: hooked at its entry (`registries_open`; the subject is the class constant, because the method is static with no arguments). Same class and method on both sides. | javap -c server and client jars; TransformCheck `ok ... freeze()V` for both; *run*: item registered |
+| R2 | How is an item registered? | Public API only: `new Item$Properties()`, `.setId(ResourceKey)`, `.stacksTo(int)`, `new Item(Properties)` (its constructor calls `BuiltInRegistries.ITEM.createIntrusiveHolder`, which needs the unfrozen registry, and `DATA_COMPONENT_INITIALIZERS.add(id, ...)`), `ResourceKey.create(Registries.ITEM, Identifier)` and the public static `Registry.register(Registry, ResourceKey, Object)`. The private `Items.registerItem` is not needed. | javap -c `Item.<init>`, `Items.registerItem`; *run* |
+| R3 | What id does it get? | Appended: ids are insertion order, so the first mod item gets the vanilla item count (**1658** in 26.3; vanilla is 0..1657). Two sides agree only if they register the same ids in the same order; Arbor sorts by id (independent of mod load order) but the **set** must be identical. | *run*: server log `registered item hello-registry:gem (id 1658)`, bot sees `item#1658` |
+| R4 | Default components | `Item$Properties.finalizeInitializer` sets `ITEM_NAME` (`Component.translatable("item.<ns>.<path>")`) and `ITEM_MODEL` (`<ns>:<path>`) **after** any component the mod set, unconditionally. So the name is a language key: a client shows the raw key unless it has the translation. The Arbor client adds `item.<ns>.<path>` = the spec's name to its language table (`client_language` hook). The model is `<ns>:<path>`, served by a resource pack as in A0. | javap -c `Item$Properties`; *run* (screenshot) |
+| R5 | Network registry sync for items, blocks, components | None: `BLOCK`, `ITEM` and the other STATIC registries are not in `RegistryDataLoader.SYNCHRONIZED_REGISTRIES`. Item stacks travel as the **numeric registry index** (`ByteBufCodecs.holderRegistry(Registries.ITEM)`; decode = `IdMap.byIdOrThrow`). No mod data component types were added or studied. | design section 2 + javap -c `IdMap.byIdOrThrow` |
+| R6 | What does a vanilla client do with an unknown item id? | `IdMap.byIdOrThrow` throws `IllegalArgumentException`, netty wraps it, and the client **disconnects**: `Client disconnected with reason: Internal Exception: io.netty.handler.codec.DecoderException: Failed to decode packet 'clientbound/minecraft:set_entity_data'` (the dropped-item entity `/give` spawns; the inventory packets fail alike). The player sees a generic "Internal Exception" screen. No crash, no save damage. | *run*: plain 26.3 client (`ARBOR_CLIENT_VANILLA=1 ... client-steps-vanilla-gem.sh`) |
+| R7 | What does the save format store? | Items by **name** (`id:"hello-registry:gem"`), never by number. | *run*: `data get` output |
+| R8 | What does the plain game do on load with an unknown item id? | It **drops only the unknown stack** and logs a `WARN` "Serialization errors ... Unknown registry key in ResourceKey[minecraft:root / minecraft:item]: hello-registry:gem" (seen from `BlockEntity`, `EntityStorage`, `PrepareSpawnTask` for the player). No crash, no refusal to load, no loss of neighbouring stacks. Tested on a world saved with the mod: player inventory (diamond and stone kept), chest (gold kept), barrel (loads, empty), a **shulker box holding the item** (kept with its other contents; only the unknown stack inside is dropped), a dropped item entity (dropped; a neighbouring apple entity kept). | *run*: `scripts/run-test-registry.sh` stage 3, plain game, no agent |
+
+## Phase 2: registered item, server
+
+API: `ModContext.content().registerItem("<mod>:<name>", ItemSpec)` in `onLoad` only (a later call throws:
+the window is closed). `spec.name()` becomes the client language entry, `spec.maxStack()` the stack size;
+`spec.standIn()` is required but reserved (see phase 4). `ItemHandle.give(player, n)` of a registered item puts
+a real stack in the inventory; `/give @p mod:thing` works on the stock server. With nothing registered,
+`registries_open` does nothing.
+
+*Run* (`scripts/run-test-registry.sh` stage 1): `registered item hello-registry:gem (id 1658)`,
+`/give ArborBot hello-registry:gem 3` -> `Gave 3 [item.hello-registry.gem] to ArborBot`, the API give logs
+`gave 1 x hello-registry:gem (registered item) to ArborBot`, and the vanilla-protocol bot receives
+`3x item#1658` (outside the vanilla range, as R3/R6 predict). After a restart with the mod the saved stacks are
+back (stage 2).
+
+**Vanilla clients (decision).** A server with registered items cannot serve a client without them (R6): the
+item reaches the client in a give, a drop, a container or the saved inventory sent on join. Arbor does not
+rewrite stacks per player (owner decision, round 3). So the server **requires the same registered items**: on
+join it sends `arbor/registry` (the sorted id list); an Arbor client answers with its own; a player whose answer
+is missing or different is removed with a readable message after 100 ticks (`-Darbor.registry.grace-ticks=N`;
+`N <= 0` turns the gate off, used by the bot stages). *Run* (stage 4): `removing ArborBot: This server needs the
+Arbor client with its registered items (hello-registry:gem)` and the client's `lost connection` carries that
+text. Limit: the saved inventory is sent before the check, so a vanilla client whose saved inventory already
+holds a registered item hits the decoder (R6) first; same result (disconnected, nothing saved wrongly). A
+login-phase handshake would fix it; not built. Servers that must stay open to vanilla clients should use
+virtual items (A0).
+
+## Phase 3: client side
+
+The same mod jar (`hello-registry`, `side()` aware) goes into the server's and the client's `mods/` folder.
+`onLoad` runs before game classes load on both sides, and the same `registries_open` hook registers the item in
+the client's own registry before its freeze (same method on the client). No other client work: there is no
+client registry sync, and the item renders through the usual `items/<name>.json` definition from the pushed pack.
+
+*Run* (real 26.3 client on Xvfb, `scripts/client-steps-registry.sh`): the client logs
+`registered item hello-registry:gem (id 1658)` and `network: registered items match the server's
+(hello-registry:gem)`; the server logs `ArborDev has the same registered items`; `/give ArborDev
+hello-registry:gem 5` puts five in the hotbar drawn with the pack's blue gem model
+(`docs/media/registered-gem.png`, asserted by a hotbar pixel); the client stays connected. A client with a
+**different** list is removed by the server with a message naming both lists; only the "no answer" path
+(stage 4) was run, not a second differing mod.
+
+## Phase 4: save safety (the owner's first fear)
+
+Verdict, proven on the plain game (R8): **a world holding registered items still loads on the plain game with the
+mod removed.** No crash, no refusal, no loss of other data. What is **not** preserved: the registered stacks
+themselves. The plain game drops them with its warning, and the next save makes that permanent. Removing a
+mod that registers items deletes those items from the world, unlike virtual items (A0), which survive as
+stand-in items. Not built: writing a stand-in on save. It would need `ItemStack.MAP_CODEC` replaced during
+class initialization by a generated `MapCodec` subclass plus a load-side mapping, and a component patch computed
+against the registered item's defaults does not fit onto the stand-in's. `ItemSpec.standIn` is reserved for it.
+
+## Blocks: analysis only (not attempted)
+
+An `Item` needs only the unfrozen item registry and an appended id. A block adds (design sections 1-2):
+`Block.BLOCK_STATE_REGISTRY` (an `IdMapper` filled once at the end of the `Blocks` static initializer, so the
+agent must `add` each state itself, same order on both sides); a **block-state id in every chunk palette** and
+block-update packet; `BLOCK` tags and the tags packet (numeric ids); the block item, loot, recipe, blockstate
+and model data; and on the save side `block_states` palettes by name where an unknown name is a **section
+decode error** whose handling (skip, regenerate, crash) was **not measured**. That is the gate: a missing block
+could cost a whole 16x16x16 section, not one stack, so phase 4 for blocks must be measured on the plain game
+(place the block, remove the mod, load) before any block registration ships. The same `registries_open`
+window and the same "identical ids on both sides" gate would apply.
+
+## Verification notes
+
+The `registries_open` hook and the subject-`NONE` convention (the hooked class as a class constant) are in
+`docs/hooks.md`. `./check.sh` prints the proof lines.

@@ -61,6 +61,7 @@ final class EventBus implements ArborBridge.Sink {
     private final ClientAccess client = new ClientAccess(() -> clientTicks, new ClientScreens());
     private final ClientScreens screens = client.screens();
     private final ModRegistry modRegistry = new ModRegistry();
+    private final RegisteredItems registeredItems = new RegisteredItems();
     private final ModsMenu modsMenu = new ModsMenu(modRegistry, client, network::serverMods, network::serverHasArbor);
 
     EventBus(CommandRegistry commands) {
@@ -94,6 +95,12 @@ final class EventBus implements ArborBridge.Sink {
         converters.put(HookPoint.JOIN_WORLD, (a, b) -> client.client(gameClient));
         converters.put(HookPoint.LEAVE_WORLD, (a, b) -> client.client(a));
         client.modsScreen(modsMenu::screen);
+        network.registry(registeredItems::ids, scheduler.forMod("arbor"));
+    }
+
+    /** Items mods register for real (design A1); opened by the {@code registries_open} hook. */
+    RegisteredItems registeredItems() {
+        return registeredItems;
     }
 
     /** The server {@link Events} view a single mod registers through. */
@@ -241,10 +248,17 @@ final class EventBus implements ArborBridge.Sink {
             }
             case HookPoint.CLIENT_LANGUAGE -> {
                 keys.patchLanguage(a);
+                registeredItems.patchLanguage(a);
                 return null;
             }
             case HookPoint.SCREEN_INIT -> {
                 screens.init(a);
+                return null;
+            }
+            case HookPoint.REGISTRIES_OPEN -> {
+                if (a instanceof Class<?> registries) {
+                    registeredItems.open(registries);
+                }
                 return null;
             }
             case HookPoint.COMMANDS_CREATED -> {

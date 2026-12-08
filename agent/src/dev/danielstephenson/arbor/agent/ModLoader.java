@@ -239,7 +239,7 @@ final class ModLoader {
         var scheduler = bus.scheduler().forMod(id);
         Path modData = dataDir.resolve(id);
         var network = bus.network(id);
-        var content = new VirtualItems(id, items, logger);
+        var content = new VirtualItems(id, items, logger, bus.registeredItems());
         var modServices = services.forMod(id);
         return new ModContext() {
             @Override public String gameVersion() {
