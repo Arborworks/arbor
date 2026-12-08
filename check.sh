@@ -66,7 +66,7 @@ step "distribution zip: unit tests of the launcher argument, then the zip's own 
 python3 -I dist/test_launcher_args.py
 scripts/run-dist-server.sh
 
-step "registered items (design A1): real server, plain-game removal, join gate"
+step "registered items (design A1): real server, lossless stand-in saving, plain-game removal, re-add, login-phase gate"
 REG="$(mktemp -d "${TMPDIR:-/tmp}/arbor-registry.XXXXXX")"
 trap 'rm -rf "$WORK" "$REG"' EXIT
 if grep -qs '^eula=true' "$EULA_FILE"; then cp "$EULA_FILE" "$REG/eula.txt"; fi
