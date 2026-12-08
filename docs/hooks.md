@@ -137,6 +137,8 @@ next to `mods/`, written through a temporary file and an atomic rename.
 | `client_tick` | `net.minecraft.client.Minecraft` | `tick()V` | method entry | `this` |
 | `client_stopping` | `net.minecraft.client.Minecraft` | `stop()V` | method entry | `this` |
 | `hud_text` | `net.minecraft.client.gui.Hud` | `extractRenderState(GuiGraphicsExtractor, DeltaTracker)V` | before its `invokevirtual extractChat` | `this` and local 1 (`GuiGraphicsExtractor`) |
+| `client_options` (internal) | `net.minecraft.client.Options` | `<init>(Minecraft, File)V` | before its one `invokevirtual load()V` (the last call of the constructor) | `this` (the `Options` being built) |
+| `client_language` (internal) | `net.minecraft.client.resources.language.ClientLanguage` | `<init>(Map, boolean)V` (private) | before its `return` | `this` |
 
 ### HUD (26.3 renders in two phases)
 
@@ -162,6 +164,61 @@ client's libraries (e.g. authlib) for hierarchy lookups: pass them as `MC_CLIENT
 `DedicatedServer` overrides `tickServer` and `stopServer` and calls `super` unconditionally near the
 start of each, so the entry hooks fire once. `DedicatedPlayerList` extends `PlayerList` and does not
 override `placeNewPlayer`.
+
+### Client keys (`ClientEvents.registerKey`)
+
+26.3 (javap): `Options.keyMappings` is a `public final KeyMapping[]`, built near the end of the `Options`
+constructor by `Stream.of(...).flatMap(...).toArray(...)` and stored with `putfield keyMappings`; the
+constructor's last two steps are `syncWrites = ...` and `this.load()`. `load()` and `save()` walk
+`keyMappings` (options.txt entries `key_<name>`), and the Controls screen (`KeyBindsList`) lists it by
+`KeyMapping.getCategory()`. So the `client_options` hook goes right before `load()`: the agent builds one
+`KeyMapping(String name, InputConstants.Type, int code, KeyMapping.Category)` per mod key (the constructor
+registers it in the game's own key tables, so key presses reach it like any other key), makes a copy of
+the array with them appended, and writes it back to the final field by reflection (`setAccessible`). `load()`
+then restores a rebound key from options.txt, and `save()` writes it back, with no further code.
+
+- Key names: `InputConstants.getKey(String)` takes the game's own names (`key.keyboard.right.bracket`; found
+  by javap of `InputConstants$Type.<clinit>`, which `addKey`s `key.keyboard.a ... key.keyboard.f24 ...`);
+  the API's `"RIGHT_BRACKET"` becomes that. An unknown name leaves the key unbound (`InputConstants.UNKNOWN`)
+  with a log line. Note the game's numeric codes are SDL-style (`KEYCODE_A = 97`, `KEYCODE_F5 = 1073741886`),
+  not GLFW's; the int overload takes the game's value, names are the portable form.
+- Category: `KeyMapping.Category.register(Identifier)` (throws when registered twice, so one per mod+heading);
+  `Category.label()` is `Component.translatable(id.toLanguageKey("key.category"))`.
+- Labels: names and categories are translation keys (`key.arbor.<mod>.<id>`). `ClientLanguage` keeps them in
+  a private final `storage` map (a `Map.copyOf`); the `client_language` hook replaces that map with a copy that
+  also holds the mod labels (`putIfAbsent`: a language never loses its own entries).
+- Presses: each client tick the agent calls `KeyMapping.consumeClick()` (what the game's own keys use) on
+  each mod mapping and runs the callback once per click. With a screen open, `KeyboardHandler.keyPress` hands the key to
+  `Screen.keyPressed` first (javap), so mod keys are meant for use in the world; the API says so.
+- Registration must happen in `onLoad` (before `Options` exists); a later call throws.
+
+### Client output and mod screens
+
+- `Client.showMessage`: `Minecraft.gui` (public final `Gui`) -> `Gui.hud` (public final `Hud`) ->
+  `Hud.getChat()` -> `ChatComponent.addClientSystemMessage(Component)`; the text is `Component.literal(String)`.
+- `Client.showActionBar`: `Hud.setOverlayMessage(Component, boolean animate)`.
+- Threading: calls from the client thread run at once; from another thread they go through
+  `BlockableEventLoop.execute(Runnable)` (`Minecraft`'s executor).
+- `Client.openScreen(ModScreen)`: `Gui.setScreen(Screen)` (what `Minecraft.setScreenAndShow` calls; `null`
+  closes), `Gui.screen()` to know whether the current screen is a mod screen (`closeScreen` only closes those).
+  `Screen` is abstract with a protected `Screen(Component)` constructor and an empty protected `init()`;
+  the final `Screen.init(int, int)` calls `rebuildWidgets()` -> `clearWidgets()` + `init()` on every open and
+  resize, so widgets must be added from `init()`. The API is game-type-free, so the agent generates the
+  subclass at runtime with `java.lang.classfile` (`ScreenClassGenerator`):
+  `public final class net.minecraft.client.gui.screens.ArborModScreen extends Screen { <init>(Component) {
+  super(title) } protected void init() { ArborBridge.fire("screen_init", this) } }`. It is defined with
+  `MethodHandles.privateLookupIn(Screen.class, lookup()).defineClass(bytes)`: same package and loader as
+  `Screen`, nothing written to disk, the game jar untouched. The `screen_init` handler then adds plain game
+  widgets by reflection: `new StringWidget(x, y, w, h, Component, Font)` per line of text (`Screen.font`,
+  `Font.width(String)`, `Font.lineHeight`, `Screen.width/height` give the layout), and
+  `Button.builder(Component, Button.OnPress).bounds(x, y, w, h).build()` per button, with `OnPress` as a
+  `java.lang.reflect.Proxy` (a single method `onPress(Button)`), through the protected
+  `Screen.addRenderableWidget`. Escape closes it (the game's own `Screen.keyPressed`). All of these names
+  are checked by `TransformCheck client` ("client API reflection names").
+- Offline proof: `TransformCheck client` runs the real transformer on `Options.<init>` and
+  `ClientLanguage.<init>`, runs the JDK verifier on the generated `ArborModScreen` against the real client jar,
+  and checks every reflected name exists with the expected descriptor. `DispatchSmokeTest` runs the key,
+  language, chat and action-bar paths against stand-in classes with the game's names (`test/src-fakes`).
 
 ## Network (both sides)
 

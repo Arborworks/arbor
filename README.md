@@ -16,9 +16,11 @@ agent reads the game version and only hooks versions it knows (26.4 gets its own
 - Network: `context.network()`, named channels between a server mod and a client mod over the game's
   own custom payloads (vanilla players are never sent anything), with a hello handshake; proven
   between the real server and the real client (see docs/hooks.md, "Network").
-- Client: 4 events and HUD text, proven offline against the real 26.3 client jar (transform +
+- Client: 4 events, HUD text, keys (real game key mappings, rebindable in Controls), chat/action-bar
+  output and simple mod screens, proven offline against the real 26.3 client jar (transform +
   verifier, and dispatch) **and on the real 26.3 client**: `./check.sh` launches it on a virtual
-  display (Xvfb, Mesa software OpenGL), joins it to the test server and waits for the proof lines.
+  display (Xvfb, Mesa software OpenGL), joins it to the test server and waits for the proof lines;
+  `scripts/client-steps-keys-screens.sh` drives keys, the mod screen and rebinding with xdotool.
 - Next big piece, design only: new blocks and items, [docs/design-registries.md](docs/design-registries.md).
 
 ```mermaid
@@ -40,7 +42,7 @@ flowchart LR
 | Side | Events (`context.events()` / `context.clientEvents()`) |
 |------|--------|
 | Server | `onServerStarted`, `onTick`, `onPlayerJoin`, `onPlayerLeave`, `onServerStopping`, `onBlockUse`, `onBlockBreak`, `onChat`; cancellable: `onBeforeBlockBreak`, `onBeforeBlockPlace`, `onBeforeChat` |
-| Client | `onClientStarted`, `onTitleScreen`, `onClientTick`, `onClientStopping`, `onHudText` |
+| Client | `onClientStarted`, `onTitleScreen`, `onClientTick`, `onClientStopping`, `onHudText`, `registerKey` (plus `Client.showMessage/showActionBar/openScreen/closeScreen`) |
 
 Cancelling (`event.cancel()`) makes the game take its own refusal path: a kept block is resent to
 the client, a refused placement keeps the item, a dropped chat message reaches nobody
@@ -92,6 +94,20 @@ String mark = mine.get("mark", "none");
 HUD: `context.clientEvents().onHudText(hud -> hud.text("hello", 4, 4, 0xFFFFFF))` draws a line every
 frame while the HUD is visible (below chat and the player list).
 
+Keys, chat and screens (client):
+
+```java
+events.registerKey("open-menu", "Open the menu", "K", "My Mod", client ->
+        client.openScreen(ModScreen.builder("My Mod")
+                .line("Hello from a mod screen")
+                .button("Say hi", c -> c.showMessage("hi"))
+                .button("Close", Client::closeScreen)
+                .build()));
+```
+
+The key is a real game key mapping: it is listed in Controls under "My Mod", can be rebound there, and the
+binding is saved in options.txt. `showMessage` writes to the chat window, `showActionBar` above the hotbar.
+
 `context.config()` reads `config/<mod id>.properties` (written with the defaults the mod asked for
 when missing). `context.gameVersion()` is the detected game version. Built in: `/arbor` lists the
 loaded mods. `/reload` re-adds mod commands; nothing else reloads (docs/hooks.md).
@@ -121,7 +137,7 @@ bot: back at the saved spot at 3.5, -60.0, -6.5
 | `agent/src` | Agent entry (side and version detection), mod loader, config, data, scheduler, commands, event bus, hook tables, game access (Java 21+) |
 | `agent/src25` | `HookTransformer` (`java.lang.classfile`, Java 25) |
 | `example-mod/` | `hello-arbor` (server): uses every server feature: logs every event, `/hello [name]`, operator-only `/poke <player> [times]`, `/mark` + `/back` (per-player data, teleport across dimensions, refuses a blocked spot), keeps blocks at or below `protect-at-or-below-y`, refuses placements at or above `deny-place-at-or-above-y`, drops chat containing `blocked-word`, a start counter in server data, scheduled welcome message + action bar + title, a self-cancelling repeating task |
-| `example-client-mod/` | `hello-arbor-client`: logs client started, title screen, every 200 client ticks, stop; HUD text top-left |
+| `example-client-mod/` | `hello-arbor-client`: logs client started, title screen, every 200 client ticks, stop; HUD text top-left; keys J (chat + action bar) and K (a mod screen with text and buttons) |
 | `mods/playtest-probe/` | `playtest-probe`: a [playtester](https://github.com/Preponderous-Software/playtester) probe (API only); off unless `-Darbor.playtest.out=DIR` |
 | `tests/playtest/` | playtester profile (`profile.json`, `profile.md`) and `launch.sh` that starts the server with its own window and the bot |
 | `test/src` | `DispatchSmokeTest`: real loader + real mod jars, events fired through the bridge; scheduler, data store and version checks |

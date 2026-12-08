@@ -29,7 +29,7 @@ public interface ClientEvents {
     /**
      * Registers a key. It shows up in the game's Controls screen under {@code category}, the player can
      * rebind it, the binding is saved with the game's other keys, and {@code onPressed} runs on the client
-     * thread once per press (a press while a screen is open does not count). Must be called from
+     * thread once per press (meant for use in the world: with a screen open the game gives the key to the screen). Must be called from
      * {@link ArborMod#onLoad}, before the game builds its options.
      *
      * @param id unique within the mod: lowercase letters, digits, {@code _} and {@code -}
