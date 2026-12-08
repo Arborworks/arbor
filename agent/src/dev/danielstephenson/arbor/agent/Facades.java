@@ -1,6 +1,7 @@
 package dev.danielstephenson.arbor.agent;
 
 import dev.danielstephenson.arbor.api.BlockEvent;
+import dev.danielstephenson.arbor.api.BlockInteractEvent;
 import dev.danielstephenson.arbor.api.BlockPos;
 import dev.danielstephenson.arbor.api.CancellableBlockEvent;
 import dev.danielstephenson.arbor.api.CancellableChat;
@@ -121,6 +122,30 @@ final class Facades {
             private volatile boolean cancelled;
             @Override public Player player() { return p; }
             @Override public ItemView item() { return item; }
+            @Override public String hand() { return handName; }
+            @Override public void cancel() { cancelled = true; }
+            @Override public boolean isCancelled() { return cancelled; }
+        };
+    }
+
+    /**
+     * Before a block interaction: subjects are the ServerPlayer and {@code Object[] {Level,
+     * InteractionHand, BlockHitResult}} (locals 2, 4 and 5 of {@code useItemOn}).
+     */
+    static BlockInteractEvent beforeBlockInteract(Object serverPlayer, Object extra) {
+        Object[] parts = (Object[]) extra;
+        Object level = parts[0];
+        BlockPos pos = blockPos(parts[2]);
+        Player p = player(serverPlayer);
+        String handName = String.valueOf(call(parts[1], "name"));
+        String dimension = GameAccess.dimension(level);
+        String block = GameAccess.blockId(level, parts[2]);
+        return new BlockInteractEvent() {
+            private volatile boolean cancelled;
+            @Override public Player player() { return p; }
+            @Override public String blockId() { return block; }
+            @Override public BlockPos pos() { return pos; }
+            @Override public String dimension() { return dimension; }
             @Override public String hand() { return handName; }
             @Override public void cancel() { cancelled = true; }
             @Override public boolean isCancelled() { return cancelled; }

@@ -1,6 +1,10 @@
 package dev.danielstephenson.arbor.agent;
 
 import dev.danielstephenson.arbor.api.BlockEvent;
+import dev.danielstephenson.arbor.api.BlockInteractEvent;
+import dev.danielstephenson.arbor.api.BossBar;
+import dev.danielstephenson.arbor.api.PlayerMove;
+import dev.danielstephenson.arbor.api.Sidebar;
 import dev.danielstephenson.arbor.api.Cancellable;
 import dev.danielstephenson.arbor.api.CancellableBlockEvent;
 import dev.danielstephenson.arbor.api.CancellableChat;
@@ -44,6 +48,9 @@ final class EventBus implements ArborBridge.Sink {
     private volatile java.util.function.Supplier<List<String>> modList = List::of;
     private final Networking network = new Networking(() -> gameServer, () -> gameClient, () -> modList.get());
     private final Server server = new LiveServer();
+    private final GameBossBars bossBars = new GameBossBars(() -> gameServer);
+    private final GameSidebar sidebar = new GameSidebar(() -> gameServer);
+    private final PlayerMoves moves = new PlayerMoves();
     private volatile long serverTicks;
     private volatile long clientTicks;
     private volatile boolean inWorld;
@@ -72,6 +79,8 @@ final class EventBus implements ArborBridge.Sink {
         converters.put(HookPoint.ENTITY_DEATH, Facades::entityDeath);
         converters.put(HookPoint.BEFORE_ITEM_USE, Facades::beforeItemUse);
         converters.put(HookPoint.ENTITY_INTERACT, Facades::entityInteract);
+        converters.put(HookPoint.BEFORE_BLOCK_INTERACT, Facades::beforeBlockInteract);
+        converters.put(HookPoint.PLAYER_MOVED, (a, b) -> b);
         converters.put(HookPoint.HUD_TEXT, Facades::hud);
         converters.put(HookPoint.CLIENT_STARTED, (a, b) -> client.client(a));
         converters.put(HookPoint.TITLE_SCREEN, (a, b) -> client.client(a));
@@ -108,6 +117,10 @@ final class EventBus implements ArborBridge.Sink {
             @Override public void onEntityDeath(Consumer<EntityDeath> l) { add(HookPoint.ENTITY_DEATH, modId, l); }
             @Override public void onBeforeItemUse(Consumer<ItemUseEvent> l) { add(HookPoint.BEFORE_ITEM_USE, modId, l); }
             @Override public void onEntityInteract(Consumer<EntityInteract> l) { add(HookPoint.ENTITY_INTERACT, modId, l); }
+            @Override public void onBeforeBlockInteract(Consumer<BlockInteractEvent> l) {
+                add(HookPoint.BEFORE_BLOCK_INTERACT, modId, l);
+            }
+            @Override public void onPlayerMove(Consumer<PlayerMove> l) { add(HookPoint.PLAYER_MOVED, modId, l); }
         };
     }
 
@@ -155,11 +168,16 @@ final class EventBus implements ArborBridge.Sink {
     /** Runs the listeners; returns the facade they saw, or null if nobody listened. */
     private Object dispatch(String event, Object a, Object b) {
         switch (event) {
-            case HookPoint.SERVER_STARTED, HookPoint.SERVER_STOPPING -> gameServer = a;
+            case HookPoint.SERVER_STARTED -> gameServer = a;
+            case HookPoint.SERVER_STOPPING -> {
+                gameServer = a;
+                clearSidebar();
+            }
             case HookPoint.SERVER_TICK -> {
                 gameServer = a;
                 serverTicks++;
                 scheduler.tick();
+                checkMoves(a);
             }
             case HookPoint.CLIENT_STARTED, HookPoint.CLIENT_STOPPING -> {
                 gameClient = a;
@@ -198,7 +216,11 @@ final class EventBus implements ArborBridge.Sink {
                 network.clientDisconnected();
             }
             case HookPoint.PLAYER_JOINED -> network.playerJoined(a);
-            case HookPoint.PLAYER_LEFT -> network.playerLeft(a);
+            case HookPoint.PLAYER_LEFT -> {
+                network.playerLeft(a);
+                playerGone(a);
+            }
+            case HookPoint.PLAYER_RESPAWN -> respawned(a, b);
             case HookPoint.PAYLOAD_DECODED, HookPoint.PAYLOAD_ENCODE, HookPoint.PAYLOAD_TO_SERVER, HookPoint.PAYLOAD_TO_CLIENT -> {
                 network(event, a, b);
                 return null;
@@ -242,6 +264,50 @@ final class EventBus implements ArborBridge.Sink {
             }
         }
         return value;
+    }
+
+    /** The sidebar objective must not be saved with the world. */
+    private void clearSidebar() {
+        try {
+            sidebar.clear();
+        } catch (RuntimeException e) {
+            System.err.println("[arbor] could not clear the sidebar: " + e);
+        }
+    }
+
+    /** Position checks for player_move listeners (every few ticks; nothing runs when nobody listens). */
+    private void checkMoves(Object gameServer) {
+        List<Listener> ls = listeners.get(HookPoint.PLAYER_MOVED);
+        if (ls == null || ls.isEmpty()) {
+            return;
+        }
+        try {
+            moves.tick(serverTicks, GameAccess.players(gameServer),
+                    m -> dispatch(HookPoint.PLAYER_MOVED, null, m), Facades::player);
+        } catch (RuntimeException e) {
+            System.err.println("[arbor] player move check failed: " + e);
+        }
+    }
+
+    /** A player is gone: boss bars let go of the object, the move tracker forgets them. */
+    private void playerGone(Object serverPlayer) {
+        try {
+            bossBars.playerLeft(serverPlayer);
+            moves.left(GameAccess.uuid(serverPlayer));
+        } catch (RuntimeException e) {
+            System.err.println("[arbor] player cleanup failed: " + e);
+        }
+    }
+
+    /** Only the respawn after death (reason KILLED) makes a new player object that boss bars must be told about. */
+    private void respawned(Object newPlayer, Object reason) {
+        try {
+            if (newPlayer != null && Facades.respawn(newPlayer, reason) != null && bossBars.size() > 0) {
+                bossBars.playerRespawned(newPlayer);
+            }
+        } catch (RuntimeException e) {
+            System.err.println("[arbor] boss bar respawn failed: " + e);
+        }
     }
 
     private void network(String event, Object a, Object b) {
@@ -309,6 +375,9 @@ final class EventBus implements ArborBridge.Sink {
             }
             GameAccess.broadcast(s, message);
         }
+
+        @Override public BossBar bossBar(String id) { return bossBars.bar(id); }
+        @Override public Sidebar sidebar() { return sidebar; }
 
         @Override public java.util.Optional<String> blockAt(dev.danielstephenson.arbor.api.Location at) {
             Object s = gameServer;

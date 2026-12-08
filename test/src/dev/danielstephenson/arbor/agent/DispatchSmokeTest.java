@@ -327,6 +327,7 @@ public final class DispatchSmokeTest {
                 "chat:hello from the arbor example mod;overlay:hello (action bar);"),
                 "chat message and action bar: " + minecraft.gui.hud.shown);
         coreChecks(root);
+        ReachChecks.run();
         System.out.println("DispatchSmokeTest: PASS");
     }
 

@@ -110,7 +110,8 @@ public final class HookTransformer implements ClassFileTransformer {
             @Override
             public void atStart(CodeBuilder b) {
                 for (HookPoint hook : hooks) {
-                    if (hook.at() == HookPoint.At.CANCEL_ENTRY || hook.at() == HookPoint.At.CANCEL_ENTRY_FLOAT) {
+                    if (hook.at() == HookPoint.At.CANCEL_ENTRY || hook.at() == HookPoint.At.CANCEL_ENTRY_FLOAT
+                            || hook.at() == HookPoint.At.CANCEL_ENTRY_SLOTS) {
                         cancel(b, hook, returns);
                         applied.add(hook);
                     }
@@ -171,7 +172,21 @@ public final class HookTransformer implements ClassFileTransformer {
     private static void cancel(CodeBuilder b, HookPoint hook, ClassDesc returns) {
         b.ldc(hook.event());
         b.aload(hook.subjectSlot());
-        if (two(hook)) {
+        String returnField = hook.call();
+        if (hook.at() == HookPoint.At.CANCEL_ENTRY_SLOTS) {
+            // call = "slot,slot;returnField": the slots go into an Object[] as the second subject
+            String[] parts = hook.call().split(";", 2);
+            returnField = parts[1];
+            String[] slots = parts[0].isEmpty() ? new String[0] : parts[0].split(",");
+            b.loadConstant(slots.length);
+            b.anewarray(CD_Object);
+            for (int i = 0; i < slots.length; i++) {
+                b.dup();
+                b.loadConstant(i);
+                b.aload(Integer.parseInt(slots[i].trim()));
+                b.aastore();
+            }
+        } else if (two(hook)) {
             b.aload(hook.secondSlot());
         } else {
             b.aconst_null();
@@ -192,7 +207,7 @@ public final class HookTransformer implements ClassFileTransformer {
             }
             default -> {
                 // An object: return the static field the hook names, "owner.NAME:descriptor".
-                String f = hook.call();
+                String f = returnField;
                 if (f == null || !f.contains(".") || !f.contains(":")) {
                     throw new IllegalArgumentException("CANCEL_ENTRY on an object method needs a return field: " + hook);
                 }

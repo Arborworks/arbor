@@ -1,5 +1,8 @@
 package dev.danielstephenson.arbor.api;
 
+import java.util.HashSet;
+import java.util.Set;
+import java.util.UUID;
 import java.util.function.Consumer;
 
 /**
@@ -77,4 +80,73 @@ public interface Events {
 
     /** A player interacts (right-clicks) with an entity. Observe only. */
     void onEntityInteract(Consumer<EntityInteract> listener);
+
+    /**
+     * A player right-clicks a block, before the game handles it (see {@link BlockInteractEvent}).
+     * {@code event.cancel()} keeps doors, chests, levers and item use on the block from happening.
+     * {@link #onBlockUse} does not fire for a cancelled click.
+     */
+    void onBeforeBlockInteract(Consumer<BlockInteractEvent> listener);
+
+    /**
+     * A player is in another block (or dimension) than at the last check. The loader checks every
+     * {@value #MOVE_CHECK_TICKS} ticks (a quarter second), so a listener runs at most five times a
+     * second per player, however fast they move, and a trip through a block and back between two
+     * checks is not seen. Joining counts as a move (with {@link PlayerMove#from()} empty); so does a teleport.
+     */
+    void onPlayerMove(Consumer<PlayerMove> listener);
+
+    /** Ticks between two position checks for {@link #onPlayerMove}. */
+    int MOVE_CHECK_TICKS = 5;
+
+    /**
+     * A player's block position entered {@code box} in {@code dimension} (also: joined inside it,
+     * teleported into it). {@code name} labels the area in the log if the listener throws.
+     * Built on {@link #onPlayerMove}, so the check interval is {@link #MOVE_CHECK_TICKS} ticks.
+     */
+    default void onEnterArea(String name, String dimension, Box box, Consumer<Player> listener) {
+        Set<UUID> inside = new HashSet<>();
+        onPlayerMove(e -> {
+            boolean now = inArea(e.to(), dimension, box);
+            if (now && inside.add(e.player().uuid())) {
+                callArea(name, listener, e.player());
+            } else if (!now) {
+                inside.remove(e.player().uuid());
+            }
+        });
+        onPlayerLeave(p -> inside.remove(p.uuid()));
+    }
+
+    /**
+     * A player's block position left {@code box} in {@code dimension} (also: teleported out of it, or
+     * disconnected while inside; not for a player who has not been inside since joining).
+     */
+    default void onLeaveArea(String name, String dimension, Box box, Consumer<Player> listener) {
+        Set<UUID> inside = new HashSet<>();
+        onPlayerMove(e -> {
+            boolean now = inArea(e.to(), dimension, box);
+            if (now) {
+                inside.add(e.player().uuid());
+            } else if (inside.remove(e.player().uuid())) {
+                callArea(name, listener, e.player());
+            }
+        });
+        onPlayerLeave(p -> {
+            if (inside.remove(p.uuid())) {
+                callArea(name, listener, p);
+            }
+        });
+    }
+
+    private static boolean inArea(Location at, String dimension, Box box) {
+        return at.dimension().equals(dimension) && box.contains(at.blockPos());
+    }
+
+    private static void callArea(String name, Consumer<Player> listener, Player player) {
+        try {
+            listener.accept(player);
+        } catch (RuntimeException e) {
+            throw new RuntimeException("area " + name + ": " + e, e);
+        }
+    }
 }

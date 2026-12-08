@@ -49,7 +49,14 @@ public record HookPoint(String owner, String method, String descriptor, At at, S
          * Before every {@code areturn}: {@code fire(event, <the returned object>, <secondSlot or null>)}.
          * The returned object stays on the stack.
          */
-        OBJECT_RETURN
+        OBJECT_RETURN,
+        /**
+         * Like CANCEL_ENTRY, with any number of extra local variables: {@link HookPoint#call()} is
+         * {@code "<slot>,<slot>,...;<return field>"} (the field as in CANCEL_ENTRY, for an object method;
+         * the part before {@code ;} may stay empty). The bridge gets the second subject as
+         * {@code Object[]} of those locals, in order (an {@code int}/{@code float} slot is not supported).
+         */
+        CANCEL_ENTRY_SLOTS
     }
 
     HookPoint(String owner, String method, String descriptor, At at, String event, int subjectSlot) {
@@ -88,6 +95,10 @@ public record HookPoint(String owner, String method, String descriptor, At at, S
     public static final String BEFORE_ITEM_USE = "before_item_use";
     /** A player interacts with an entity. */
     public static final String ENTITY_INTERACT = "entity_interact";
+    /** Cancellable: a player right-clicks a block ({@code useItemOn}), before anything is used or placed. */
+    public static final String BEFORE_BLOCK_INTERACT = "before_block_interact";
+    /** Internal, fired by the agent from the server tick: players whose block position changed. */
+    public static final String PLAYER_MOVED = "player_moved";
     /** Internal: a new command tree exists (server start and /reload); the agent registers commands. */
     public static final String COMMANDS_CREATED = "commands_created";
 
@@ -211,6 +222,15 @@ public record HookPoint(String owner, String method, String descriptor, At at, S
             new HookPoint("net/minecraft/world/entity/player/Player", "interactOn",
                     "(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/InteractionHand;Lnet/minecraft/world/phys/Vec3;)"
                             + "Lnet/minecraft/world/InteractionResult;", At.ENTRY, ENTITY_INTERACT, 0, 1),
+            // useItemOn(ServerPlayer=1, Level=2, ItemStack=3, InteractionHand=4, BlockHitResult=5): the same
+            // method as block_use. Cancel = FAIL at entry, the value the game itself returns first when the
+            // block's feature is disabled (before the block, the item or any other check ran).
+            new HookPoint(GAME_MODE, "useItemOn",
+                    "(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/world/level/Level;"
+                            + "Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/InteractionHand;"
+                            + "Lnet/minecraft/world/phys/BlockHitResult;)Lnet/minecraft/world/InteractionResult;",
+                    At.CANCEL_ENTRY_SLOTS, BEFORE_BLOCK_INTERACT, 1, NONE,
+                    "2,4,5;net/minecraft/world/InteractionResult.FAIL:Lnet/minecraft/world/InteractionResult$Fail;"),
             new HookPoint("net/minecraft/commands/Commands", "<init>",
                     "(Lnet/minecraft/commands/Commands$CommandSelection;Lnet/minecraft/commands/CommandBuildContext;)V",
                     At.VOID_RETURN, COMMANDS_CREATED, 0),

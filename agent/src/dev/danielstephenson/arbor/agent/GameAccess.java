@@ -171,6 +171,16 @@ final class GameAccess {
         });
     }
 
+    /** The block id at a {@code BlockHitResult}'s position in a level ({@code Level.getBlockState(BlockPos)} etc.). */
+    static String blockId(Object level, Object hitResult) {
+        return unchecked("block lookup", () -> {
+            Object pos = Reflect.call(hitResult, "getBlockPos");
+            Object block = Reflect.call(Reflect.call(level, "getBlockState", pos), "getBlock");
+            Object registry = Reflect.gameClass(level, "net.minecraft.core.registries.BuiltInRegistries").getField("BLOCK").get(null);
+            return String.valueOf(Reflect.call(registry, "getKey", block));
+        });
+    }
+
     // ---- entities, damage, items. 26.3 names (javap): Entity.getType(), EntityType.getKey(EntityType)
     // (static, returns Identifier), DamageSource.typeHolder()/getMsgId()/getEntity(), Holder.unwrapKey(),
     // ResourceKey.identifier(), LivingEntity.getCombatTracker(), CombatTracker.getDeathMessage(),
