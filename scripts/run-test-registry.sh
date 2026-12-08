@@ -161,7 +161,7 @@ expect '0, -60, 16 has the following block data: .*count: 6, Slot: 0b, id: "mine
 expect 'ArborBot has the following entity data: .*count: 4, Slot: 0b, id: "minecraft:amethyst_shard"' console3.log "the ender chest holds the stand-in"
 ! grep 'Unknown registry key' console3.log | grep -v 'minecraft:block' | grep -q . || { echo "the plain game warned about an unknown key: a registered item was written as itself" >&2; exit 1; }
 ! grep -q 'Serialization errors' console3.log || { echo "the plain game reported serialization errors" >&2; exit 1; }
-! grep 'WARN\]' console3.log | grep -vE 'OFFLINE|authenticate|hackers|online-mode|moved too quickly' | grep -q . || { grep 'WARN\]' console3.log >&2; echo "the plain game logged a WARN" >&2; exit 1; }
+! grep 'WARN\]' console3.log | grep -vE 'OFFLINE|authenticate|hackers|online-mode|moved too quickly|Can.t keep up' | grep -q . || { grep 'WARN\]' console3.log >&2; echo "the plain game logged a WARN" >&2; exit 1; }
 expect 'Recoverable errors when loading section .*Unknown registry key in ResourceKey\[minecraft:root / minecraft:block\]: hello-registry:marble.*using default' console3.log "the game's own error for the unknown block (the section is read, the block becomes the default, air)"
 expect 'MARBLE-GONE' console3.log "both unknown blocks became air on the plain game"
 expect 'NEIGHBOURS-KEPT' console3.log "the vanilla blocks next to them, in the same sections, were kept"
