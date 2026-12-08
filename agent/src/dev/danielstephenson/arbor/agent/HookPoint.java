@@ -38,7 +38,18 @@ public record HookPoint(String owner, String method, String descriptor, At at, S
          */
         CANCEL_ENTRY,
         /** Before every invocation of the method named {@link HookPoint#call()} inside this method. */
-        BEFORE_CALL
+        BEFORE_CALL,
+        /**
+         * Like CANCEL_ENTRY, plus a float parameter: {@link HookPoint#call()} holds its local slot
+         * (e.g. {@code "3"}); the bridge gets the second subject as {@code Object[] {second, Float}}.
+         * For methods returning boolean/int/void only.
+         */
+        CANCEL_ENTRY_FLOAT,
+        /**
+         * Before every {@code areturn}: {@code fire(event, <the returned object>, <secondSlot or null>)}.
+         * The returned object stays on the stack.
+         */
+        OBJECT_RETURN
     }
 
     HookPoint(String owner, String method, String descriptor, At at, String event, int subjectSlot) {
@@ -65,6 +76,18 @@ public record HookPoint(String owner, String method, String descriptor, At at, S
     public static final String PLAYER_LEFT = "player_left";
     /** Cancellable: before a player places a block from an item. */
     public static final String BEFORE_BLOCK_PLACE = "before_block_place";
+    /** A player died ({@code ServerPlayer.die}). */
+    public static final String PLAYER_DEATH = "player_death";
+    /** A player respawned after dying (new ServerPlayer from {@code PlayerList.respawn}, reason KILLED). */
+    public static final String PLAYER_RESPAWN = "player_respawn";
+    /** Cancellable: a living entity is about to take damage. */
+    public static final String BEFORE_ENTITY_DAMAGE = "before_entity_damage";
+    /** A non-player living entity died. */
+    public static final String ENTITY_DEATH = "entity_death";
+    /** Cancellable: a player is about to use the item in a hand. */
+    public static final String BEFORE_ITEM_USE = "before_item_use";
+    /** A player interacts with an entity. */
+    public static final String ENTITY_INTERACT = "entity_interact";
     /** Internal: a new command tree exists (server start and /reload); the agent registers commands. */
     public static final String COMMANDS_CREATED = "commands_created";
 
@@ -150,6 +173,36 @@ public record HookPoint(String owner, String method, String descriptor, At at, S
                     "(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/InteractionResult;",
                     At.CANCEL_ENTRY, BEFORE_BLOCK_PLACE, 0, 1,
                     "net/minecraft/world/InteractionResult.FAIL:Lnet/minecraft/world/InteractionResult$Fail;"),
+            // ServerPlayer.die(DamageSource=1): does not call LivingEntity.die; the combat tracker still
+            // has the death message at entry.
+            new HookPoint("net/minecraft/server/level/ServerPlayer", "die",
+                    "(Lnet/minecraft/world/damagesource/DamageSource;)V", At.ENTRY, PLAYER_DEATH, 0, 1),
+            // PlayerList.respawn(ServerPlayer old=1, boolean=2, Entity$RemovalReason=3) returns the new
+            // player; also used for the End exit (reason CHANGED_DIMENSION), which the facade drops.
+            new HookPoint("net/minecraft/server/players/PlayerList", "respawn",
+                    "(Lnet/minecraft/server/level/ServerPlayer;ZLnet/minecraft/world/entity/Entity$RemovalReason;)"
+                            + "Lnet/minecraft/server/level/ServerPlayer;", At.OBJECT_RETURN, PLAYER_RESPAWN, 0, 3),
+            // LivingEntity.hurtServer(ServerLevel=1, DamageSource=2, float=3): returning false is the
+            // game's own "not hurt" result (every early refusal in it is iconst_0; ireturn).
+            new HookPoint("net/minecraft/world/entity/LivingEntity", "hurtServer",
+                    "(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/damagesource/DamageSource;F)Z",
+                    At.CANCEL_ENTRY_FLOAT, BEFORE_ENTITY_DAMAGE, 0, 2, "3"),
+            // LivingEntity.die(DamageSource=1): before handleKillingBlow(), past the already-dead guard.
+            new HookPoint("net/minecraft/world/entity/LivingEntity", "die",
+                    "(Lnet/minecraft/world/damagesource/DamageSource;)V", At.BEFORE_CALL, ENTITY_DEATH, 0, 1,
+                    "handleKillingBlow"),
+            // ServerPlayerGameMode.useItem(ServerPlayer=1, Level, ItemStack, InteractionHand=4)
+            new HookPoint(GAME_MODE, "useItem",
+                    "(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/world/level/Level;"
+                            + "Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/InteractionHand;)"
+                            + "Lnet/minecraft/world/InteractionResult;",
+                    At.CANCEL_ENTRY, BEFORE_ITEM_USE, 1, 4,
+                    "net/minecraft/world/InteractionResult.FAIL:Lnet/minecraft/world/InteractionResult$Fail;"),
+            // Player.interactOn(Entity=1, InteractionHand, Vec3): the right click on an entity, called by
+            // ServerGamePacketListenerImpl.handleInteract
+            new HookPoint("net/minecraft/world/entity/player/Player", "interactOn",
+                    "(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/InteractionHand;Lnet/minecraft/world/phys/Vec3;)"
+                            + "Lnet/minecraft/world/InteractionResult;", At.ENTRY, ENTITY_INTERACT, 0, 1),
             new HookPoint("net/minecraft/commands/Commands", "<init>",
                     "(Lnet/minecraft/commands/Commands$CommandSelection;Lnet/minecraft/commands/CommandBuildContext;)V",
                     At.VOID_RETURN, COMMANDS_CREATED, 0),

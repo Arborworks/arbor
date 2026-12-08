@@ -33,6 +33,21 @@ public interface Player {
         return permissionLevel() >= level;
     }
 
+    /** The stack in the player's main hand (count 0, id {@code minecraft:air} when empty). */
+    ItemView heldItem();
+
+    /**
+     * Puts {@code count} of the item (id such as {@code minecraft:stone}) in the inventory; what does not fit
+     * is dropped at the player's feet. Throws IllegalArgumentException for an unknown item id or count below 1.
+     */
+    void give(String itemId, int count);
+
+    /**
+     * Removes up to {@code count} of the item from the player's inventory (main slots, not armor or
+     * offhand) and returns how many were removed (0 for an unknown item or none held).
+     */
+    int take(String itemId, int count);
+
     /** The game object, for mods that accept a dependency on one game version. */
     Object handle();
 }

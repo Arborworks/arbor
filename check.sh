@@ -28,6 +28,8 @@ export MC_SERVER_INNER_JAR="${MC_SERVER_INNER_JAR:-$DL/inner/META-INF/versions/$
 if [ -z "${MC_SERVER_LIBS:-}" ] && [ -d "$DL/brig" ]; then
   MC_SERVER_LIBS="$(find "$DL/brig" -name '*.jar' | sort | tr '\n' ' ')"
 fi
+# fastutil (LivingEntity's frames mention its maps; the bundler jar carries it, the client libs have a copy)
+MC_SERVER_LIBS="${MC_SERVER_LIBS:-} $(ls "$DL"/client/libs/fastutil-*.jar 2>/dev/null | tr '\n' ' ')"
 export MC_SERVER_LIBS="${MC_SERVER_LIBS:-}"
 if [ -z "${MC_CLIENT_JAR:-}" ] && [ -f "$DL/client/client.jar" ]; then
   export MC_CLIENT_JAR="$DL/client/client.jar"

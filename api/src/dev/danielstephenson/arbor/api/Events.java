@@ -50,4 +50,31 @@ public interface Events {
      * the sender included, receives it, and {@link #onChat} does not fire.
      */
     void onBeforeChat(Consumer<CancellableChat> listener);
+
+    /**
+     * A player died (health reached zero); fires before the death screen, drops and message are
+     * handled. The player is still the old object: {@link #onPlayerRespawn} gives the new one.
+     */
+    void onPlayerDeath(Consumer<PlayerDeath> listener);
+
+    /**
+     * A dead player asked to respawn and now exists again in the world (not for the End exit
+     * credits trip). The {@link Player} is the new game object; their uuid is unchanged.
+     */
+    void onPlayerRespawn(Consumer<Player> listener);
+
+    /**
+     * A living entity is about to take damage. {@code event.cancel()} refuses the hit. Players that
+     * the game already treats as invulnerable (creative mode, most damage) never reach this event.
+     */
+    void onBeforeEntityDamage(Consumer<DamageEvent> listener);
+
+    /** A non-player living entity died. Players are reported by {@link #onPlayerDeath}. */
+    void onEntityDeath(Consumer<EntityDeath> listener);
+
+    /** A player is about to use the item in a hand. {@code event.cancel()} refuses the use. */
+    void onBeforeItemUse(Consumer<ItemUseEvent> listener);
+
+    /** A player interacts (right-clicks) with an entity. Observe only. */
+    void onEntityInteract(Consumer<EntityInteract> listener);
 }

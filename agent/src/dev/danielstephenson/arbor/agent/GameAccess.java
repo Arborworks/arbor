@@ -170,4 +170,150 @@ final class GameAccess {
             return Optional.of(String.valueOf(Reflect.call(registry, "getKey", block)));
         });
     }
+
+    // ---- entities, damage, items. 26.3 names (javap): Entity.getType(), EntityType.getKey(EntityType)
+    // (static, returns Identifier), DamageSource.typeHolder()/getMsgId()/getEntity(), Holder.unwrapKey(),
+    // ResourceKey.identifier(), LivingEntity.getCombatTracker(), CombatTracker.getDeathMessage(),
+    // Component.getString(), ItemStack.getItem()/getCount()/isEmpty()/shrink(int)/getMaxStackSize(),
+    // DataComponentHolder.get(DataComponentType), DataComponents.CUSTOM_DATA, CustomData.copyTag(), CompoundTag.getString(String),
+    // BuiltInRegistries.ITEM, Registry.getKey/getValue(Identifier)/containsKey(Identifier), Identifier.parse,
+    // new ItemStack(ItemLike, int), Player.getInventory(), Inventory.add(ItemStack)/getNonEquipmentItems()/
+    // setChanged(), Player.getMainHandItem()/getItemInHand(InteractionHand), Entity.spawnAtLocation(ServerLevel, ItemStack).
+
+    /** Only {@code Player} declares {@code getInventory()} (javap; not on Entity or LivingEntity), so it tells players from other entities. */
+    static boolean isServerPlayer(Object entity) {
+        try {
+            entity.getClass().getMethod("getInventory");
+            return true;
+        } catch (NoSuchMethodException e) {
+            return false;
+        }
+    }
+
+    /** {@code EntityType.getKey(type)}; if the game class is not there (tests), the type's own text. */
+    static String entityTypeId(Object entity) {
+        return unchecked("EntityType.getKey", () -> {
+            Object type = Reflect.call(entity, "getType");
+            try {
+                return String.valueOf(Reflect.call(
+                        Reflect.gameClass(entity, "net.minecraft.world.entity.EntityType"), "getKey", type));
+            } catch (ClassNotFoundException e) {
+                return String.valueOf(type);
+            }
+        });
+    }
+
+    /** The damage type id ({@code minecraft:generic}); falls back to the message id ({@code generic}). */
+    static String damageTypeId(Object source) {
+        try {
+            Object key = ((Optional<?>) Reflect.call(Reflect.call(source, "typeHolder"), "unwrapKey")).orElse(null);
+            if (key != null) {
+                return String.valueOf(Reflect.call(key, "identifier"));
+            }
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            // fall through to the message id
+        }
+        return unchecked("DamageSource.getMsgId", () -> String.valueOf(Reflect.call(source, "getMsgId")));
+    }
+
+    static String deathMessage(Object player) {
+        return unchecked("CombatTracker.getDeathMessage", () -> String.valueOf(
+                Reflect.call(Reflect.call(Reflect.call(player, "getCombatTracker"), "getDeathMessage"), "getString")));
+    }
+
+    static String itemId(Object stack) {
+        return unchecked("item id", () -> String.valueOf(Reflect.call(itemRegistry(stack), "getKey", Reflect.call(stack, "getItem"))));
+    }
+
+    private static Object itemRegistry(Object gameObject) throws ReflectiveOperationException {
+        return Reflect.gameClass(gameObject, "net.minecraft.core.registries.BuiltInRegistries").getField("ITEM").get(null);
+    }
+
+    /** The {@code arbor_id} string in the stack's {@code minecraft:custom_data}, if any. */
+    static Optional<String> arborId(Object stack, String key) {
+        return unchecked("custom_data component", () -> {
+            Object type = Reflect.gameClass(stack, "net.minecraft.core.component.DataComponents").getField("CUSTOM_DATA").get(null);
+            Object data = Reflect.call(stack, "get", type);
+            if (data == null) {
+                return Optional.empty();
+            }
+            Object value = Reflect.call(Reflect.call(data, "copyTag"), "getString", key);
+            return value instanceof Optional<?> o ? o.map(String::valueOf) : Optional.empty();
+        });
+    }
+
+    static dev.danielstephenson.arbor.api.ItemView itemView(Object stack) {
+        boolean empty = (Boolean) unchecked("ItemStack.isEmpty", () -> Reflect.call(stack, "isEmpty"));
+        if (empty) {
+            return new dev.danielstephenson.arbor.api.ItemView("minecraft:air", 0, Optional.empty());
+        }
+        int count = (Integer) unchecked("ItemStack.getCount", () -> Reflect.call(stack, "getCount"));
+        return new dev.danielstephenson.arbor.api.ItemView(itemId(stack), count,
+                arborId(stack, dev.danielstephenson.arbor.api.ItemView.ARBOR_ID_KEY));
+    }
+
+    static Object itemInHand(Object player, Object hand) {
+        return unchecked("getItemInHand", () -> Reflect.call(player, "getItemInHand", hand));
+    }
+
+    static Object mainHandItem(Object player) {
+        return unchecked("getMainHandItem", () -> Reflect.call(player, "getMainHandItem"));
+    }
+
+    /** Items to the inventory, the rest at the player's feet. */
+    static void give(Object player, String itemId, int count) {
+        if (count < 1) {
+            throw new IllegalArgumentException("count must be at least 1: " + count);
+        }
+        Object item = unchecked("item lookup", () -> {
+            Object id = Reflect.call(Reflect.gameClass(player, "net.minecraft.resources.Identifier"), "tryParse", itemId);
+            Object registry = itemRegistry(player);
+            return id == null || !(Boolean) Reflect.call(registry, "containsKey", id) ? null : Reflect.call(registry, "getValue", id);
+        });
+        if (item == null) {
+            throw new IllegalArgumentException("unknown item id: " + itemId);
+        }
+        unchecked("give", () -> {
+            Class<?> stackClass = Reflect.gameClass(player, "net.minecraft.world.item.ItemStack");
+            Object inventory = Reflect.call(player, "getInventory");
+            int remaining = count;
+            while (remaining > 0) {
+                Object stack = Reflect.create(stackClass, item, 1);
+                int chunk = Math.min(remaining, (Integer) Reflect.call(stack, "getMaxStackSize"));
+                Reflect.call(stack, "setCount", chunk);
+                remaining -= chunk;
+                Reflect.call(inventory, "add", stack);
+                if (!(Boolean) Reflect.call(stack, "isEmpty")) {
+                    Reflect.call(player, "spawnAtLocation", Reflect.call(player, "level"), stack);
+                }
+            }
+            return null;
+        });
+    }
+
+    /** Removes up to {@code count} of the item from the 36 main inventory slots; returns how many. */
+    static int take(Object player, String itemId, int count) {
+        if (count < 1) {
+            return 0;
+        }
+        return unchecked("take", () -> {
+            Object inventory = Reflect.call(player, "getInventory");
+            int taken = 0;
+            for (Object stack : (Iterable<?>) Reflect.call(inventory, "getNonEquipmentItems")) {
+                if (taken >= count) {
+                    break;
+                }
+                if ((Boolean) Reflect.call(stack, "isEmpty") || !itemId(stack).equals(itemId)) {
+                    continue;
+                }
+                int n = Math.min(count - taken, (Integer) Reflect.call(stack, "getCount"));
+                Reflect.call(stack, "shrink", n);
+                taken += n;
+            }
+            if (taken > 0) {
+                Reflect.call(inventory, "setChanged");
+            }
+            return taken;
+        });
+    }
 }

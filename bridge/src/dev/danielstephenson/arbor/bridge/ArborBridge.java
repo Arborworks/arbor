@@ -69,6 +69,22 @@ public final class ArborBridge {
         }
     }
 
+    /**
+     * {@link #cancel} for an event that also has a float (a damage amount): the sink gets the second
+     * subject as {@code Object[] {b, Float amount}}.
+     */
+    public static boolean cancelWithAmount(String event, Object a, Object b, float amount) {
+        return cancel(event, a, new Object[] {b, amount});
+    }
+
+    /**
+     * Injected before {@code areturn} of a method returning an object; the result stays on the
+     * stack and is the first subject: {@code fire(event, result, extra)}.
+     */
+    public static void fireResult(Object result, String event, Object extra) {
+        fire(event, result, extra);
+    }
+
     /** Injected before {@code ireturn} of a boolean method; the result stays on the stack. */
     public static void fireIfTrue(boolean result, String event, Object subject) {
         if (result) {

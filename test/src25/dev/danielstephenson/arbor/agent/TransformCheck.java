@@ -176,6 +176,8 @@ public final class TransformCheck {
     private static String bridgeMethod(HookPoint h) {
         return switch (h.at()) {
             case CANCEL_ENTRY -> "cancel";
+            case CANCEL_ENTRY_FLOAT -> "cancelWithAmount";
+            case OBJECT_RETURN -> "fireResult";
             case TRUE_RETURN -> "fireIfTrue";
             default -> "fire";
         };

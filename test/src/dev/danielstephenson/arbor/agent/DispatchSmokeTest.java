@@ -28,7 +28,44 @@ public final class DispatchSmokeTest {
         public double getZ() { return 2.5; }
         public float getYRot() { return 90; }
         public float getXRot() { return 0; }
+        public FakeType getType() { return new FakeType("minecraft:player"); }
+        public Object getInventory() { return null; } // only Player has this in the game
+        public FakeCombat getCombatTracker() { return new FakeCombat(); }
     }
+
+    /** EntityType stand-in (the game class is not there, so the facade falls back to its text). */
+    public static final class FakeType {
+        private final String id;
+        public FakeType(String id) { this.id = id; }
+        @Override public String toString() { return id; }
+    }
+
+    /** Non-player entity stand-in: getType(), getUUID(). */
+    public static final class FakeMob {
+        public FakeType getType() { return new FakeType("minecraft:pig"); }
+        public java.util.UUID getUUID() { return new java.util.UUID(3, 4); }
+    }
+
+    /** CombatTracker / Component stand-ins: getDeathMessage().getString(). */
+    public static final class FakeCombat {
+        public FakeCombat getDeathMessage() { return this; }
+        public String getString() { return "Steve fell off a ladder"; }
+    }
+
+    /** DamageSource stand-in: typeHolder().unwrapKey() -> key.identifier(), getEntity(). */
+    public static final class FakeDamageSource {
+        private final String type;
+        private final Object attacker;
+        public FakeDamageSource(String type, Object attacker) { this.type = type; this.attacker = attacker; }
+        public FakeDamageSource typeHolder() { return this; }
+        public java.util.Optional<FakeDamageSource> unwrapKey() { return java.util.Optional.of(this); }
+        public String identifier() { return type; }
+        public Object getEntity() { return attacker; }
+        public String getMsgId() { return "generic"; }
+    }
+
+    /** Entity$RemovalReason stand-in: name(). */
+    public enum FakeReason { KILLED, CHANGED_DIMENSION }
 
     /** Level stand-in: dimension() -> ResourceKey stand-in -> identifier(). */
     public static final class FakeLevel {
@@ -160,6 +197,17 @@ public final class DispatchSmokeTest {
             check(ArborBridge.cancel(HookPoint.BEFORE_BLOCK_BREAK, new FakeGameMode(), new FakeBlockPos(-62)), "break cancelled");
             check(!ArborBridge.cancel(HookPoint.BEFORE_CHAT, new FakeListener(), new FakeChat("hi all")), "chat allowed");
             check(ArborBridge.cancel(HookPoint.BEFORE_CHAT, new FakeListener(), new FakeChat("a Forbidden word")), "chat cancelled");
+            // Death, respawn, damage, entity death, entity interaction (the smoke config cancels generic damage above 6)
+            ArborBridge.fire(HookPoint.PLAYER_DEATH, new FakePlayer(), new FakeDamageSource("minecraft:generic_kill", null));
+            ArborBridge.fireResult(new FakePlayer(), HookPoint.PLAYER_RESPAWN, FakeReason.CHANGED_DIMENSION); // End exit: no event
+            ArborBridge.fireResult(new FakePlayer(), HookPoint.PLAYER_RESPAWN, FakeReason.KILLED);
+            check(!ArborBridge.cancelWithAmount(HookPoint.BEFORE_ENTITY_DAMAGE, new FakePlayer(), new FakeDamageSource("minecraft:generic", null), 4f), "damage 4 allowed");
+            check(ArborBridge.cancelWithAmount(HookPoint.BEFORE_ENTITY_DAMAGE, new FakePlayer(), new FakeDamageSource("minecraft:generic", null), 8f), "damage 8 cancelled");
+            check(!ArborBridge.cancelWithAmount(HookPoint.BEFORE_ENTITY_DAMAGE, new FakePlayer(), new FakeDamageSource("minecraft:generic_kill", null), 8f), "other damage type allowed");
+            check(!ArborBridge.cancelWithAmount(HookPoint.BEFORE_ENTITY_DAMAGE, new FakeMob(), new FakeDamageSource("minecraft:generic", null), 99f), "mob damage not touched");
+            ArborBridge.fire(HookPoint.ENTITY_DEATH, new FakeMob(), new FakeDamageSource("minecraft:player_attack", new FakePlayer()));
+            ArborBridge.fire(HookPoint.ENTITY_DEATH, new FakePlayer(), new FakeDamageSource("minecraft:generic", null)); // players: no event here
+            ArborBridge.fire(HookPoint.ENTITY_INTERACT, new FakePlayer(), new FakeMob());
             ArborBridge.install((event, a, b) -> { throw new IllegalStateException("broken sink"); });
             check(!ArborBridge.cancel(HookPoint.BEFORE_CHAT, new FakeListener(), new FakeChat("forbidden")), "fail-safe: no cancel on error");
             ArborBridge.install(bus);
@@ -209,6 +257,14 @@ public final class DispatchSmokeTest {
         check(out.contains("(reply to Steve) arbor: 2 mod(s) loaded: hello-arbor-client, hello-arbor"), "/arbor reply");
         check(out.contains("/hello run by Steve"), "/hello handler");
         check(out.contains("server stopping after 640 ticks"), "stopping event");
+        check(out.contains("Steve died: Steve fell off a ladder (minecraft:generic_kill)"), "player death");
+        check(count(out, "Steve respawned at") == 1, "respawn fires for KILLED only");
+        check(out.contains("allowed 4.0 minecraft:generic damage to Steve"), "damage allowed");
+        check(out.contains("cancelled 8.0 minecraft:generic damage to Steve (minecraft:player "), "damage cancelled");
+        check(out.contains("allowed 8.0 minecraft:generic_kill damage to Steve"), "other damage type allowed");
+        check(count(out, "entity died:") == 1 && out.contains("entity died: minecraft:pig "), "entity death (players excluded)");
+        check(out.contains(", killer Steve, minecraft:player_attack"), "entity death killer and damage type");
+        check(out.contains("Steve interacts with minecraft:pig "), "entity interact");
         check(count(out, "kept block at 3, -62, -7 (protected") == 1, "before_block_break listener cancelled once");
         check(count(out, "dropped chat from Steve") == 1, "before_chat listener cancelled once (the broken sink saw the other)");
         check(out.contains("(reply to Steve) Hi there, Steve (mods:"), "/hello reply");

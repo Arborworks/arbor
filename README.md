@@ -7,7 +7,9 @@ API serve both sides.
 
 Status: early, **server-first**. Target **Minecraft 26.3** (unobfuscated, needs **Java 25**); the
 agent reads the game version and only hooks versions it knows (26.4 gets its own table once released).
-- Server: 11 events (3 of them cancellable), commands with arguments and permission levels,
+- Server: 17 events (5 of them cancellable: block break/place, chat, entity damage, item use),
+  including player death and respawn, entity death, entity interaction, and item access on
+  `Player` (`heldItem()` with the `arbor_id` custom-data key, `give`, `take`), commands with arguments and permission levels,
   per-mod config, a tick scheduler, persistent per-player and per-server data, messages (chat,
   action bar, title), teleport across dimensions and permission checks, all proven on a real
   26.3 server by `./check.sh` with a scripted test client.
