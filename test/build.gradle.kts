@@ -46,7 +46,7 @@ val smokeTest by tasks.registering(JavaExec::class) {
     doFirst {
         val dir = smokeDir.get().asFile
         dir.resolve("config").mkdirs()
-        dir.resolve("config/hello-arbor.properties").writeText("greeting=Hi there\nprotect-at-or-below-y=-62\ndeny-place-at-or-above-y=-50\n")
+        dir.resolve("config/hello-arbor.properties").writeText("greeting=Hi there\nprotect-at-or-below-y=-62\ndeny-place-at-or-above-y=-50\ncancel-generic-damage-above=6\n")
         dir.resolve("config/hello-arbor-client.properties").delete()
     }
     args(smokeDir.get().asFile.absolutePath)

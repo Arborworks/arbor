@@ -47,6 +47,8 @@ public final class HelloArbor implements ArborMod {
         int protectY = config.getInt("protect-at-or-below-y", -64);
         String blockedWord = config.get("blocked-word", "forbidden");
         int denyPlaceY = config.getInt("deny-place-at-or-above-y", 320);
+        float maxGenericDamage = config.getInt("cancel-generic-damage-above", 1000);
+        String denyUseItem = config.get("deny-use-item", "");
         log.info("loaded (greeting=\"" + greeting + "\", report every " + reportSeconds + " s, side " + context.side()
                 + ", game " + context.gameVersion() + ")");
 
@@ -94,6 +96,34 @@ public final class HelloArbor implements ArborMod {
                 log.info(e.player().name() + " places a block at " + e.pos());
             }
         });
+        events.onPlayerDeath(d -> log.info(d.player().name() + " died: " + d.message() + " (" + d.damageType() + ")"));
+        events.onPlayerRespawn(p -> log.info(p.name() + " respawned at " + p.location()));
+        events.onBeforeEntityDamage(e -> {
+            if (!e.entity().isPlayer()) {
+                return;
+            }
+            String who = e.entity().player().orElseThrow().name();
+            if (e.damageType().equals("minecraft:generic") && e.amount() > maxGenericDamage) {
+                e.cancel();
+                log.info("cancelled " + e.amount() + " " + e.damageType() + " damage to " + who + " ("
+                        + e.entity().typeId() + " " + e.entity().uuid() + ", limit " + maxGenericDamage + ")");
+            } else {
+                log.info("allowed " + e.amount() + " " + e.damageType() + " damage to " + who);
+            }
+        });
+        events.onEntityDeath(d -> log.info("entity died: " + d.entity().typeId() + " " + d.entity().uuid()
+                + ", killer " + d.killer().map(Player::name).orElse("none") + ", " + d.damageType()));
+        events.onBeforeItemUse(e -> {
+            String what = e.item().id() + " x" + e.item().count() + " (" + e.hand() + ")";
+            if (!denyUseItem.isEmpty() && e.item().id().equals(denyUseItem)) {
+                e.cancel();
+                log.info("refused " + e.player().name() + " using " + what);
+            } else {
+                log.info(e.player().name() + " uses " + what + ", arbor id " + e.item().arborId().orElse("none"));
+            }
+        });
+        events.onEntityInteract(e -> log.info(e.player().name() + " interacts with " + e.entity().typeId()
+                + " " + e.entity().uuid()));
         events.onServerStopping(server -> log.info("server stopping after " + server.tickCount() + " ticks"));
         if (logBlocks) {
             events.onBlockUse(e -> log.info(e.player().name() + " used block at " + e.pos()));
@@ -152,6 +182,28 @@ public final class HelloArbor implements ArborMod {
                     int count = sender.args().has("count") ? Math.max(1, Math.min(64, sender.args().integer("count"))) : 1;
                     sender.reply(ruby.give(target.get(), count) ? "Gave " + count + " ruby to " + target.get().name()
                             : "Could not give the ruby.");
+                });
+        // Item access: /arborhand <player>, /arborgive <player> <count> <item>, /arbortake <player> <count> <item>
+        commands.command("arborhand").argument("target", ArgType.PLAYER).executes(sender -> {
+            Player target = sender.args().player("target");
+            log.info("hand of " + target.name() + ": " + target.heldItem());
+            sender.reply("hand: " + target.heldItem());
+        });
+        commands.command("arborgive").permission(2).argument("target", ArgType.PLAYER)
+                .argument("count", ArgType.INTEGER).argument("item", ArgType.TEXT).executes(sender -> {
+                    Player target = sender.args().player("target");
+                    try {
+                        target.give(sender.args().string("item"), sender.args().integer("count"));
+                        log.info("gave " + target.name() + " " + sender.args().integer("count") + " " + sender.args().string("item"));
+                    } catch (IllegalArgumentException e) {
+                        log.info("could not give: " + e.getMessage());
+                    }
+                });
+        commands.command("arbortake").permission(2).argument("target", ArgType.PLAYER)
+                .argument("count", ArgType.INTEGER).argument("item", ArgType.TEXT).executes(sender -> {
+                    Player target = sender.args().player("target");
+                    int taken = target.take(sender.args().string("item"), sender.args().integer("count"));
+                    log.info("took " + taken + " of " + sender.args().string("item") + " from " + target.name());
                 });
         // /mark and /back: per-player data, teleport, block lookup
         commands.command("mark").executes(sender -> {

@@ -5,7 +5,16 @@ import dev.danielstephenson.arbor.api.BlockPos;
 import dev.danielstephenson.arbor.api.CancellableBlockEvent;
 import dev.danielstephenson.arbor.api.CancellableChat;
 import dev.danielstephenson.arbor.api.ChatMessage;
+import dev.danielstephenson.arbor.api.DamageEvent;
+import dev.danielstephenson.arbor.api.EntityDeath;
+import dev.danielstephenson.arbor.api.EntityInteract;
+import dev.danielstephenson.arbor.api.EntityRef;
 import dev.danielstephenson.arbor.api.HudCanvas;
+import dev.danielstephenson.arbor.api.ItemUseEvent;
+import dev.danielstephenson.arbor.api.ItemView;
+import dev.danielstephenson.arbor.api.PlayerDeath;
+import java.util.Optional;
+import java.util.UUID;
 import dev.danielstephenson.arbor.api.Player;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -37,11 +46,90 @@ final class Facades {
             @Override public void sendActionBar(String message) { GameAccess.sendSystem(handle, message, true); }
             @Override public void sendTitle(String title, String subtitle) { GameAccess.sendTitle(handle, title, subtitle); }
             @Override public int permissionLevel() { return GameAccess.permissionLevel(handle); }
+            @Override public dev.danielstephenson.arbor.api.ItemView heldItem() {
+                return GameAccess.itemView(GameAccess.mainHandItem(handle));
+            }
+            @Override public void give(String itemId, int count) { GameAccess.give(handle, itemId, count); }
+            @Override public int take(String itemId, int count) { return GameAccess.take(handle, itemId, count); }
             @Override public Object handle() { return handle; }
             @Override public boolean equals(Object o) { return o instanceof Player p && p.handle() == handle; }
             @Override public int hashCode() { return System.identityHashCode(handle); }
             @Override public String toString() { return name(); }
         };
+    }
+
+    /** An entity view; a player entity also gives its {@link Player}. */
+    static EntityRef entity(Object handle) {
+        if (handle == null) {
+            return null;
+        }
+        Player p = GameAccess.isServerPlayer(handle) ? player(handle) : null;
+        return new EntityRef() {
+            @Override public String typeId() { return GameAccess.entityTypeId(handle); }
+            @Override public UUID uuid() { return GameAccess.uuid(handle); }
+            @Override public Optional<Player> player() { return Optional.ofNullable(p); }
+            @Override public Object handle() { return handle; }
+            @Override public String toString() { return typeId() + " " + uuid(); }
+        };
+    }
+
+    /** Player death: subjects are the ServerPlayer and the DamageSource. */
+    static PlayerDeath playerDeath(Object serverPlayer, Object source) {
+        return new PlayerDeath(player(serverPlayer), GameAccess.deathMessage(serverPlayer), GameAccess.damageTypeId(source));
+    }
+
+    /**
+     * Respawn: subjects are the new ServerPlayer and the {@code Entity$RemovalReason} of the old one.
+     * Only KILLED is a respawn after death; the End exit (CHANGED_DIMENSION) gives no event.
+     */
+    static Player respawn(Object newPlayer, Object reason) {
+        return reason != null && "KILLED".equals(String.valueOf(call(reason, "name"))) ? player(newPlayer) : null;
+    }
+
+    /** Before damage: subjects are the entity and {@code Object[] {DamageSource, Float amount}}. */
+    static DamageEvent beforeEntityDamage(Object entity, Object extra) {
+        Object[] parts = (Object[]) extra;
+        EntityRef ref = entity(entity);
+        String type = GameAccess.damageTypeId(parts[0]);
+        float amount = (Float) parts[1];
+        return new DamageEvent() {
+            private volatile boolean cancelled;
+            @Override public EntityRef entity() { return ref; }
+            @Override public float amount() { return amount; }
+            @Override public String damageType() { return type; }
+            @Override public void cancel() { cancelled = true; }
+            @Override public boolean isCancelled() { return cancelled; }
+        };
+    }
+
+    /** Non-player death: subjects are the LivingEntity and the DamageSource. Null for players. */
+    static EntityDeath entityDeath(Object entity, Object source) {
+        if (GameAccess.isServerPlayer(entity)) {
+            return null;
+        }
+        Object killer = call(source, "getEntity");
+        Player killerPlayer = killer != null && GameAccess.isServerPlayer(killer) ? player(killer) : null;
+        return new EntityDeath(entity(entity), Optional.ofNullable(killerPlayer), GameAccess.damageTypeId(source));
+    }
+
+    /** Before item use: subjects are the ServerPlayer and the InteractionHand. */
+    static ItemUseEvent beforeItemUse(Object serverPlayer, Object hand) {
+        Player p = player(serverPlayer);
+        ItemView item = GameAccess.itemView(GameAccess.itemInHand(serverPlayer, hand));
+        String handName = String.valueOf(call(hand, "name"));
+        return new ItemUseEvent() {
+            private volatile boolean cancelled;
+            @Override public Player player() { return p; }
+            @Override public ItemView item() { return item; }
+            @Override public String hand() { return handName; }
+            @Override public void cancel() { cancelled = true; }
+            @Override public boolean isCancelled() { return cancelled; }
+        };
+    }
+
+    /** Entity interaction: subjects are the player and the target entity. */
+    static EntityInteract entityInteract(Object player, Object target) {
+        return new EntityInteract(player(player), entity(target));
     }
 
     /** {@code Player.getPlainTextName()} exists on 26.3; fall back to toString() if a version drops it. */

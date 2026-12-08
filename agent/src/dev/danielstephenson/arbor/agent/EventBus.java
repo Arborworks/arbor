@@ -8,8 +8,13 @@ import dev.danielstephenson.arbor.api.ChatMessage;
 import dev.danielstephenson.arbor.api.Client;
 import dev.danielstephenson.arbor.api.ClientEvents;
 import dev.danielstephenson.arbor.api.Events;
+import dev.danielstephenson.arbor.api.DamageEvent;
+import dev.danielstephenson.arbor.api.EntityDeath;
+import dev.danielstephenson.arbor.api.EntityInteract;
 import dev.danielstephenson.arbor.api.HudCanvas;
 import dev.danielstephenson.arbor.api.KeyBinding;
+import dev.danielstephenson.arbor.api.ItemUseEvent;
+import dev.danielstephenson.arbor.api.PlayerDeath;
 import dev.danielstephenson.arbor.api.Player;
 import dev.danielstephenson.arbor.api.Server;
 import dev.danielstephenson.arbor.bridge.ArborBridge;
@@ -58,6 +63,12 @@ final class EventBus implements ArborBridge.Sink {
         converters.put(HookPoint.CHAT_MESSAGE, Facades::chat);
         converters.put(HookPoint.BEFORE_BLOCK_BREAK, Facades::beforeBlockBreak);
         converters.put(HookPoint.BEFORE_CHAT, Facades::beforeChat);
+        converters.put(HookPoint.PLAYER_DEATH, Facades::playerDeath);
+        converters.put(HookPoint.PLAYER_RESPAWN, Facades::respawn);
+        converters.put(HookPoint.BEFORE_ENTITY_DAMAGE, Facades::beforeEntityDamage);
+        converters.put(HookPoint.ENTITY_DEATH, Facades::entityDeath);
+        converters.put(HookPoint.BEFORE_ITEM_USE, Facades::beforeItemUse);
+        converters.put(HookPoint.ENTITY_INTERACT, Facades::entityInteract);
         converters.put(HookPoint.HUD_TEXT, Facades::hud);
         converters.put(HookPoint.CLIENT_STARTED, (a, b) -> client.client(a));
         converters.put(HookPoint.TITLE_SCREEN, (a, b) -> client.client(a));
@@ -83,6 +94,14 @@ final class EventBus implements ArborBridge.Sink {
                 add(HookPoint.BEFORE_BLOCK_BREAK, modId, l);
             }
             @Override public void onBeforeChat(Consumer<CancellableChat> l) { add(HookPoint.BEFORE_CHAT, modId, l); }
+            @Override public void onPlayerDeath(Consumer<PlayerDeath> l) { add(HookPoint.PLAYER_DEATH, modId, l); }
+            @Override public void onPlayerRespawn(Consumer<Player> l) { add(HookPoint.PLAYER_RESPAWN, modId, l); }
+            @Override public void onBeforeEntityDamage(Consumer<DamageEvent> l) {
+                add(HookPoint.BEFORE_ENTITY_DAMAGE, modId, l);
+            }
+            @Override public void onEntityDeath(Consumer<EntityDeath> l) { add(HookPoint.ENTITY_DEATH, modId, l); }
+            @Override public void onBeforeItemUse(Consumer<ItemUseEvent> l) { add(HookPoint.BEFORE_ITEM_USE, modId, l); }
+            @Override public void onEntityInteract(Consumer<EntityInteract> l) { add(HookPoint.ENTITY_INTERACT, modId, l); }
         };
     }
 

@@ -3,6 +3,7 @@ package dev.danielstephenson.arbor.agent;
 import static java.lang.constant.ConstantDescs.CD_Object;
 import static java.lang.constant.ConstantDescs.CD_String;
 import static java.lang.constant.ConstantDescs.CD_boolean;
+import static java.lang.constant.ConstantDescs.CD_float;
 import static java.lang.constant.ConstantDescs.CD_void;
 
 import java.lang.classfile.ClassFile;
@@ -41,6 +42,9 @@ public final class HookTransformer implements ClassFileTransformer {
     private static final MethodTypeDesc FIRE2 = MethodTypeDesc.of(CD_void, CD_String, CD_Object, CD_Object);
     private static final MethodTypeDesc FIRE2_IF_TRUE =
             MethodTypeDesc.of(CD_void, CD_boolean, CD_String, CD_Object, CD_Object);
+    private static final MethodTypeDesc CANCEL_AMOUNT =
+            MethodTypeDesc.of(CD_boolean, CD_String, CD_Object, CD_Object, CD_float);
+    private static final MethodTypeDesc FIRE_RESULT = MethodTypeDesc.of(CD_void, CD_Object, CD_String, CD_Object);
     private static final MethodTypeDesc CANCEL = MethodTypeDesc.of(CD_boolean, CD_String, CD_Object, CD_Object);
 
     private final Map<String, List<HookPoint>> byOwner;
@@ -106,7 +110,7 @@ public final class HookTransformer implements ClassFileTransformer {
             @Override
             public void atStart(CodeBuilder b) {
                 for (HookPoint hook : hooks) {
-                    if (hook.at() == HookPoint.At.CANCEL_ENTRY) {
+                    if (hook.at() == HookPoint.At.CANCEL_ENTRY || hook.at() == HookPoint.At.CANCEL_ENTRY_FLOAT) {
                         cancel(b, hook, returns);
                         applied.add(hook);
                     }
@@ -123,6 +127,17 @@ public final class HookTransformer implements ClassFileTransformer {
             public void accept(CodeBuilder b, CodeElement e) {
                 for (HookPoint hook : hooks) {
                     if (e instanceof ReturnInstruction r) {
+                        if (hook.at() == HookPoint.At.OBJECT_RETURN && r.opcode() == Opcode.ARETURN) {
+                            b.dup(); // keep the returned object for the areturn
+                            b.ldc(hook.event());
+                            if (two(hook)) {
+                                b.aload(hook.secondSlot());
+                            } else {
+                                b.aconst_null();
+                            }
+                            b.invokestatic(BRIDGE, "fireResult", FIRE_RESULT);
+                            applied.add(hook);
+                        }
                         if (hook.at() == HookPoint.At.VOID_RETURN && r.opcode() == Opcode.RETURN) {
                             fire(b, hook);
                             applied.add(hook);
@@ -161,7 +176,12 @@ public final class HookTransformer implements ClassFileTransformer {
         } else {
             b.aconst_null();
         }
-        b.invokestatic(BRIDGE, "cancel", CANCEL);
+        if (hook.at() == HookPoint.At.CANCEL_ENTRY_FLOAT) {
+            b.fload(Integer.parseInt(hook.call()));
+            b.invokestatic(BRIDGE, "cancelWithAmount", CANCEL_AMOUNT);
+        } else {
+            b.invokestatic(BRIDGE, "cancel", CANCEL);
+        }
         Label proceed = b.newLabel();
         b.ifeq(proceed);
         switch (returns.descriptorString()) {
