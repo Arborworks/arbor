@@ -4,7 +4,7 @@
 # coordinates are for the harness window (Xvfb 1024x640, game window 854x480 at 85,80).
 client_click() { xdotool mousemove "$1" "$2"; sleep 0.5; xdotool click 1; }
 
-wait_client 'registered 2 mod key' 5
+wait_client 'registered 3 mod key' 5
 # J: chat message + action bar
 client_key j
 wait_client 'key say-hello pressed' 20
@@ -22,6 +22,21 @@ wait_client '\[CHAT\] hello from the example screen' 20
 client_click 510 395
 sleep 2
 client_shot 04-screen-closed
+# Showcase: G -> network request -> the server gives the virtual ruby -> reply on the HUD; then
+# right-click uses it -> the server's item-use event sees its arbor_id -> another reply.
+client_key g
+wait_client 'key ask-ruby pressed; request sent: true' 20
+wait_for 'ruby requested by ArborDev over the network; given: true' 20
+wait_for 'gave 1 x hello-arbor:ruby (stand-in minecraft:emerald) to ArborDev' 5
+wait_client 'got ruby reply: the server gave you a Ruby' 20
+sleep 2
+client_shot 04a-ruby-given
+xdotool click 3
+wait_for 'ArborDev uses minecraft:emerald x1 (MAIN_HAND), arbor id hello-arbor:ruby' 20
+wait_for 'ArborDev used the hello-arbor:ruby; telling their client' 5
+wait_client 'got ruby reply: you used the Ruby (hello-arbor:ruby)' 20
+sleep 1
+client_shot 04b-ruby-used
 # Controls: Esc, Options, Controls, Key Binds, scroll to the end, rebind "Say hello" to M
 client_key Escape
 sleep 2
@@ -50,4 +65,4 @@ done
 [ "$(grep -c 'key say-hello pressed' "$CLIENT_LOG")" -ge 2 ] || { echo "rebound key M did not fire say-hello" >&2; exit 1; }
 sleep 1
 client_shot 07-after-rebound-press
-echo "STEPS: keys, chat, action bar, mod screen, controls and rebinding proven"
+echo "STEPS: keys, chat, action bar, mod screen, the ruby showcase, controls and rebinding proven"

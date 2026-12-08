@@ -279,7 +279,7 @@ public final class DispatchSmokeTest {
         check(out.contains("[arbor/hello-arbor-client] client tick 200"), "client tick");
         check(out.contains("client stopping after 200 ticks"), "client stopping");
         check(Files.readString(clientConfig).contains("report-every-ticks=200"), "default config written");
-        check(options.keyMappings.length == 4, "two mod keys added to the game's key array: " + options.keyMappings.length);
+        check(options.keyMappings.length == 5, "three mod keys added to the game's key array: " + options.keyMappings.length);
         check(sayHello().keyValue() == 106, "say-hello defaults to J (game key key.keyboard.j)");
         check(sayHello().category().id().toLanguageKey("key.category").equals("key.category.arbor.hello-arbor-client.hello_arbor"),
                 "mod key category registered with the game");

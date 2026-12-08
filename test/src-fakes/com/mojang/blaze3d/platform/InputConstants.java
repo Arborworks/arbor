@@ -8,6 +8,7 @@ public class InputConstants {
         return switch (name) {
             case "key.keyboard.j" -> new Key(Type.KEYBOARD, 106);
             case "key.keyboard.k" -> new Key(Type.KEYBOARD, 107);
+            case "key.keyboard.g" -> new Key(Type.KEYBOARD, 103);
             case "key.keyboard.right.bracket" -> new Key(Type.KEYBOARD, 93);
             default -> UNKNOWN;
         };

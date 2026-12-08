@@ -183,6 +183,19 @@ public final class HelloArbor implements ArborMod {
                     sender.reply(ruby.give(target.get(), count) ? "Gave " + count + " ruby to " + target.get().name()
                             : "Could not give the ruby.");
                 });
+        // Showcase (client key -> network -> server -> virtual item -> item event -> network -> client HUD):
+        // the client mod asks for a ruby on hello/ruby-request, gets one, and hears back when it uses it.
+        context.network().onMessageFromPlayer("hello/ruby-request", (p, msg) -> {
+            boolean given = ruby.give(p, 1);
+            log.info("ruby requested by " + p.name() + " over the network; given: " + given);
+            context.network().sendToPlayer(p, "hello/ruby", given ? "the server gave you a Ruby" : "no ruby this time");
+        });
+        events.onBeforeItemUse(e -> {
+            if (e.item().arborId().filter(ruby.id()::equals).isPresent() && context.network().hasArbor(e.player())) {
+                log.info(e.player().name() + " used the " + ruby.id() + "; telling their client");
+                context.network().sendToPlayer(e.player(), "hello/ruby", "you used the Ruby (" + ruby.id() + ")");
+            }
+        });
         // Item access: /arborhand <player>, /arborgive <player> <count> <item>, /arbortake <player> <count> <item>
         commands.command("arborhand").argument("target", ArgType.PLAYER).executes(sender -> {
             Player target = sender.args().player("target");
