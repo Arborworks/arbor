@@ -173,7 +173,8 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   # Damage: survival, no natural regeneration so health stays as the hits left it.
   echo "gamerule natural_health_regeneration false" >&3
   wait_for 'natural_health_regeneration.* false' 60
-  echo "gamerule spawn_monsters false" >&3          # a survival bot on a flat world gets attacked otherwise
+  echo "gamerule spawn_monsters false" >&3
+  echo "gamerule spawn_mobs false" >&3            # flat worlds also spawn slimes; a slime killed the bot once          # a survival bot on a flat world gets attacked otherwise
   echo "kill @e[type=!minecraft:player]" >&3
   echo "gamemode survival ArborBot" >&3
   sleep 1
@@ -197,6 +198,7 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   wait_for 'ArborBot respawned at minecraft:overworld' 60
   expect 'bot: sent respawn request' bot4.log "the respawn request"
   # Item use, allowed and refused
+  echo "kill @e[type=minecraft:slime]" >&3      # any that spawned before the rules took hold
   echo "give ArborBot minecraft:stone 1" >&3
   sleep 1
   cue use
