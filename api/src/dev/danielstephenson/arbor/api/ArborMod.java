@@ -24,4 +24,11 @@ public interface ArborMod {
 
     /** Called once, before the game starts. Register event listeners here. */
     void onLoad(ModContext context);
+
+    /**
+     * Called after the Mods screen saved this mod's config file (the screen it makes for a mod with a
+     * config file and no screen of its own). {@code config} then returns the new values. Runs on the
+     * client thread; a failure is logged like any other mod failure.
+     */
+    default void onConfigChanged(ModConfig config) {}
 }

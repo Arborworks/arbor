@@ -137,6 +137,7 @@ final class ModLoader {
             try {
                 mod.onLoad(context(id, logger, config));
                 config.writeDefaultsIfMissing(id);
+                autoConfigScreen(mod, info, config, logger);
                 log("loaded mod " + id + (info.version().equals("unknown") ? "" : " " + info.version()) + " (" + type + ")");
             } catch (Throwable t) {
                 loaded.remove(id);
@@ -148,6 +149,14 @@ final class ModLoader {
             }
         }
         return loadedMods();
+    }
+
+    /** A mod with a config file and no config screen of its own gets one made from the file's properties. */
+    private void autoConfigScreen(ArborMod mod, ModInfo info, PropertiesConfig config, ModLogger logger) {
+        ModRegistry registry = bus.modRegistry();
+        if (registry.configScreen(info.id()) == null && Files.isRegularFile(config.file()) && !config.entries().isEmpty()) {
+            registry.setConfigScreen(info.id(), ConfigScreens.auto(mod, info.id(), info(mod, info, mod.getClass()).name(), config, logger));
+        }
     }
 
     /** One discovered mod: instantiated, id checked, descriptor matched; empty (and logged) if unusable. */

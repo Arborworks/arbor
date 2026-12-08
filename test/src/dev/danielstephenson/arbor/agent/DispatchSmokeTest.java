@@ -328,8 +328,31 @@ public final class DispatchSmokeTest {
                 "chat:hello from the arbor example mod;overlay:hello (action bar);"),
                 "chat message and action bar: " + minecraft.gui.hud.shown);
         coreChecks(root);
+        screenModelChecks(root);
         ReachChecks.run();
         System.out.println("DispatchSmokeTest: PASS");
+    }
+
+    /** The scrolling/field model of ModScreen and the properties file the generated config screen saves. */
+    private static void screenModelChecks(Path root) throws Exception {
+        var spec = dev.danielstephenson.arbor.api.ModScreen.builder("t").line("a").field("k", "K", "v")
+                .button("b", c -> { }).footerFormButton("Save", (c, v) -> { }).build();
+        check(spec.rows().size() == 3 && spec.fields().size() == 1 && spec.buttons().size() == 2
+                && spec.footerButtons().size() == 1 && spec.fields().get(0).initial().equals("v"), "screen rows and footer: " + spec.rows());
+        Path file = root.resolve("screen-save.properties");
+        dev.danielstephenson.arbor.api.ModLogger quiet = new dev.danielstephenson.arbor.api.ModLogger() {
+            @Override public void info(String message) { }
+            @Override public void warn(String message) { }
+        };
+        PropertiesConfig config = new PropertiesConfig(file, quiet);
+        config.get("greeting", "hello");
+        config.getInt("volume", 5);
+        check(config.entries().equals(Map.of("greeting", "hello", "volume", "5")), "entries list the asked keys: " + config.entries());
+        config.save("t", Map.of("greeting", "hola", "volume", "11"));
+        check(Files.readString(file).contains("greeting=hola") && Files.readString(file).contains("volume=11")
+                && config.get("greeting", "hello").equals("hola") && config.getInt("volume", 5) == 11,
+                "saved properties are written and read back");
+        check(new PropertiesConfig(file, quiet).get("greeting", "x").equals("hola"), "a fresh read sees the saved file");
     }
 
     /** Scheduler, data store and version detection, without mods. */

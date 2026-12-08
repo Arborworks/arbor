@@ -57,7 +57,7 @@ flowchart LR
 
 | Side | Events (`context.events()` / `context.clientEvents()`) |
 |------|--------|
-| Server | `onServerStarted`, `onTick`, `onPlayerJoin`, `onPlayerLeave`, `onServerStopping`, `onBlockUse`, `onBlockBreak`, `onChat`; cancellable: `onBeforeBlockBreak`, `onBeforeBlockPlace`, `onBeforeChat`; server reach: `onBeforeBlockInteract` (cancellable: a door, chest or lever does not react), `onBeforeContainerOpen` (cancellable) / `onContainerOpen`, `onPlayerMove` (checked every 5 ticks), `onEnterArea` / `onLeaveArea`; `context.server().bossBar(id)` and `.sidebar()` show boss bars and a scoreboard sidebar that vanilla clients display |
+| Server | `onServerStarted`, `onTick`, `onPlayerJoin`, `onPlayerLeave`, `onServerStopping`, `onBlockUse`, `onBlockBreak`, `onChat`; cancellable: `onBeforeBlockBreak`, `onBeforeBlockPlace`, `onBeforeChat`; server reach: `onBeforeBlockInteract` (cancellable: a door, chest or lever does not react), `onBeforeContainerOpen` (cancellable) / `onContainerOpen`, `onPlayerMove` (checked every 5 ticks), `onEnterArea` / `onLeaveArea`; `context.server().bossBar(id)` and `.sidebar()` show boss bars and a scoreboard sidebar that vanilla clients display; `player.sidebar()` shows one player their own lines |
 | Client | `onClientStarted`, `onTitleScreen`, `onClientTick`, `onClientStopping`, `onHudText`, `onJoinWorld`, `onLeaveWorld`, `registerKey`, `registerConfigScreen` (plus `Client.showMessage/showActionBar/openScreen/openModsScreen/closeScreen`) |
 
 Cancelling (`event.cancel()`) makes the game take its own refusal path: a kept block is resent to
@@ -120,6 +120,15 @@ the client mods (id, version, name; `ArborMod.name()`/`version()` or the jar man
 connected to an Arbor server, the server's mods, with a **Configure** button for every mod that called
 `events.registerConfigScreen(() -> ModScreen...)`. `onJoinWorld` / `onLeaveWorld` fire when the client enters
 or leaves a world or server, so a mod can reset its state.
+
+A long list scrolls with the mouse wheel (Done stays in view), and a mod that has a config file but no screen of its
+own gets a generated config screen: an edit box per property, Save writes `config/<id>.properties` and calls
+`ArborMod.onConfigChanged(ModConfig)`. `ModScreen` has `field(...)`, `formButton(...)` and `footerButton(...)` for mods'
+own screens.
+
+![A long Mods screen, scrolled to the end](docs/media/client-mods-screen-scrolled.png)
+
+![The generated config screen, edited](docs/media/client-auto-config-screen.png)
 
 ![The Mods screen opened from the pause menu](docs/media/client-mods-screen.png)
 
