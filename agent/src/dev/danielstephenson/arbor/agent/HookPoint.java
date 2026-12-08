@@ -117,7 +117,7 @@ public record HookPoint(String owner, String method, String descriptor, At at, S
     public static final String PAUSE_SCREEN_BUILT = "pause_screen_built";
     /** {@code ClientPacketListener.handleLogin} finished: the client joined a world or server. */
     public static final String JOIN_WORLD = "join_world";
-    /** {@code Minecraft.clearClientLevel}: the client left its world or server. */
+    /** {@code Minecraft.disconnect}: the client left its world or server. */
     public static final String LEAVE_WORLD = "leave_world";
     /** Internal, fired by the generated mod-screen class (not a hook table entry): its {@code init()} ran. */
     public static final String SCREEN_INIT = "screen_init";
@@ -238,10 +238,13 @@ public record HookPoint(String owner, String method, String descriptor, At at, S
             // the LocalPlayer; the hook is at its end (it gets the listener; the agent uses the client it knows).
             new HookPoint("net/minecraft/client/multiplayer/ClientPacketListener", "handleLogin",
                     "(Lnet/minecraft/network/protocol/game/ClientboundLoginPacket;)V", At.VOID_RETURN, JOIN_WORLD, 0),
-            // clearClientLevel(Screen): the one teardown every disconnect path ends in; clears the level and
-            // player and shows the given screen.
-            new HookPoint("net/minecraft/client/Minecraft", "clearClientLevel",
-                    "(Lnet/minecraft/client/gui/screens/Screen;)V", At.ENTRY, LEAVE_WORLD, 0),
+            // disconnect(Screen, boolean, boolean): the teardown behind every disconnect (Pause screen's
+            // Disconnect via disconnectFromWorld, the death screen, a kick through onDisconnect, the
+            // connect screen's cancel); the 2-argument overload only delegates. It also runs when there is
+            // no world (e.g. cancelling a connection attempt), so the agent only fires the event after a join.
+            // (clearClientLevel is NOT it: handleConfigurationStart calls that one, in the middle of a session.)
+            new HookPoint("net/minecraft/client/Minecraft", "disconnect",
+                    "(Lnet/minecraft/client/gui/screens/Screen;ZZ)V", At.ENTRY, LEAVE_WORLD, 0),
             new HookPoint("net/minecraft/client/Minecraft", "tick", "()V", At.ENTRY, CLIENT_TICK, 0),
             new HookPoint("net/minecraft/client/Minecraft", "stop", "()V", At.ENTRY, CLIENT_STOPPING, 0),
             // Hud.extractRenderState(GuiGraphicsExtractor=1, DeltaTracker=2): before its call to

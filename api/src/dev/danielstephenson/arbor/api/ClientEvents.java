@@ -29,7 +29,8 @@ public interface ClientEvents {
 
     /**
      * The client joined a world or server: its level exists and the player is about to appear (also fires
-     * when a single-player world opens). Use it to reset per-session state. Not fired for dimension changes.
+     * when a single-player world opens). Use it to reset per-session state. Not fired for dimension changes; fires again if the server restarts the session
+     * (a configuration phase), which has no leave event in between.
      */
     void onJoinWorld(Consumer<Client> listener);
 

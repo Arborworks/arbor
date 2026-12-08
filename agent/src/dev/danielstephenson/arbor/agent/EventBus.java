@@ -46,6 +46,7 @@ final class EventBus implements ArborBridge.Sink {
     private final Server server = new LiveServer();
     private volatile long serverTicks;
     private volatile long clientTicks;
+    private volatile boolean inWorld;
     private final ClientKeys keys = new ClientKeys();
     private final ClientAccess client = new ClientAccess(() -> clientTicks, new ClientScreens());
     private final ClientScreens screens = client.screens();
@@ -185,8 +186,13 @@ final class EventBus implements ArborBridge.Sink {
                 if (gameClient == null) {
                     return null;
                 }
+                inWorld = true;
             }
             case HookPoint.LEAVE_WORLD -> {
+                if (!inWorld) {
+                    return null; // disconnect() also runs without a world (a cancelled connection attempt)
+                }
+                inWorld = false;
                 gameClient = a;
                 client.capture(a, false);
                 network.clientDisconnected();

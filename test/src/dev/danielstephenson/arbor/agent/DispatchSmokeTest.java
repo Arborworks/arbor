@@ -244,6 +244,7 @@ public final class DispatchSmokeTest {
             ArborBridge.fire(HookPoint.HUD_TEXT, new FakeHud(), hudFrame);
             ArborBridge.fire(HookPoint.HUD_TEXT, new FakeHud(), hudFrame);
             ArborBridge.fire(HookPoint.CLIENT_STOPPING, client);
+            ArborBridge.fire(HookPoint.LEAVE_WORLD, client); // no world yet (a cancelled connection): no event
             ArborBridge.fire(HookPoint.JOIN_WORLD, new Object());
             ArborBridge.fire(HookPoint.LEAVE_WORLD, client);
             modInfos = bus.modRegistry().mods();

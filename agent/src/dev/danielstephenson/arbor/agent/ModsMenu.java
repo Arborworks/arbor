@@ -52,7 +52,10 @@ final class ModsMenu {
         List<ModRegistry.Info> mods = registry.mods();
         b.line("Client mods (" + mods.size() + ")");
         listed(b, mods.stream().map(ModRegistry.Info::line).toList());
-        if (Boolean.TRUE.equals(serverHasArbor.get())) {
+        boolean connected = Boolean.TRUE.equals(serverHasArbor.get());
+        ModLoader.log("mods screen: " + mods.size() + " client mod(s), "
+                + (connected ? serverMods.get().size() + " server mod(s)" : "no Arbor server"));
+        if (connected) {
             List<String> server = serverMods.get();
             b.line("Server mods (" + server.size() + ")");
             listed(b, server);
