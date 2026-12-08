@@ -3,6 +3,7 @@ package dev.danielstephenson.arbor.example.client;
 import dev.danielstephenson.arbor.api.ArborMod;
 import dev.danielstephenson.arbor.api.Client;
 import dev.danielstephenson.arbor.api.ClientEvents;
+import dev.danielstephenson.arbor.api.HudCanvas.Anchor;
 import dev.danielstephenson.arbor.api.ModContext;
 import dev.danielstephenson.arbor.api.ModLogger;
 import dev.danielstephenson.arbor.api.ModScreen;
@@ -18,6 +19,16 @@ public final class HelloArborClient implements ArborMod {
     @Override
     public String id() {
         return "hello-arbor-client";
+    }
+
+    @Override
+    public String name() {
+        return "Hello Arbor (client)";
+    }
+
+    @Override
+    public String version() {
+        return "0.1";
     }
 
     @Override
@@ -66,6 +77,10 @@ public final class HelloArborClient implements ArborMod {
             }
         });
 
+        hudAnchors(context);
+        events.onJoinWorld(client -> log.info("joined a world or server"));
+        events.onLeaveWorld(client -> log.info("left the world or server"));
+
         // Keys: real game key mappings, rebindable in Controls, saved with the game's options.
         events.registerKey("say-hello", "Say hello", context.config().get("say-key", "J"), "Hello Arbor", client -> {
             log.info("key say-hello pressed");
@@ -97,5 +112,40 @@ public final class HelloArborClient implements ArborMod {
                 })
                 .button("Close", Client::closeScreen)
                 .build();
+    }
+
+    /**
+     * HUD anchors with background panels in the other three corners and near the middle (the top-left
+     * line is drawn by the listener above); {@code hud-anchors=false} in the config turns them off.
+     */
+    private static void hudAnchors(ModContext context) {
+        boolean[] on = {Boolean.parseBoolean(context.config().get("hud-anchors", "true"))};
+        boolean[] logged = {false};
+        context.clientEvents().onHudText(hud -> {
+            if (!on[0]) {
+                return;
+            }
+            hud.anchoredLabel("TOP RIGHT", Anchor.TOP_RIGHT, 4, 24, 0xFFFF55, true, 1f, 0xA0000000, 2);
+            hud.anchoredLabel("BOTTOM LEFT", Anchor.BOTTOM_LEFT, 4, 46, 0x55FFFF, false, 1f, 0xA0000000, 2);
+            hud.anchoredLabel("BOTTOM RIGHT", Anchor.BOTTOM_RIGHT, 4, 4, 0xFF8080, true, 1f, 0xA0000000, 2);
+            hud.anchoredLabel("CENTER x2", Anchor.CENTER, 0, 40, 0xFFFFFF, true, 2f, 0xA0204080, 3);
+            if (!logged[0]) {
+                logged[0] = true;
+                context.logger().info("HUD anchors drawn (" + hud.width() + "x" + hud.height() + ")");
+            }
+        });
+        context.clientEvents().registerConfigScreen(() -> ModScreen.builder("Hello Arbor settings")
+                .line("HUD anchors are " + (on[0] ? "on" : "off"))
+                .button("Toggle HUD anchors", client -> {
+                    on[0] = !on[0];
+                    context.logger().info("config screen: HUD anchors " + (on[0] ? "on" : "off"));
+                    client.closeScreen();
+                })
+                .button("Close", client -> {
+                    context.logger().info("config screen closed");
+                    client.closeScreen();
+                })
+                .build());
+        context.logger().info("config screen registered for the Mods screen");
     }
 }

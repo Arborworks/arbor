@@ -122,6 +122,16 @@ public final class DispatchSmokeTest {
     /** Font stand-in: public final int lineHeight. */
     public static final class FakeFont {
         public final int lineHeight = 9;
+        public int width(String text) { return text.length() * 6; }
+    }
+
+    /** Matrix3x2fStack stand-in: records push/scale/pop. */
+    public static final class FakePose {
+        final StringBuilder log;
+        FakePose(StringBuilder log) { this.log = log; }
+        public FakePose pushMatrix() { log.append("push;"); return this; }
+        public FakePose popMatrix() { log.append("pop;"); return this; }
+        public FakePose scale(float x, float y) { log.append("scale ").append(x).append(';'); return this; }
     }
 
     /** Hud stand-in: public getFont(). */
@@ -135,6 +145,10 @@ public final class DispatchSmokeTest {
         public void text(FakeFont font, String text, int x, int y, int color, boolean shadow) {
             drawn.append(String.format("%s@%d,%d #%08X shadow=%s;", text, x, y, color, shadow));
         }
+        public void fill(int x0, int y0, int x1, int y1, int color) {
+            drawn.append(String.format("fill %d,%d-%d,%d #%08X;", x0, y0, x1, y1, color));
+        }
+        public FakePose pose() { return new FakePose(drawn); }
         public int guiWidth() { return 427; }
         public int guiHeight() { return 240; }
     }
@@ -164,6 +178,8 @@ public final class DispatchSmokeTest {
         System.setOut(new PrintStream(captured, true));
         List<String> mods;
         FakeExtractor hudFrame = null;
+        List<ModRegistry.Info> modInfos;
+        java.util.function.Supplier<dev.danielstephenson.arbor.api.ModScreen> configScreen;
         net.minecraft.client.Options options = new net.minecraft.client.Options();
         net.minecraft.client.resources.language.ClientLanguage language = new net.minecraft.client.resources.language.ClientLanguage();
         net.minecraft.client.Minecraft minecraft = new net.minecraft.client.Minecraft();
@@ -228,6 +244,10 @@ public final class DispatchSmokeTest {
             ArborBridge.fire(HookPoint.HUD_TEXT, new FakeHud(), hudFrame);
             ArborBridge.fire(HookPoint.HUD_TEXT, new FakeHud(), hudFrame);
             ArborBridge.fire(HookPoint.CLIENT_STOPPING, client);
+            ArborBridge.fire(HookPoint.JOIN_WORLD, new Object());
+            ArborBridge.fire(HookPoint.LEAVE_WORLD, client);
+            modInfos = bus.modRegistry().mods();
+            configScreen = bus.modRegistry().configScreen("hello-arbor-client");
             // Client keys, chat and action bar against stand-ins for the game classes the agent reflects on
             ArborBridge.fire(HookPoint.CLIENT_OPTIONS, options);
             ArborBridge.fire(HookPoint.CLIENT_LANGUAGE, language);
@@ -270,14 +290,29 @@ public final class DispatchSmokeTest {
         check(out.contains("(reply to Steve) Hi there, Steve (mods:"), "/hello reply");
         check(out.contains("(reply to Steve) Hi there, Alex (mods:"), "/hello <name> reply");
         check(out.contains("(reply to Steve) poked Steve 3 time(s)"), "/poke <player> <times> reply");
-        check(hudFrame.drawn.toString().equals(
-                "arbor: 2 mod(s) loaded@4,4 #FFFFFFFF shadow=true;arbor: 2 mod(s) loaded@4,4 #FFFFFFFF shadow=true;"),
+        check(hudFrame.drawn.toString().startsWith("arbor: 2 mod(s) loaded@4,4 #FFFFFFFF shadow=true;"),
                 "HUD text drawn opaque with shadow: " + hudFrame.drawn);
+        // Anchors (427x240, fake font: 6 px per char, 9 high): TOP RIGHT label is 9 chars = 54+4 wide, 13 high, margin 4,24
+        check(hudFrame.drawn.toString().contains("fill 365,24-423,37 #A0000000;TOP RIGHT@367,26 #FFFFFF55 shadow=true;"),
+                "top-right anchored label with panel: " + hudFrame.drawn);
+        check(hudFrame.drawn.toString().contains("fill 4,181-"), "bottom-left anchored panel: " + hudFrame.drawn);
+        // CENTER x2: 9 chars -> 54*2=108 +6 wide, 18+6 high; x = (427-114)/2 = 156, y = (240-24)/2+40 = 148; text scaled 2 at 159,151 -> 80,76 inside the pose
+        check(hudFrame.drawn.toString().contains("fill 156,148-270,172 #A0204080;push;scale 2.0;CENTER x2@80,76 #FFFFFFFF shadow=true;pop;"),
+                "scaled, centered label: " + hudFrame.drawn);
+        check(count(out, "HUD anchors drawn (427x240)") == 1, "anchors logged once");
         check(count(out, "HUD text drawn (427x240 GUI pixels)") == 1, "HUD listener logged once");
         check(out.contains("[arbor/hello-arbor-client] client started; hello from arbor"), "client started");
         check(out.contains("[arbor/hello-arbor-client] title screen shown"), "title screen");
         check(out.contains("[arbor/hello-arbor-client] client tick 200"), "client tick");
         check(out.contains("client stopping after 200 ticks"), "client stopping");
+        check(count(out, "[arbor/hello-arbor-client] joined a world or server") == 1, "join world event");
+        check(count(out, "[arbor/hello-arbor-client] left the world or server") == 1, "leave world event");
+        check(modInfos.size() == 2 && modInfos.get(0).equals(new ModRegistry.Info("hello-arbor-client", "Hello Arbor (client)", "0.1"))
+                        && modInfos.get(1).line().equals("hello-arbor"),
+                "mod infos for the Mods screen: " + modInfos);
+        check(modInfos.get(0).line().equals("hello-arbor-client  v0.1  Hello Arbor (client)"), "mods screen line");
+        check(configScreen != null && configScreen.get().title().equals("Hello Arbor settings")
+                && configScreen.get().buttons().size() == 2, "example config screen registered");
         check(Files.readString(clientConfig).contains("report-every-ticks=200"), "default config written");
         check(options.keyMappings.length == 5, "three mod keys added to the game's key array: " + options.keyMappings.length);
         check(sayHello().keyValue() == 106, "say-hello defaults to J (game key key.keyboard.j)");

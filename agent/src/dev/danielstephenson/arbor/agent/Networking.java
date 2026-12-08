@@ -61,6 +61,7 @@ final class Networking {
     private final List<Consumer<List<String>>> serverReady = new CopyOnWriteArrayList<>();
     private final Set<UUID> arborPlayers = ConcurrentHashMap.newKeySet();
     private volatile boolean serverHasArbor;
+    private volatile List<String> serverMods = List.of();
 
     Networking(Supplier<Object> gameServer, Supplier<Object> gameClient, Supplier<List<String>> mods) {
         this.gameServer = gameServer;
@@ -143,6 +144,17 @@ final class Networking {
     /** Back on the title screen: no server any more. */
     void clientDisconnected() {
         serverHasArbor = false;
+        serverMods = List.of();
+    }
+
+    /** Whether the server we are connected to answered with its hello (client side). */
+    boolean serverHasArbor() {
+        return serverHasArbor;
+    }
+
+    /** The mod ids the server's hello listed (empty when not connected to an Arbor server). */
+    List<String> serverMods() {
+        return serverMods;
     }
 
     // ---- dispatch (game thread) ----
@@ -170,6 +182,7 @@ final class Networking {
         if (channel.equals(HELLO)) {
             List<String> serverMods = data.length == 0 ? List.of()
                     : List.of(new String(data, StandardCharsets.UTF_8).split(","));
+            this.serverMods = serverMods;
             serverHasArbor = true;
             ModLoader.log("network: the server runs Arbor (server mods: " + String.join(", ", serverMods) + ")");
             sendToServer(HELLO, String.join(",", mods.get()).getBytes(StandardCharsets.UTF_8));

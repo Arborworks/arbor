@@ -17,6 +17,13 @@ public interface Client {
     /** Opens a mod screen on top of whatever the player sees; it replaces the current screen. */
     void openScreen(ModScreen screen);
 
-    /** Closes the screen if it is a mod screen (does nothing for the game's own screens). */
+    /** Opens Arbor's Mods screen (client mods, the server's mods, config screens), as the Mods button does. */
+    void openModsScreen();
+
+    /**
+     * Closes the screen if it is a mod screen (does nothing for the game's own screens). Returns to the
+     * screen that was open when the mod screen was opened (the pause menu, the title screen, another mod
+     * screen), or to the game when there was none.
+     */
     void closeScreen();
 }

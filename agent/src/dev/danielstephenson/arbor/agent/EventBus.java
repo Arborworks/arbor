@@ -49,6 +49,8 @@ final class EventBus implements ArborBridge.Sink {
     private final ClientKeys keys = new ClientKeys();
     private final ClientAccess client = new ClientAccess(() -> clientTicks, new ClientScreens());
     private final ClientScreens screens = client.screens();
+    private final ModRegistry modRegistry = new ModRegistry();
+    private final ModsMenu modsMenu = new ModsMenu(modRegistry, client, network::serverMods, network::serverHasArbor);
 
     EventBus(CommandRegistry commands) {
         this.commands = commands;
@@ -74,6 +76,9 @@ final class EventBus implements ArborBridge.Sink {
         converters.put(HookPoint.TITLE_SCREEN, (a, b) -> client.client(a));
         converters.put(HookPoint.CLIENT_TICK, (a, b) -> client.client(a));
         converters.put(HookPoint.CLIENT_STOPPING, (a, b) -> client.client(a));
+        converters.put(HookPoint.JOIN_WORLD, (a, b) -> client.client(gameClient));
+        converters.put(HookPoint.LEAVE_WORLD, (a, b) -> client.client(a));
+        client.modsScreen(modsMenu::screen);
     }
 
     /** The server {@link Events} view a single mod registers through. */
@@ -113,6 +118,11 @@ final class EventBus implements ArborBridge.Sink {
             @Override public void onClientTick(Consumer<Client> l) { add(HookPoint.CLIENT_TICK, modId, l); }
             @Override public void onClientStopping(Consumer<Client> l) { add(HookPoint.CLIENT_STOPPING, modId, l); }
             @Override public void onHudText(Consumer<HudCanvas> l) { add(HookPoint.HUD_TEXT, modId, l); }
+            @Override public void onJoinWorld(Consumer<Client> l) { add(HookPoint.JOIN_WORLD, modId, l); }
+            @Override public void onLeaveWorld(Consumer<Client> l) { add(HookPoint.LEAVE_WORLD, modId, l); }
+            @Override public void registerConfigScreen(java.util.function.Supplier<dev.danielstephenson.arbor.api.ModScreen> s) {
+                modRegistry.setConfigScreen(modId, s);
+            }
             @Override public KeyBinding registerKey(String id, String label, String defaultKey, String category,
                                                     Consumer<Client> onPressed) {
                 return keys.register(modId, id, label, defaultKey, 0, category, onPressed);
@@ -163,6 +173,24 @@ final class EventBus implements ArborBridge.Sink {
                 }
             }
             case HookPoint.TITLE_SCREEN -> network.clientDisconnected();
+            case HookPoint.TITLE_SCREEN_BUILT -> {
+                modsMenu.addButton(a, false);
+                return null;
+            }
+            case HookPoint.PAUSE_SCREEN_BUILT -> {
+                modsMenu.addButton(a, true);
+                return null;
+            }
+            case HookPoint.JOIN_WORLD -> {
+                if (gameClient == null) {
+                    return null;
+                }
+            }
+            case HookPoint.LEAVE_WORLD -> {
+                gameClient = a;
+                client.capture(a, false);
+                network.clientDisconnected();
+            }
             case HookPoint.PLAYER_JOINED -> network.playerJoined(a);
             case HookPoint.PLAYER_LEFT -> network.playerLeft(a);
             case HookPoint.PAYLOAD_DECODED, HookPoint.PAYLOAD_ENCODE, HookPoint.PAYLOAD_TO_SERVER, HookPoint.PAYLOAD_TO_CLIENT -> {
@@ -229,6 +257,10 @@ final class EventBus implements ArborBridge.Sink {
     }
 
     /** Where the network handshake gets this side's mod list from. */
+    ModRegistry modRegistry() {
+        return modRegistry;
+    }
+
     void modList(java.util.function.Supplier<List<String>> mods) {
         modList = mods;
     }

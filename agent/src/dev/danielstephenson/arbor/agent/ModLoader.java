@@ -133,6 +133,7 @@ final class ModLoader {
             PropertiesConfig config = new PropertiesConfig(configDir.resolve(id + ".properties"), logger);
             loaded.add(id);
             infos.add(info);
+            bus.modRegistry().add(info(mod, info, mod.getClass()));
             try {
                 mod.onLoad(context(id, logger, config));
                 config.writeDefaultsIfMissing(id);
@@ -140,6 +141,7 @@ final class ModLoader {
             } catch (Throwable t) {
                 loaded.remove(id);
                 infos.remove(info);
+                bus.modRegistry().remove(id);
                 services.removeAll(id);
                 failed.add(id);
                 ModFailures.report(id, "onLoad", t);
@@ -204,6 +206,25 @@ final class ModLoader {
                 return new ModDescriptors(null);
             }
         }
+    }
+
+    /** Display info for the Mods screen: the descriptor's name and version, else the mod's own
+     *  {@code name()}/{@code version()}, else the jar manifest's version. */
+    private static ModRegistry.Info info(ArborMod mod, ModInfo meta, Class<?> type) {
+        String id = meta.id();
+        String name = meta.name();
+        if (name == null || name.isBlank() || name.equals(id)) {
+            name = mod.name();
+        }
+        String version = "unknown".equals(meta.version()) ? null : meta.version();
+        if (version == null || version.isEmpty()) {
+            version = mod.version();
+        }
+        if (version == null || version.isEmpty()) {
+            Package pkg = type.getPackage();
+            version = pkg == null || pkg.getImplementationVersion() == null ? "" : pkg.getImplementationVersion();
+        }
+        return new ModRegistry.Info(id, name == null || name.isBlank() ? id : name, version);
     }
 
     List<String> loadedMods() {

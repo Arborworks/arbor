@@ -9,6 +9,19 @@ public interface ArborMod {
     /** A short, unique id, used in log lines. */
     String id();
 
+    /** A display name for the Mods screen; defaults to {@link #id()}. */
+    default String name() {
+        return id();
+    }
+
+    /**
+     * The mod's version for the Mods screen. Empty means unknown; the loader then falls back to the
+     * {@code Implementation-Version} of the mod jar's manifest, if it has one.
+     */
+    default String version() {
+        return "";
+    }
+
     /** Called once, before the game starts. Register event listeners here. */
     void onLoad(ModContext context);
 }

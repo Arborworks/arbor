@@ -211,11 +211,13 @@ final class Facades {
 
     /**
      * Reflection handles for the HUD, looked up once per extractor class (the hook runs every frame).
-     * 26.3 names: {@code Hud.getFont()}, {@code Font.lineHeight},
+     * 26.3 names: {@code Hud.getFont()}, {@code Font.lineHeight}, {@code Font.width(String)},
      * {@code GuiGraphicsExtractor.text(Font, String, int x, int y, int color, boolean shadow)},
-     * {@code guiWidth()}, {@code guiHeight()}.
+     * {@code fill(int, int, int, int, int)} (x0, y0, x1, y1, color), {@code guiWidth()}, {@code guiHeight()},
+     * {@code pose()} (a JOML {@code Matrix3x2fStack}: {@code pushMatrix()}, {@code popMatrix()}, {@code scale(float, float)}).
      */
-    private record HudMethods(Class<?> extractorClass, Method getFont, Method text, Method width, Method height) {
+    private record HudMethods(Class<?> extractorClass, Method getFont, Method text, Method fill, Method width,
+                              Method height, Method pose) {
         static HudMethods of(Object hud, Object extractor) throws NoSuchMethodException {
             Method text = null;
             for (Method m : extractor.getClass().getMethods()) {
@@ -229,13 +231,14 @@ final class Facades {
             }
             Class<?> e = extractor.getClass();
             return new HudMethods(e, hud.getClass().getMethod("getFont"), text,
-                    e.getMethod("guiWidth"), e.getMethod("guiHeight"));
+                    e.getMethod("fill", int.class, int.class, int.class, int.class, int.class),
+                    e.getMethod("guiWidth"), e.getMethod("guiHeight"), e.getMethod("pose"));
         }
     }
 
     private static volatile HudMethods hudMethods;
 
-    /** HUD text: subjects are the Hud and the GuiGraphicsExtractor of this frame. */
+    /** HUD drawing: subjects are the Hud and the GuiGraphicsExtractor of this frame. */
     static HudCanvas hud(Object hud, Object extractor) {
         HudMethods m = hudMethods;
         try {
@@ -253,11 +256,50 @@ final class Facades {
             @Override public int width() { return asInt(invoke(h.width(), extractor)); }
             @Override public int height() { return asInt(invoke(h.height(), extractor)); }
             @Override public int lineHeight() { return lineHeight; }
+            @Override public int textWidth(String text) {
+                try {
+                    return asInt(font.getClass().getMethod("width", String.class).invoke(font, text));
+                } catch (ReflectiveOperationException e) {
+                    throw new IllegalStateException("Font.width failed: " + e, e);
+                }
+            }
             @Override public void text(String text, int x, int y, int color) {
-                int argb = (color >>> 24) == 0 ? color | 0xFF000000 : color;
-                invoke(h.text(), extractor, font, text, x, y, argb, true);
+                text(text, x, y, color, true, 1f);
+            }
+            @Override public void text(String text, int x, int y, int color, boolean shadow, float scale) {
+                int argb = opaque(color);
+                if (scale == 1f) {
+                    invoke(h.text(), extractor, font, text, x, y, argb, shadow);
+                    return;
+                }
+                if (!(scale > 0f) || scale > 16f) {
+                    throw new IllegalArgumentException("text scale must be above 0 and at most 16: " + scale);
+                }
+                Object pose = invoke(h.pose(), extractor);
+                scaled(pose, "pushMatrix");
+                try {
+                    scaled(pose, "scale", scale, scale);
+                    invoke(h.text(), extractor, font, text, Math.round(x / scale), Math.round(y / scale), argb, shadow);
+                } finally {
+                    scaled(pose, "popMatrix");
+                }
+            }
+            @Override public void fill(int x, int y, int width, int height, int color) {
+                invoke(h.fill(), extractor, x, y, x + width, y + height, opaque(color));
             }
         };
+    }
+
+    private static int opaque(int color) {
+        return (color >>> 24) == 0 ? color | 0xFF000000 : color;
+    }
+
+    private static void scaled(Object pose, String name, Object... args) {
+        try {
+            Reflect.call(pose, name, args);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("pose." + name + " failed: " + e, e);
+        }
     }
 
     private static Object invoke(Method m, Object target, Object... args) {
