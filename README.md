@@ -14,7 +14,7 @@ agent reads the game version and only hooks versions it knows (26.4 gets its own
   per-mod config, a tick scheduler, persistent per-player and per-server data, messages (chat,
   action bar, title), teleport across dimensions and permission checks, all proven on a real
   26.3 server by `./check.sh` with a scripted test client.
-- First real mod: `homes` (`/sethome`, `/home`), in its own repo (`mc-arbor-homes`), built on the
+- First real mod: `homes` (`/sethome`, `/home`), in its own repo ([Arborworks/homes](https://github.com/Arborworks/homes)), built on the
   public API only against an Arbor checkout (see "Mods in other repos" below).
 - Network: `context.network()`, named channels between a server mod and a client mod over the game's
   own custom payloads (vanilla players are never sent anything), with a hello handshake; proven
@@ -311,7 +311,7 @@ See [docs/mod-metadata.md](docs/mod-metadata.md). Tiny test mods for all of this
 ### Mods in other repos
 
 A mod can live in its own repo and still build and test against this one (the `homes` mod in
-`mc-arbor-homes` does):
+`Arborworks/homes` does):
 - Build: `settings.gradle.kts` has `includeBuild("../mc-arbor")` (any path to a checkout), and the mod
   uses `compileOnly("dev.danielstephenson.arbor:api")`; Gradle substitutes this build's `api`.
 - Real server proof: its check script runs `./gradlew jars` here, sources `scripts/test-server-lib.sh`
