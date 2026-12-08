@@ -1,4 +1,4 @@
-# Arbor
+# Arbor (repo: mc-arbor)
 
 A clean-room modding framework for Minecraft: Java Edition. A Java agent (`java.lang.instrument`)
 loads mods from a `mods/` folder and injects a few event hooks into the official, unmodified
@@ -204,7 +204,7 @@ Listeners and command handlers that throw are logged and skipped; the game keeps
 
 A mod can live in its own repo and still build and test against this one (the `homes` mod in
 `mc-arbor-homes` does):
-- Build: `settings.gradle.kts` has `includeBuild("../arbor")` (any path to a checkout), and the mod
+- Build: `settings.gradle.kts` has `includeBuild("../mc-arbor")` (any path to a checkout), and the mod
   uses `compileOnly("dev.danielstephenson.arbor:api")`; Gradle substitutes this build's `api`.
 - Real server proof: its check script runs `./gradlew jars` here, sources `scripts/test-server-lib.sh`
   (`arbor_prepare_dir`, `start_server`, `wait_for`, `expect`, `stop_server`) and drives
