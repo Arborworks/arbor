@@ -77,6 +77,11 @@ if [ "${ARBOR_SKIP_CLIENT:-}" != 1 ] && ls "$DL"/client/libs/*natives-linux*.jar
   step "real $VERSION client with a really registered item (hello-registry on both sides)"
   ARBOR_SERVER_MODS=build/jars/hello-registry.jar ARBOR_CLIENT_MODS=build/jars/hello-registry.jar \
     ARBOR_CLIENT_STEPS=scripts/client-steps-registry.sh scripts/run-test-client.sh
+  if [ -z "${ARBOR_CLIENT_STEPS+x}" ]; then
+    step "real client again with 11 extra client mods: the Mods screen scrolls, a generated config screen saves"
+    ARBOR_CLIENT_MODS="build/client-test-mods/config-demo.jar build/client-test-mods/filler-mods.jar" \
+      ARBOR_CLIENT_STEPS=scripts/client-steps-mods-scroll.sh scripts/run-test-client.sh
+  fi
 else
   step "real client skipped (ARBOR_SKIP_CLIENT=1, or no natives/assets: python3 -I scripts/fetch-client-files.py)"
 fi

@@ -6,9 +6,13 @@ import java.lang.invoke.MethodHandles;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
+import java.util.function.Consumer;
 import java.util.function.Function;
 
 /**
@@ -31,6 +35,8 @@ final class ClientScreens {
     private final Map<Object, Function<Object, Client>> clientFor = Collections.synchronizedMap(new WeakHashMap<>());
     /** The screen that was showing when a mod screen opened, restored when it closes. */
     private final Map<Object, Object> previous = Collections.synchronizedMap(new WeakHashMap<>());
+    /** The text in each screen's edit boxes (kept across the rebuild a window resize causes). */
+    private final Map<Object, Map<String, String>> fieldValues = Collections.synchronizedMap(new WeakHashMap<>());
     private volatile Class<?> generated;
 
     /** Shows {@code spec} to the player (client thread). */
@@ -83,25 +89,128 @@ final class ClientScreens {
         Class<?> component = Class.forName("net.minecraft.network.chat.Component", false, loader);
         Class<?> stringWidget = Class.forName("net.minecraft.client.gui.components.StringWidget", false, loader);
         Method add = addRenderableWidget(screen.getClass());
-
-        int total = lineHeight + 14 + (spec.lines().size()) * (lineHeight + 3)
-                + (spec.buttons().isEmpty() ? 0 : 10 + spec.buttons().size() * (BUTTON_HEIGHT + 4));
-        int y = Math.max(8, (height - total) / 2);
-        add.invoke(screen, text(stringWidget, component, font, spec.title(), width, y, lineHeight));
-        y += lineHeight + 14;
-        for (String line : spec.lines()) {
-            add.invoke(screen, text(stringWidget, component, font, line, width, y, lineHeight));
-            y += lineHeight + 3;
-        }
-        if (!spec.buttons().isEmpty()) {
-            y += 10;
-        }
+        Map<String, String> values = fieldValues.computeIfAbsent(screen, k -> initialValues(spec));
         Function<Object, Client> clients = clientFor.get(screen);
-        for (ModScreen.Button b : spec.buttons()) {
+
+        // the rows in order, then the footer buttons: the whole screen when it fits (centered, as before)
+        List<ModScreen.Row> rows = new ArrayList<>(spec.rows());
+        spec.footerButtons().forEach(f -> rows.add(new ModScreen.ButtonRow(f)));
+        int total = lineHeight + 14 + rowsHeight(rows, lineHeight) + (rows.stream().anyMatch(r -> r instanceof ModScreen.ButtonRow) ? 10 : 0);
+        add.invoke(screen, text(stringWidget, component, font, spec.title(), width, Math.max(8, (height - total) / 2), lineHeight));
+        if (total <= height - 16) {
+            int y = Math.max(8, (height - total) / 2) + lineHeight + 14;
+            boolean gap = false;
+            for (ModScreen.Row r : rows) {
+                if (r instanceof ModScreen.ButtonRow && !gap) {
+                    y += 10;
+                    gap = true;
+                }
+                y += place(screen, add, r, stringWidget, component, font, width, y, lineHeight, values, clients);
+            }
+            return;
+        }
+        buildScrolling(screen, spec, add, stringWidget, component, font, width, height, lineHeight, values, clients);
+    }
+
+    /**
+     * A column taller than the window: the rows go in a {@code LinearLayout.vertical()} inside a
+     * {@code ScrollableLayout(Minecraft, Layout, maxHeight)} (javap, 26.3), which scrolls with the mouse wheel and draws a
+     * scroll bar; footer buttons are stacked under it, where they stay in view.
+     */
+    private void buildScrolling(Object screen, ModScreen spec, Method add, Class<?> stringWidget, Class<?> component,
+                                Object font, int width, int height, int lineHeight, Map<String, String> values,
+                                Function<Object, Client> clients) throws ReflectiveOperationException {
+        ClassLoader loader = screen.getClass().getClassLoader();
+        Class<?> linearType = Class.forName("net.minecraft.client.gui.layouts.LinearLayout", false, loader);
+        Class<?> scrollType = Class.forName("net.minecraft.client.gui.components.ScrollableLayout", false, loader);
+        Class<?> layoutType = Class.forName("net.minecraft.client.gui.layouts.Layout", false, loader);
+        int top = 8 + lineHeight + 8;
+        int footerHeight = spec.footerButtons().size() * (BUTTON_HEIGHT + 4);
+        int bottom = height - 8 - footerHeight;
+        Object linear = Reflect.call(linearType, "vertical");
+        Reflect.call(linear, "spacing", 3);
+        Reflect.call(Reflect.call(linear, "defaultCellSetting"), "alignHorizontallyCenter");
+        List<Object> widgets = new ArrayList<>();
+        for (ModScreen.Row r : spec.rows()) {
+            for (Object w : widgetsOf(screen, r, stringWidget, component, font, values, clients)) {
+                Reflect.call(linear, "addChild", w);
+            }
+        }
+        Object scroll = Reflect.create(scrollType, Facades.field(screen, "minecraft"), layoutType.cast(linear), Math.max(40, bottom - top));
+        Reflect.call(scroll, "arrangeElements");
+        Reflect.call(scroll, "setX", (width - (Integer) Reflect.call(scroll, "getWidth")) / 2);
+        Reflect.call(scroll, "setY", top);
+        Reflect.call(scroll, "visitWidgets", (Consumer<Object>) w -> {
+            try {
+                add.invoke(screen, w);
+            } catch (ReflectiveOperationException e) {
+                throw new IllegalStateException(e);
+            }
+        });
+        int y = bottom + 4;
+        for (ModScreen.Button b : spec.footerButtons()) {
             add.invoke(screen, button(screen, b.label(), (width - BUTTON_WIDTH) / 2, y, BUTTON_WIDTH, BUTTON_HEIGHT,
-                    () -> b.onClick().accept(clients == null ? null : clients.apply(screen))));
+                    () -> b.action().accept(clients == null ? null : clients.apply(screen), new LinkedHashMap<>(values))));
             y += BUTTON_HEIGHT + 4;
         }
+        ModLoader.log("mod screen " + spec.title() + " scrolls: " + spec.rows().size() + " rows in " + (bottom - top) + " px");
+    }
+
+    private static Map<String, String> initialValues(ModScreen spec) {
+        Map<String, String> values = new LinkedHashMap<>();
+        spec.fields().forEach(f -> values.put(f.id(), f.initial()));
+        return values;
+    }
+
+    private static int rowsHeight(List<ModScreen.Row> rows, int lineHeight) {
+        int h = 0;
+        for (ModScreen.Row r : rows) {
+            h += rowHeight(r, lineHeight);
+        }
+        return h;
+    }
+
+    private static int rowHeight(ModScreen.Row r, int lineHeight) {
+        if (r instanceof ModScreen.FieldRow) {
+            return lineHeight + 3 + BUTTON_HEIGHT + 4;
+        }
+        return r instanceof ModScreen.ButtonRow ? BUTTON_HEIGHT + 4 : lineHeight + 3;
+    }
+
+    /** Adds one row at {@code y}, each widget centered (absolute layout); returns its height. */
+    private int place(Object screen, Method add, ModScreen.Row r, Class<?> stringWidget, Class<?> component, Object font,
+                      int width, int y, int lineHeight, Map<String, String> values, Function<Object, Client> clients)
+            throws ReflectiveOperationException {
+        int at = y;
+        for (Object w : widgetsOf(screen, r, stringWidget, component, font, values, clients)) {
+            Reflect.call(w, "setX", (width - (Integer) Reflect.call(w, "getWidth")) / 2);
+            Reflect.call(w, "setY", at);
+            add.invoke(screen, w);
+            at += (Integer) Reflect.call(w, "getHeight") + (stringWidget.isInstance(w) ? 3 : 4);
+        }
+        return rowHeight(r, lineHeight);
+    }
+
+    /** The game widgets of a row: a StringWidget, a label and an EditBox, or a Button. */
+    private List<Object> widgetsOf(Object screen, ModScreen.Row r, Class<?> stringWidget, Class<?> component, Object font,
+                                   Map<String, String> values, Function<Object, Client> clients)
+            throws ReflectiveOperationException {
+        int lineHeight = (Integer) Facades.field(font, "lineHeight");
+        if (r instanceof ModScreen.Text t) {
+            return List.of(text(stringWidget, component, font, t.text(), 0, 0, lineHeight));
+        }
+        if (r instanceof ModScreen.FieldRow f) {
+            Class<?> editBox = Class.forName("net.minecraft.client.gui.components.EditBox", false, screen.getClass().getClassLoader());
+            Object label = text(stringWidget, component, font, f.field().label(), 0, 0, lineHeight);
+            Object box = Reflect.create(editBox, font, 0, 0, BUTTON_WIDTH, BUTTON_HEIGHT, Reflect.call(component, "literal", f.field().label()));
+            Reflect.call(box, "setMaxLength", 256);
+            Reflect.call(box, "setValue", values.getOrDefault(f.field().id(), f.field().initial()));
+            Reflect.call(box, "setResponder", (Consumer<String>) v -> values.put(f.field().id(), v));
+            return List.of(label, box);
+        }
+        ModScreen.Button b = ((ModScreen.ButtonRow) r).button();
+        return List.of(button(screen, b.label(), 0, 0, BUTTON_WIDTH, BUTTON_HEIGHT,
+                () -> b.action().accept(clients == null ? null : clients.apply(screen), new LinkedHashMap<>(values))));
     }
 
     /**

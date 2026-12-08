@@ -2,7 +2,7 @@
   "name": "arbor",
   "title": "arbor test server",
   "description": "a loopback Minecraft 26.3 dedicated server running the arbor agent and mods, seen through the server's own Swing window, with a scripted bot as the player",
-  "repository": "dmccoystephenson/mc-arbor",
+  "repository": "Arborworks/arbor",
   "driver": "x11",
   "build": {
     "command": "./gradlew -q jars",
@@ -49,7 +49,7 @@
   "agent_notes": "profile.md",
   "cheats": "Console commands typed into the server window run as the server console (operator level 4); use them only when the goal says so.",
   "smoke": {
-    "description": "Server window -> bot joins and marks its spot -> console gives it stone, it places a block -> console command moves it to the Nether -> /back brings it back",
+    "description": "Server window -> bot joins and marks its spot -> console gives it stone, it places a block -> console command moves it to the Nether (typed again, into a cleared field, until it happens) -> /back brings it back",
     "steps": [
       [
         "await",
@@ -84,23 +84,6 @@
       [
         "wait",
         "16"
-      ],
-      [
-        "click",
-        "650",
-        "467"
-      ],
-      [
-        "type",
-        "execute in minecraft:the_nether run tp ArborBot 8 100 8"
-      ],
-      [
-        "shot",
-        "03-command-typed"
-      ],
-      [
-        "key",
-        "Return"
       ]
     ],
     "until": {
@@ -112,8 +95,37 @@
       "attempts": 15,
       "steps": [
         [
+          "click",
+          "650",
+          "467"
+        ],
+        [
           "wait",
-          "3"
+          "1"
+        ],
+        [
+          "key",
+          "Control_L+a"
+        ],
+        [
+          "key",
+          "BackSpace"
+        ],
+        [
+          "type",
+          "execute in minecraft:the_nether run tp ArborBot 8 100 8"
+        ],
+        [
+          "shot",
+          "03-command-typed"
+        ],
+        [
+          "key",
+          "Return"
+        ],
+        [
+          "wait",
+          "4"
         ],
         [
           "shot",

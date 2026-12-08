@@ -14,7 +14,7 @@ agent reads the game version and only hooks versions it knows (26.4 gets its own
   per-mod config, a tick scheduler, persistent per-player and per-server data, messages (chat,
   action bar, title), teleport across dimensions and permission checks, all proven on a real
   26.3 server by `./check.sh` with a scripted test client.
-- First real mod: `homes` (`/sethome`, `/home`), in its own repo (`mc-arbor-homes`), built on the
+- First real mod: `homes` (`/sethome`, `/home`), in its own repo ([Arborworks/homes](https://github.com/Arborworks/homes)), built on the
   public API only against an Arbor checkout (see "Mods in other repos" below).
 - Network: `context.network()`, named channels between a server mod and a client mod over the game's
   own custom payloads (vanilla players are never sent anything), with a hello handshake; proven
@@ -57,7 +57,7 @@ flowchart LR
 
 | Side | Events (`context.events()` / `context.clientEvents()`) |
 |------|--------|
-| Server | `onServerStarted`, `onTick`, `onPlayerJoin`, `onPlayerLeave`, `onServerStopping`, `onBlockUse`, `onBlockBreak`, `onChat`; cancellable: `onBeforeBlockBreak`, `onBeforeBlockPlace`, `onBeforeChat`; server reach: `onBeforeBlockInteract` (cancellable: a door, chest or lever does not react), `onBeforeContainerOpen` (cancellable) / `onContainerOpen`, `onPlayerMove` (checked every 5 ticks), `onEnterArea` / `onLeaveArea`; `context.server().bossBar(id)` and `.sidebar()` show boss bars and a scoreboard sidebar that vanilla clients display |
+| Server | `onServerStarted`, `onTick`, `onPlayerJoin`, `onPlayerLeave`, `onServerStopping`, `onBlockUse`, `onBlockBreak`, `onChat`; cancellable: `onBeforeBlockBreak`, `onBeforeBlockPlace`, `onBeforeChat`; server reach: `onBeforeBlockInteract` (cancellable: a door, chest or lever does not react), `onBeforeContainerOpen` (cancellable) / `onContainerOpen`, `onPlayerMove` (checked every 5 ticks), `onEnterArea` / `onLeaveArea`; `context.server().bossBar(id)` and `.sidebar()` show boss bars and a scoreboard sidebar that vanilla clients display; `player.sidebar()` shows one player their own lines |
 | Client | `onClientStarted`, `onTitleScreen`, `onClientTick`, `onClientStopping`, `onHudText`, `onJoinWorld`, `onLeaveWorld`, `registerKey`, `registerConfigScreen` (plus `Client.showMessage/showActionBar/openScreen/openModsScreen/closeScreen`) |
 
 Cancelling (`event.cancel()`) makes the game take its own refusal path: a kept block is resent to
@@ -120,6 +120,15 @@ the client mods (id, version, name; `ArborMod.name()`/`version()` or the jar man
 connected to an Arbor server, the server's mods, with a **Configure** button for every mod that called
 `events.registerConfigScreen(() -> ModScreen...)`. `onJoinWorld` / `onLeaveWorld` fire when the client enters
 or leaves a world or server, so a mod can reset its state.
+
+A long list scrolls with the mouse wheel (Done stays in view), and a mod that has a config file but no screen of its
+own gets a generated config screen: an edit box per property, Save writes `config/<id>.properties` and calls
+`ArborMod.onConfigChanged(ModConfig)`. `ModScreen` has `field(...)`, `formButton(...)` and `footerButton(...)` for mods'
+own screens.
+
+![A long Mods screen, scrolled to the end](docs/media/client-mods-screen-scrolled.png)
+
+![The generated config screen, edited](docs/media/client-auto-config-screen.png)
 
 ![The Mods screen opened from the pause menu](docs/media/client-mods-screen.png)
 
@@ -311,7 +320,7 @@ See [docs/mod-metadata.md](docs/mod-metadata.md). Tiny test mods for all of this
 ### Mods in other repos
 
 A mod can live in its own repo and still build and test against this one (the `homes` mod in
-`mc-arbor-homes` does):
+`Arborworks/homes` does):
 - Build: `settings.gradle.kts` has `includeBuild("../mc-arbor")` (any path to a checkout), and the mod
   uses `compileOnly("dev.danielstephenson.arbor:api")`; Gradle substitutes this build's `api`.
 - Real server proof: its check script runs `./gradlew jars` here, sources `scripts/test-server-lib.sh`

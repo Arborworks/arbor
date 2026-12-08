@@ -158,6 +158,17 @@ the chain is built from the last node back.
   from the top, `resetSinglePlayerScore` for lines that went, `removeObjective` on clear. The game sends the packets. The
   objective is removed at `server_stopping` (the hook is at the entry of `stopServer`, before the world is saved), so the
   world file never holds it.
+- **Per-player sidebar** (`Player.sidebar()`, `PlayerSidebars`): packets sent to one player's connection only
+  (`ServerPlayer.connection`, `send(Packet)`), the shared scoreboard is never touched. `ClientboundSetObjectivePacket(Objective, int)`
+  with `METHOD_ADD` 0 / `METHOD_REMOVE` 1 / `METHOD_CHANGE` 2, `ClientboundSetDisplayObjectivePacket(DisplaySlot, Objective)`,
+  `ClientboundSetScorePacket(String owner, String objective, int, Optional<Component>, Optional<NumberFormat>)` and
+  `ClientboundResetScorePacket(String, String)` (all public constructors, javap -p). The objective object is built with the public
+  `Objective(Scoreboard, String, ObjectiveCriteria, Component, RenderType, boolean, NumberFormat)` and never added to the
+  scoreboard (it only gives the packet its name, title and number format). Name `arbor_psb`, blank number format like the shared one.
+  The scoreboard comes from `Entity.level()` / `Level.getScoreboard()`. Clearing sends METHOD_REMOVE and, if the shared
+  `arbor_sidebar` exists, a display packet that puts it back in the slot for that player. The client keeps its own scoreboard, so
+  state is per connection object (new on join, same after a respawn); nothing is written to the world. Verified by two bots
+  (`scripts/run-test-server.sh`): each sees only its own lines, the shared sidebar returns on clear.
 
 ## Game names the API uses (server)
 
@@ -182,6 +193,7 @@ from the 26.3 server jar.
 | `ContainerOpenEvent`, `ContainerOpen` | `MenuProvider.getDisplayName()`, `Component.getString()`, `BlockEntity.getBlockPos()`, `AbstractContainerMenu.getType()`, `BuiltInRegistries.MENU`, `Registry.getKey` |
 | `Server.bossBar` | `ServerBossEvent` and `BossEvent$BossBarColor` / `BossEvent$BossBarOverlay` as above |
 | `Server.sidebar` | `MinecraftServer.getScoreboard()`, `Scoreboard`, `Objective.setDisplayName`, `ScoreAccess.set(int)`, `DisplaySlot.SIDEBAR` as above |
+| `Player.sidebar` | the four `Clientbound*Objective/Score` packets, `Objective` constructor, `Level.getScoreboard()` as above |
 | `Server.blockAt` | `new BlockPos(int, int, int)`, `Level.getBlockState(BlockPos)`, `BlockState.getBlock()`, `BuiltInRegistries.BLOCK.getKey(Block)` |
 
 ### Virtual items (no hook; design A0)
@@ -344,7 +356,20 @@ then restores a rebound key from options.txt, and `save()` writes it back, with 
 - The Mods screen is an ordinary `ModScreen` built on each open: client mods (id, version, name; the version
   is `ArborMod.version()` or the jar manifest's `Implementation-Version`), the server's mods (the list of its
   `arbor/hello` payload, see Network; "not connected to an Arbor server" otherwise) and a "Configure" button
-  per mod that called `ClientEvents.registerConfigScreen`.
+  per mod that called `ClientEvents.registerConfigScreen`, or that has a config file and no screen (see below).
+- Scrolling (round 3): a `ModScreen` whose rows (text, fields, buttons) do not fit the window is laid out with
+  `LinearLayout.vertical()` (`spacing`, `defaultCellSetting().alignHorizontallyCenter()`, `addChild`) inside
+  `ScrollableLayout(Minecraft, Layout, int maxHeight)` (`arrangeElements`, `setX`, `setY`, `getWidth`, `visitWidgets`; its
+  `Container` is an `AbstractContainerWidget` / `AbstractScrollArea`, so the mouse wheel and the scroll bar come from the game).
+  Footer buttons (Done, Save, Back) are plain `Button`s under it. A screen that fits keeps the old absolute layout.
+  Names from `javap -p` on the client jar: `ScrollableLayout`, `ScrollableLayout$Container`, `AbstractScrollArea`,
+  `LinearLayout`, `LayoutSettings`, `Layout.visitWidgets`.
+- Generated config screens: a mod that has a config file and registered no screen gets "Configure <name>" with one `EditBox`
+  per property (`EditBox(Font, int, int, int, int, Component)`, `setValue`, `setMaxLength`, `setResponder(Consumer<String>)`)
+  under a `StringWidget` label, and Save / Back footer buttons. Save writes `config/<id>.properties` (temp file and move,
+  `PropertiesConfig`) and calls `ArborMod.onConfigChanged(ModConfig)`. The game types are only in `ClientScreens`.
+  Real-client proof: `scripts/client-steps-mods-scroll.sh` (12 client mods, wheel scroll, edit and Save, the file and the
+  mod's log line are asserted), screenshots `30-` to `35-`.
 - Closing a mod screen returns to the screen that was open when it was opened (`Gui.screen()` before
   `Gui.setScreen`), so Done goes back to the pause menu or title screen, Close on a config screen back to the
   Mods list; Escape still closes to the game (the game's own `Screen.keyPressed`).
