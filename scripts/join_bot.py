@@ -3,7 +3,7 @@
 Packet ids are for Minecraft 26.3 (protocol 777), read from the game's own data-generator report
 (java -DbundlerMainClass=net.minecraft.data.Main -jar server.jar --reports -> reports/packets.json).
 It answers what the server waits for, then (with --act) exercises the server events: chat, the
-/lathe, /hello, /hello Alex and /poke commands, using the block under its feet and breaking it (the
+/arbor, /hello, /hello Alex and /poke commands, using the block under its feet and breaking it (the
 test server runs in creative mode, so one START_DESTROY_BLOCK breaks it); then a chat message the
 example mod cancels and an attempt to break the protected block below (the server's block updates
 are printed, to show the client is told the block is still there). Field layouts of the play packets were read
@@ -16,7 +16,7 @@ it away), and 3 s after first returning runs it once more. The commands default 
 /mark and /back; --set-cmd=NAME and --back-cmd=NAME change them (a mod in another repo, such as a homes
 mod with /sethome and /home, reuses this bot that way).
 
-Environment: LATHE_BOT_PLACE_AFTER (seconds before --place places, default 4), LATHE_BOT_HOME_DELAY (seconds the bot waits before its "go back" command after being moved, default 0).
+Environment: ARBOR_BOT_PLACE_AFTER (seconds before --place places, default 4), ARBOR_BOT_HOME_DELAY (seconds the bot waits before its "go back" command after being moved, default 0).
 
 Usage: python3 -I join_bot.py <port> [name] [seconds] [--act] [--place] [--mark] [--back]
                               [--set-cmd=NAME] [--back-cmd=NAME]
@@ -24,9 +24,9 @@ Usage: python3 -I join_bot.py <port> [name] [seconds] [--act] [--place] [--mark]
 import hashlib, os, socket, struct, sys, time, zlib
 
 PROTOCOL = 777
-# Seconds after the first actions before --place places a block (LATHE_BOT_PLACE_AFTER; a test that gives
+# Seconds after the first actions before --place places a block (ARBOR_BOT_PLACE_AFTER; a test that gives
 # the bot its stone later, through the console, raises it).
-PLACE_AFTER = float(os.environ.get("LATHE_BOT_PLACE_AFTER", "4"))
+PLACE_AFTER = float(os.environ.get("ARBOR_BOT_PLACE_AFTER", "4"))
 # serverbound ids
 SB_INTENTION, SB_HELLO, SB_LOGIN_ACK = 0, 0, 3
 SB_CFG_FINISH, SB_CFG_KEEPALIVE, SB_CFG_PONG, SB_CFG_KNOWN_PACKS = 3, 4, 5, 7
@@ -141,10 +141,10 @@ def act(c, pos):
     x, y, z = (int(v // 1) for v in pos)
     below = block_pos(x, y - 1, z)
     chat(c, "hello from the test bot")
-    c.send(SB_CHAT_COMMAND, string("lathe"))
+    c.send(SB_CHAT_COMMAND, string("arbor"))
     c.send(SB_CHAT_COMMAND, string("hello"))
     c.send(SB_CHAT_COMMAND, string("hello Alex"))      # optional WORD argument
-    c.send(SB_CHAT_COMMAND, string("poke LatheBot 2"))  # operator-only: the bot is not an operator
+    c.send(SB_CHAT_COMMAND, string("poke ArborBot 2"))  # operator-only: the bot is not an operator
     # ServerboundUseItemOnPacket: hand varint (MAIN_HAND 0), BlockHitResult (pos long, direction varint
     # UP=1, 3 floats inside the block, inside bool, world-border-hit bool), sequence varint
     c.send(SB_USE_ITEM_ON, varint(0) + below + varint(1) + struct.pack(">fff", 0.5, 1.0, 0.5)
@@ -177,7 +177,7 @@ def main():
     flags = [a for a in sys.argv[1:] if a.startswith("--")]
     argv = [a for a in sys.argv[1:] if not a.startswith("--")]
     port = int(argv[0])
-    name = argv[1] if len(argv) > 1 else "LatheBot"
+    name = argv[1] if len(argv) > 1 else "ArborBot"
     stay = float(argv[2]) if len(argv) > 2 else 5
     do_act = "--act" in flags
     do_place = "--place" in flags
@@ -263,9 +263,9 @@ def main():
                 distance = sum((a - b) ** 2 for a, b in zip(pos, home)) ** 0.5
                 if go_back and (distance > 5 or changed_dimension) and not going_home:
                     # moved away by the console (or to another dimension): go back
-                    # (LATHE_BOT_HOME_DELAY seconds later, so an observer sampling once a tick sees the
+                    # (ARBOR_BOT_HOME_DELAY seconds later, so an observer sampling once a tick sees the
                     # bot away; the default 0 keeps the proven timing of check.sh)
-                    time.sleep(float(os.environ.get("LATHE_BOT_HOME_DELAY", "0")))
+                    time.sleep(float(os.environ.get("ARBOR_BOT_HOME_DELAY", "0")))
                     c.send(SB_CHAT_COMMAND, string(back_cmd))
                     going_home = True
                     print("bot: ran /%s" % back_cmd, flush=True)

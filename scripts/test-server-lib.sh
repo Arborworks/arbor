@@ -1,31 +1,31 @@
 #!/usr/bin/env bash
-# Shared helpers for scripts that run a local, loopback-only 26.3 test server with the mc-lathe
+# Shared helpers for scripts that run a local, loopback-only 26.3 test server with the arbor
 # agent: scripts/run-test-server.sh here, and the checks of mods kept in their own repos (they
-# source this file from an mc-lathe checkout). Source it; it defines functions only.
+# source this file from an arbor checkout). Source it; it defines functions only.
 #
-#   source <mc-lathe>/scripts/test-server-lib.sh
-#   lathe_prepare_dir DIR PORT BOT   # mods/ + config/ folders, server.properties, EULA check
-#   cd DIR; start_server console.log # needs JAVA_HOME, MC_SERVER_JAR, LATHE_AGENT (the agent jar)
+#   source <arbor>/scripts/test-server-lib.sh
+#   arbor_prepare_dir DIR PORT BOT   # mods/ + config/ folders, server.properties, EULA check
+#   cd DIR; start_server console.log # needs JAVA_HOME, MC_SERVER_JAR, ARBOR_AGENT (the agent jar)
 #   wait_for 'pattern' SECONDS; echo 'console command' >&3; expect 'regex' FILE 'what'; stop_server
 #
 # BOT=1 means offline mode, creative mode and enforce-secure-profile=false, so scripts/join_bot.py can
 # join (the server is bound to 127.0.0.1 only). The game jar is never copied, modified or redistributed.
 
-lathe_port_free() { # port
+arbor_port_free() { # port
   ! ss -ltn | awk '{print $4}' | grep -q ":$1\$"
 }
 
-lathe_prepare_dir() { # dir port bot(0|1)
+arbor_prepare_dir() { # dir port bot(0|1)
   local dir=$1 port=$2 bot=$3
   mkdir -p "$dir/mods" "$dir/config"
-  if [ "${MC_LATHE_ACCEPT_EULA:-}" = true ]; then echo "eula=true" > "$dir/eula.txt"; fi
+  if [ "${ARBOR_ACCEPT_EULA:-}" = true ]; then echo "eula=true" > "$dir/eula.txt"; fi
   if ! grep -qs '^eula=true' "$dir/eula.txt"; then
-    echo "EULA not accepted in $dir/eula.txt; owner decision (see the mc-lathe README)" >&2; return 2
+    echo "EULA not accepted in $dir/eula.txt; owner decision (see the arbor README)" >&2; return 2
   fi
   cat > "$dir/server.properties" <<EOF
 server-ip=127.0.0.1
 server-port=$port
-motd=mc-lathe test server (local only)
+motd=arbor test server (local only)
 enable-query=false
 enable-rcon=false
 online-mode=$([ "$bot" = 1 ] && echo false || echo true)
@@ -46,7 +46,7 @@ LOG=""
 start_server() { # log file; run in the server folder. Console commands go to fd 3.
   LOG=$1
   rm -f console.in && mkfifo console.in
-  "$JAVA_HOME/bin/java" -Xmx2G -javaagent:"$LATHE_AGENT=mods" -jar "$MC_SERVER_JAR" nogui < console.in > "$LOG" 2>&1 &
+  "$JAVA_HOME/bin/java" -Xmx2G -javaagent:"$ARBOR_AGENT=mods" -jar "$MC_SERVER_JAR" nogui < console.in > "$LOG" 2>&1 &
   PID=$!
   exec 3> console.in   # keeps the server's stdin open
 }
@@ -62,7 +62,7 @@ stop_server() { # [pattern]: graceful, the server's own console command, then on
   PID=""
 }
 
-lathe_cleanup() { # for an EXIT trap
+arbor_cleanup() { # for an EXIT trap
   if [ -n "$PID" ]; then kill "$PID" 2>/dev/null || true; fi
   rm -f console.in
 }

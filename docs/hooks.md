@@ -14,12 +14,12 @@ both sides; if it ever does not, the transformer reads it through the loader of 
 that can see it (the game's own loader). Log line: `game version 26.3 -> hook table server-26.3 (12 hooks)`.
 
 An unknown version gets one loud line and **no hooks**; the game runs unchanged:
-`UNSUPPORTED game version 26.4 (SERVER): no hooks, the game runs unchanged; this mc-lathe supports 26.3`.
+`UNSUPPORTED game version 26.4 (SERVER): no hooks, the game runs unchanged; this Arbor supports 26.3`.
 `TransformCheck` picks its table the same way and fails on an unknown version.
 
 **Adding a version** (26.4 when it is released): javap every hook below on the new jars, add
 `SERVER_26_4`/`CLIENT_26_4` tables to `HookPoint` and a `"26.4"` entry to `HookTables`, then run
-`MC_LATHE_GAME_VERSION=26.4 MC_LATHE_DL=<26.4 downloads> ./check.sh` and the 26.3 check again.
+`ARBOR_GAME_VERSION=26.4 ARBOR_DL=<26.4 downloads> ./check.sh` and the 26.3 check again.
 A release candidate may be dry-run but is never listed as supported.
 
 ## Server (dedicated server)
@@ -33,10 +33,10 @@ A release candidate may be dry-run but is never listed as supported.
 | `block_use` | `net.minecraft.server.level.ServerPlayerGameMode` | `useItemOn(ServerPlayer, Level, ItemStack, InteractionHand, BlockHitResult)InteractionResult` | method entry | locals 1 (`ServerPlayer`) and 5 (`BlockHitResult.getBlockPos()`) |
 | `block_break` | `net.minecraft.server.level.ServerPlayerGameMode` | `destroyBlock(BlockPos)Z` | before each `ireturn` (5), only when true | `this` (its `player` field) and local 1 (`BlockPos`; never reassigned in the method) |
 | `chat_message` | `net.minecraft.server.network.ServerGamePacketListenerImpl` | `broadcastChatMessage(PlayerChatMessage)V` (private; the validated message, on the server thread) | method entry | `this` (public `player` field) and local 1 (`PlayerChatMessage.signedContent()`) |
-| `before_block_break` (cancellable) | `net.minecraft.server.level.ServerPlayerGameMode` | `destroyBlock(BlockPos)Z` | method entry: `if (LatheBridge.cancel(...)) return false;` | `this` and local 1 (`BlockPos`) |
-| `before_chat` (cancellable) | `net.minecraft.server.network.ServerGamePacketListenerImpl` | `broadcastChatMessage(PlayerChatMessage)V` | method entry, before `chat_message`: `if (LatheBridge.cancel(...)) return;` | `this` and local 1 |
+| `before_block_break` (cancellable) | `net.minecraft.server.level.ServerPlayerGameMode` | `destroyBlock(BlockPos)Z` | method entry: `if (ArborBridge.cancel(...)) return false;` | `this` and local 1 (`BlockPos`) |
+| `before_chat` (cancellable) | `net.minecraft.server.network.ServerGamePacketListenerImpl` | `broadcastChatMessage(PlayerChatMessage)V` | method entry, before `chat_message`: `if (ArborBridge.cancel(...)) return;` | `this` and local 1 |
 | `player_left` | `net.minecraft.server.players.PlayerList` | `remove(ServerPlayer)V` (quit, kick, server stop) | method entry, before the player leaves the level and the list | local 1 (`ServerPlayer`) |
-| `before_block_place` (cancellable) | `net.minecraft.world.item.BlockItem` | `place(BlockPlaceContext)InteractionResult` | method entry: `if (LatheBridge.cancel(...)) return InteractionResult.FAIL;` | `this` and local 1 (`UseOnContext.getPlayer()`, `BlockPlaceContext.getClickedPos()`) |
+| `before_block_place` (cancellable) | `net.minecraft.world.item.BlockItem` | `place(BlockPlaceContext)InteractionResult` | method entry: `if (ArborBridge.cancel(...)) return InteractionResult.FAIL;` | `this` and local 1 (`UseOnContext.getPlayer()`, `BlockPlaceContext.getClickedPos()`) |
 | `commands_created` (internal) | `net.minecraft.commands.Commands` | `<init>(Commands$CommandSelection, CommandBuildContext)V` | before its `return` | `this`; the agent adds mod commands to `getDispatcher()` |
 
 ### Cancellable events: return paths (javap -c on the 26.3 server jar)
@@ -64,8 +64,8 @@ A release candidate may be dry-run but is never listed as supported.
   prediction is undone because the game's use-item-on handler resends the clicked block and its
   neighbour (proven: the bot gets a block update with state 0, air, for the refused position).
   Placements without a player (`getPlayer()` null, e.g. dispensers) fire no event.
-- **Fail-safe.** `LatheBridge.cancel` returns false when the agent is not installed or anything
-  throws (the error is logged), so the game behaves as without mc-lathe. A listener that throws is
+- **Fail-safe.** `ArborBridge.cancel` returns false when the agent is not installed or anything
+  throws (the error is logged), so the game behaves as without arbor. A listener that throws is
   skipped; a cancel it made before throwing still counts.
 
 Commands use the game's bundled Brigadier library (Mojang's, inside the server jar under
@@ -108,7 +108,7 @@ from the 26.3 server jar.
 | `Server.blockAt` | `new BlockPos(int, int, int)`, `Level.getBlockState(BlockPos)`, `BlockState.getBlock()`, `BuiltInRegistries.BLOCK.getKey(Block)` |
 
 `Scheduler` and `DataStore` use no game code: the scheduler runs from `server_tick`; data lives in
-`mc-lathe-data/<mod id>/server.properties` and `mc-lathe-data/<mod id>/players/<uuid>.properties`
+`arbor-data/<mod id>/server.properties` and `arbor-data/<mod id>/players/<uuid>.properties`
 next to `mods/`, written through a temporary file and an atomic rename.
 
 ## Stopping and reloading
@@ -149,7 +149,7 @@ before the call to `extractChat`, inside that second block: the HUD is visible, 
 boss bar are already in, and chat and the player list come after (so they stay on top). The call's
 own arguments are already on the stack; the bridge call pushes and pops its own, so the stack is
 unchanged (javap of the transformed class shows `aload_0, aload_1, aload_2, ldc "hud_text", aload_0,
-aload_1, invokestatic LatheBridge.fire, invokevirtual extractChat`; the verifier passes).
+aload_1, invokestatic ArborBridge.fire, invokevirtual extractChat`; the verifier passes).
 Drawing uses `Hud.getFont()`, `Font.lineHeight` and
 `GuiGraphicsExtractor.text(Font, String, int x, int y, int color, boolean shadow)` (which returns on a
 null string), `guiWidth()`, `guiHeight()`. Colors are ARGB; the facade makes alpha-0 colors opaque.
@@ -165,14 +165,14 @@ override `placeNewPlayer`.
 
 ## How a hook reaches a mod
 
-1. `-javaagent:mc-lathe-agent.jar` runs `LatheAgent.premain` before the bundler's `main`. The agent
-   manifest's `Boot-Class-Path` puts `mc-lathe-bridge.jar` on the bootstrap class path.
+1. `-javaagent:arbor-agent.jar` runs `ArborAgent.premain` before the bundler's `main`. The agent
+   manifest's `Boot-Class-Path` puts `arbor-bridge.jar` on the bootstrap class path.
 2. The agent loads `mods/*.jar` with `ServiceLoader` and calls each mod's `onLoad`.
 3. `HookTransformer` (JDK `java.lang.classfile`) rewrites the hooked methods as their classes load,
-   adding `LatheBridge.fire(event, subject[, second])` (or `if (LatheBridge.cancel(...)) return ...;`
+   adding `ArborBridge.fire(event, subject[, second])` (or `if (ArborBridge.cancel(...)) return ...;`
    for cancellable hooks; several hooks may share a method). Stack maps are recomputed using the game's own loader
    as a resource source. On any error the class loads unchanged and a line is logged.
-4. `LatheBridge` (bootstrap, java.base only) forwards to the agent's `EventBus`, which calls the mod
+4. `ArborBridge` (bootstrap, java.base only) forwards to the agent's `EventBus`, which calls the mod
    listeners and catches anything they throw.
 
 Why the bootstrap class path: the bundler creates the game's `URLClassLoader` with parent =

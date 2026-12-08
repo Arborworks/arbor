@@ -1,3 +1,3 @@
 plugins { java }
 dependencies { compileOnly(project(":api")) }
-tasks.jar { archiveFileName.set("hello-lathe.jar") }
+tasks.jar { archiveFileName.set("hello-arbor.jar") }

@@ -32,12 +32,12 @@ val smokeTest by tasks.registering(JavaExec::class) {
     description = "Loads the real example mod jars and fires bridge events at them (no game)."
     dependsOn(prepareSmoke)
     classpath = sourceSets.main.get().runtimeClasspath
-    mainClass.set("dev.danielstephenson.mclathe.agent.DispatchSmokeTest")
+    mainClass.set("dev.danielstephenson.arbor.agent.DispatchSmokeTest")
     doFirst {
         val dir = smokeDir.get().asFile
         dir.resolve("config").mkdirs()
-        dir.resolve("config/hello-lathe.properties").writeText("greeting=Hi there\nprotect-at-or-below-y=-62\ndeny-place-at-or-above-y=-50\n")
-        dir.resolve("config/hello-lathe-client.properties").delete()
+        dir.resolve("config/hello-arbor.properties").writeText("greeting=Hi there\nprotect-at-or-below-y=-62\ndeny-place-at-or-above-y=-50\n")
+        dir.resolve("config/hello-arbor-client.properties").delete()
     }
     args(smokeDir.get().asFile.absolutePath)
 }
@@ -49,7 +49,7 @@ fun transformCheck(side: String, jarVar: String, libsVar: String) = tasks.regist
     val gameJar = System.getenv(jarVar)
     onlyIf("$jarVar is set") { !gameJar.isNullOrBlank() }
     classpath = java25.runtimeClasspath
-    mainClass.set("dev.danielstephenson.mclathe.agent.TransformCheck")
+    mainClass.set("dev.danielstephenson.arbor.agent.TransformCheck")
     val libs = System.getenv(libsVar).orEmpty().split(' ', ':', '\n').filter { it.isNotBlank() }
     args(listOf(side, gameJar.orEmpty()) + libs)
 }

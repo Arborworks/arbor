@@ -1,4 +1,4 @@
-# mc-lathe (working name)
+# Arbor
 
 A clean-room modding framework for Minecraft: Java Edition. A Java agent (`java.lang.instrument`)
 loads mods from a `mods/` folder and injects a few event hooks into the official, unmodified
@@ -11,8 +11,8 @@ agent reads the game version and only hooks versions it knows (26.4 gets its own
   per-mod config, a tick scheduler, persistent per-player and per-server data, messages (chat,
   action bar, title), teleport across dimensions and permission checks, all proven on a real
   26.3 server by `./check.sh` with a scripted test client.
-- First real mod: `homes` (`/sethome`, `/home`), in its own repo (`mc-lathe-homes`), built on the
-  public API only against an mc-lathe checkout (see "Mods in other repos" below).
+- First real mod: `homes` (`/sethome`, `/home`), in its own repo (`mc-arbor-homes`), built on the
+  public API only against an Arbor checkout (see "Mods in other repos" below).
 - Client: 4 events and HUD text, proven offline against the real 26.3 client jar (transform +
   verifier, and dispatch); not yet launched for real (needs a desktop with a display, see below).
 - Next big piece, design only: new blocks and items, [docs/design-registries.md](docs/design-registries.md).
@@ -21,15 +21,15 @@ agent reads the game version and only hooks versions it knows (26.4 gets its own
 flowchart LR
     subgraph JVM["Game JVM (official, unmodified jar)"]
         direction LR
-        A["mc-lathe-agent.jar<br/>premain: version.json -> hook table"] -- "transforms classes<br/>as they load (in memory)" --> G["Game classes<br/>(server or client)"]
-        G -- "LatheBridge.fire / cancel<br/>(bootstrap class path)" --> B["mc-lathe-bridge.jar"]
+        A["arbor-agent.jar<br/>premain: version.json -> hook table"] -- "transforms classes<br/>as they load (in memory)" --> G["Game classes<br/>(server or client)"]
+        G -- "ArborBridge.fire / cancel<br/>(bootstrap class path)" --> B["arbor-bridge.jar"]
         B --> E["EventBus + Scheduler"]
-        E --> M1["mods/hello-lathe.jar"]
+        E --> M1["mods/hello-arbor.jar"]
         E --> M2["mods/&lt;other mod&gt;.jar"]
         M1 & M2 -- "API: Player, Server, Commands,<br/>DataStore, Scheduler" --> R["GameAccess<br/>(reflection, javap-verified names)"]
         R --> G
     end
-    M2 -. "side files" .-> D[("mc-lathe-data/&lt;mod&gt;/<br/>players/&lt;uuid&gt;.properties")]
+    M2 -. "side files" .-> D[("arbor-data/&lt;mod&gt;/<br/>players/&lt;uuid&gt;.properties")]
     M1 -. "config" .-> C[("config/&lt;mod&gt;.properties")]
 ```
 
@@ -40,7 +40,7 @@ flowchart LR
 
 Cancelling (`event.cancel()`) makes the game take its own refusal path: a kept block is resent to
 the client, a refused placement keeps the item, a dropped chat message reaches nobody
-(docs/hooks.md has the bytecode details). If anything goes wrong inside mc-lathe, nothing is cancelled.
+(docs/hooks.md has the bytecode details). If anything goes wrong inside Arbor, nothing is cancelled.
 
 Commands:
 ```java
@@ -61,7 +61,7 @@ Players, messages, teleport:
 ```java
 events.onPlayerJoin(player -> {
     player.sendMessage("Welcome, " + player.name());          // chat line
-    player.sendActionBar("mc-lathe is here");                 // above the hotbar
+    player.sendActionBar("arbor is here");                 // above the hotbar
     player.sendTitle("Hello", "subtitle, may be null");       // middle of the screen
     Location here = player.location();                        // dimension, x, y, z, yaw, pitch
     player.teleport(new Location(Location.NETHER, 8.5, 100, 8.5, 0, 0));  // across dimensions
@@ -79,8 +79,8 @@ context.scheduler().runLater(100, t::cancel);                 // stop it after 5
 Persistent data (side files next to the server, never in the world save; every change is saved at
 once, atomically):
 ```java
-DataStore server = context.serverData();                      // mc-lathe-data/<mod>/server.properties
-DataStore mine = context.playerData(player.uuid());           // mc-lathe-data/<mod>/players/<uuid>.properties
+DataStore server = context.serverData();                      // arbor-data/<mod>/server.properties
+DataStore mine = context.playerData(player.uuid());           // arbor-data/<mod>/players/<uuid>.properties
 mine.set("mark", "minecraft:overworld|8.5|-60|10.5|0|0");
 String mark = mine.get("mark", "none");
 ```
@@ -89,22 +89,22 @@ HUD: `context.clientEvents().onHudText(hud -> hud.text("hello", 4, 4, 0xFFFFFF))
 frame while the HUD is visible (below chat and the player list).
 
 `context.config()` reads `config/<mod id>.properties` (written with the defaults the mod asked for
-when missing). `context.gameVersion()` is the detected game version. Built in: `/lathe` lists the
+when missing). `context.gameVersion()` is the detected game version. Built in: `/arbor` lists the
 loaded mods. `/reload` re-adds mod commands; nothing else reloads (docs/hooks.md).
 
 What a check run proves (excerpt of `./check.sh`, real 26.3 server, scripted client):
 ```
 game version 26.3 -> hook table server-26.3
-[mc-lathe/hello-lathe] Hi there, LatheBot (permission level 0, at minecraft:overworld 2.5, -60.0, -9.5 (yaw 0, pitch 0))
-[mc-lathe/hello-lathe] LatheBot has no mark
-[mc-lathe/hello-lathe] mark of LatheBot set at minecraft:overworld 3.5, -60.0, -6.5 (yaw 0, pitch 0)
-[mc-lathe/hello-lathe] kept LatheBot from placing a block at 4, -60, -10 (y >= -60)
-[mc-lathe/hello-lathe] LatheBot places a block at 2, -61, -10
-[mc-lathe/hello-lathe] 40 ticks after join: sent message, action bar and title to LatheBot (online: 1)
-[mc-lathe/hello-lathe] took LatheBot back from minecraft:the_nether 8.5, 100.0, 8.5 (yaw 0, pitch 0) to minecraft:overworld 3.5, -60.0, -6.5 (yaw 0, p
-[mc-lathe/hello-lathe] server start #2 (from mod data)
-[mc-lathe/hello-lathe] mark of LatheBot is blocked (minecraft:stone), not teleported
-bot: got title: mc-lathe
+[arbor/hello-arbor] Hi there, ArborBot (permission level 0, at minecraft:overworld 2.5, -60.0, -9.5 (yaw 0, pitch 0))
+[arbor/hello-arbor] ArborBot has no mark
+[arbor/hello-arbor] mark of ArborBot set at minecraft:overworld 3.5, -60.0, -6.5 (yaw 0, pitch 0)
+[arbor/hello-arbor] kept ArborBot from placing a block at 4, -60, -10 (y >= -60)
+[arbor/hello-arbor] ArborBot places a block at 2, -61, -10
+[arbor/hello-arbor] 40 ticks after join: sent message, action bar and title to ArborBot (online: 1)
+[arbor/hello-arbor] took ArborBot back from minecraft:the_nether 8.5, 100.0, 8.5 (yaw 0, pitch 0) to minecraft:overworld 3.5, -60.0, -6.5 (yaw 0, p
+[arbor/hello-arbor] server start #2 (from mod data)
+[arbor/hello-arbor] mark of ArborBot is blocked (minecraft:stone), not teleported
+bot: got title: arbor
 bot: back at the saved spot at 3.5, -60.0, -6.5
 ```
 
@@ -112,13 +112,13 @@ bot: back at the saved spot at 3.5, -60.0, -6.5
 
 | Folder | What |
 |--------|------|
-| `bridge/` | `LatheBridge`, the one class game code calls (goes on the bootstrap class path) |
-| `api/` | What mods compile against, both sides: `LatheMod`, `ModContext`, `Events`, `ClientEvents`, `Commands`, `ModConfig`, `Scheduler`, `DataStore`, `Location`, facades |
+| `bridge/` | `ArborBridge`, the one class game code calls (goes on the bootstrap class path) |
+| `api/` | What mods compile against, both sides: `ArborMod`, `ModContext`, `Events`, `ClientEvents`, `Commands`, `ModConfig`, `Scheduler`, `DataStore`, `Location`, facades |
 | `agent/src` | Agent entry (side and version detection), mod loader, config, data, scheduler, commands, event bus, hook tables, game access (Java 21+) |
 | `agent/src25` | `HookTransformer` (`java.lang.classfile`, Java 25) |
-| `example-mod/` | `hello-lathe` (server): uses every server feature: logs every event, `/hello [name]`, operator-only `/poke <player> [times]`, `/mark` + `/back` (per-player data, teleport across dimensions, refuses a blocked spot), keeps blocks at or below `protect-at-or-below-y`, refuses placements at or above `deny-place-at-or-above-y`, drops chat containing `blocked-word`, a start counter in server data, scheduled welcome message + action bar + title, a self-cancelling repeating task |
-| `example-client-mod/` | `hello-lathe-client`: logs client started, title screen, every 200 client ticks, stop; HUD text top-left |
-| `mods/playtest-probe/` | `playtest-probe`: a [playtester](https://github.com/Preponderous-Software/playtester) probe (API only); off unless `-Dmclathe.playtest.out=DIR` |
+| `example-mod/` | `hello-arbor` (server): uses every server feature: logs every event, `/hello [name]`, operator-only `/poke <player> [times]`, `/mark` + `/back` (per-player data, teleport across dimensions, refuses a blocked spot), keeps blocks at or below `protect-at-or-below-y`, refuses placements at or above `deny-place-at-or-above-y`, drops chat containing `blocked-word`, a start counter in server data, scheduled welcome message + action bar + title, a self-cancelling repeating task |
+| `example-client-mod/` | `hello-arbor-client`: logs client started, title screen, every 200 client ticks, stop; HUD text top-left |
+| `mods/playtest-probe/` | `playtest-probe`: a [playtester](https://github.com/Preponderous-Software/playtester) probe (API only); off unless `-Darbor.playtest.out=DIR` |
 | `tests/playtest/` | playtester profile (`profile.json`, `profile.md`) and `launch.sh` that starts the server with its own window and the bot |
 | `test/src` | `DispatchSmokeTest`: real loader + real mod jars, events fired through the bridge; scheduler, data store and version checks |
 | `test/src25` | `TransformCheck`: real transformer on real game classes + JDK verifier (needs the jars) |
@@ -139,15 +139,15 @@ JAVA_HOME=/path/to/jdk-25 ./check.sh          # everything below, pass or fail
 [localci](https://github.com/dmccoystephenson/localci) on the owner's machine
 (`.github/workflows/check.yml`; on GitHub that job is skipped, so no hosted runner starts). It does: build (`-Xlint:all -Werror`), smoke test, TransformCheck on the
 server and client jars, then a real server on a fresh flat world in a temporary folder, deleted
-afterwards. Game files are read from `MC_LATHE_DL` (default `/root/scratch/mc-lathe-dl`) or the
+afterwards. Game files are read from `ARBOR_DL` (default `/root/scratch/arbor-dl`) or the
 variables at the top of `check.sh`; they never go in this repo. The server only starts if the
 EULA was accepted (see the top of `check.sh`).
 
-The server part (`scripts/run-test-server.sh` with `MC_LATHE_JOIN_BOT=1`, 127.0.0.1:25591 by
-default; `MC_LATHE_PORT` changes it) runs `scripts/join_bot.py`, a minimal offline-mode client, and
+The server part (`scripts/run-test-server.sh` with `ARBOR_JOIN_BOT=1`, 127.0.0.1:25591 by
+default; `ARBOR_PORT` changes it) runs `scripts/join_bot.py`, a minimal offline-mode client, and
 waits for every proof line:
 1. **First run.** The bot joins (greeting with permission level and location), runs `/back` (nothing
-   marked yet), `/mark`, chats, runs `/lathe`, `/hello`, `/hello Alex` and `/poke` (refused: not an
+   marked yet), `/mark`, chats, runs `/arbor`, `/hello`, `/hello Alex` and `/poke` (refused: not an
    operator), uses and breaks a block, has a chat message dropped and a protected block kept, gets
    the scheduled chat line, action bar and title, places one block and has one placement refused
    (the client gets air back). The console sends it to the Nether; the bot runs `/back` and is back
@@ -160,32 +160,32 @@ It switches the test server to `online-mode=false`, `white-list=false`, `gamemod
 `enforce-secure-profile=false`; the server is bound to 127.0.0.1 only and never announced.
 
 By hand: put mod jars in `<server dir>/mods/` and start the server with
-`java -javaagent:/path/to/mc-lathe-agent.jar -jar server.jar nogui`
-(`mc-lathe-bridge.jar` must sit next to the agent jar). Stop it with `stop` from the console.
+`java -javaagent:/path/to/arbor-agent.jar -jar server.jar nogui`
+(`arbor-bridge.jar` must sit next to the agent jar). Stop it with `stop` from the console.
 
 Client (not yet tried for real): in the launcher's installation settings, add the JVM argument
-`-javaagent:<abs path>/mc-lathe-agent.jar=<game dir>/mods` (bridge jar next to it) and put client
+`-javaagent:<abs path>/arbor-agent.jar=<game dir>/mods` (bridge jar next to it) and put client
 mod jars in `<game dir>/mods/`. The agent sees the client's main class on the class path and uses
-the client hook table (`-Dmclathe.side=client|server` overrides). Lines go to `logs/latest.log`. To see HUD text, open a world (singleplayer is fine).
+the client hook table (`-Darbor.side=client|server` overrides). Lines go to `logs/latest.log`. To see HUD text, open a world (singleplayer is fine).
 
 ## Playtester
 
 `tests/playtest/` is a [playtester](https://github.com/Preponderous-Software/playtester) profile (x11
-driver) that proves mc-lathe on a real 26.3 server, deterministically and without an AI:
+driver) that proves Arbor on a real 26.3 server, deterministically and without an AI:
 
 ```sh
 JAVA_HOME=/path/to/jdk-25 ./gradlew -q jars
 PT_ROOT=/tmp/pt pt smoke --game-dir .        # from this folder; PASS or FAIL, exit code 0 or 1
 ```
 
-`launch.sh` builds a fresh server folder (mods `hello-lathe`, `playtest-probe`), starts the
-official server jar (`MC_SERVER_JAR`, default `/root/scratch/mc-lathe-dl/jar/server.jar`) with the
+`launch.sh` builds a fresh server folder (mods `hello-arbor`, `playtest-probe`), starts the
+official server jar (`MC_SERVER_JAR`, default `/root/scratch/arbor-dl/jar/server.jar`) with the
 agent and **without `nogui`**, so the server opens its own Swing window on playtester's Xvfb display,
 and joins `scripts/join_bot.py` as the player. Loopback only, offline mode, port 25591
-(`MC_LATHE_PORT`; refused if in use). The EULA must be accepted (`MC_LATHE_EULA_FILE`).
+(`ARBOR_PORT`; refused if in use). The EULA must be accepted (`ARBOR_EULA_FILE`).
 
 The smoke script waits for the world, screenshots the window, lets the bot join and `/mark`,
-types `give LatheBot minecraft:stone 4` and then `execute in minecraft:the_nether run tp LatheBot 8 100 8`
+types `give ArborBot minecraft:stone 4` and then `execute in minecraft:the_nether run tp ArborBot 8 100 8`
 into the server window's console field, and passes when the probe records a `teleported` event from
 the Nether back to the Overworld. So it proves, through the real window: the agent loads, the mods
 run, a player joins, `/mark` and `/back` work across dimensions, and the probe's `state.json` and
@@ -195,7 +195,7 @@ run, a player joins, `/mark` and `/back` work across dimensions, and the probe's
 
 ## Writing a mod
 
-Implement `LatheMod`, list the class in `META-INF/services/dev.danielstephenson.mclathe.api.LatheMod`,
+Implement `ArborMod`, list the class in `META-INF/services/dev.danielstephenson.arbor.api.ArborMod`,
 compile against the `api` classes (`compileOnly(project(":api"))`, see `example-mod/build.gradle.kts`),
 and drop the jar in `mods/`. See `example-mod/` (server), `example-client-mod/` (client). Events of the other side simply never fire, so one mod can do both.
 Listeners and command handlers that throw are logged and skipped; the game keeps running.
@@ -203,11 +203,11 @@ Listeners and command handlers that throw are logged and skipped; the game keeps
 ### Mods in other repos
 
 A mod can live in its own repo and still build and test against this one (the `homes` mod in
-`mc-lathe-homes` does):
-- Build: `settings.gradle.kts` has `includeBuild("../mc-lathe")` (any path to a checkout), and the mod
-  uses `compileOnly("dev.danielstephenson.mclathe:api")`; Gradle substitutes this build's `api`.
+`mc-arbor-homes` does):
+- Build: `settings.gradle.kts` has `includeBuild("../arbor")` (any path to a checkout), and the mod
+  uses `compileOnly("dev.danielstephenson.arbor:api")`; Gradle substitutes this build's `api`.
 - Real server proof: its check script runs `./gradlew jars` here, sources `scripts/test-server-lib.sh`
-  (`lathe_prepare_dir`, `start_server`, `wait_for`, `expect`, `stop_server`) and drives
+  (`arbor_prepare_dir`, `start_server`, `wait_for`, `expect`, `stop_server`) and drives
   `scripts/join_bot.py`, whose `--set-cmd=NAME` / `--back-cmd=NAME` swap `/mark` and `/back` for the
   mod's own commands.
 
