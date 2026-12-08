@@ -47,6 +47,14 @@ step "build, smoke test, TransformCheck"
 [ -f "$MC_SERVER_INNER_JAR" ] || { echo "no server inner jar at $MC_SERVER_INNER_JAR" >&2; exit 1; }
 ./gradlew --console=plain -q check
 
+step "release tooling and mod-author docs: release notes, doc snippets, the standalone mod build (api jar from build/release)"
+python3 -I scripts/test_release_notes.py
+python3 -I scripts/check-doc-snippets.py --self-test
+python3 -I scripts/check-doc-snippets.py
+./gradlew --console=plain -q releaseAssets
+(cd build/release && sha256sum -c SHA256SUMS)
+scripts/test-standalone-build.sh
+
 if [ "${ARBOR_SKIP_SERVER:-}" = 1 ]; then
   step "real server skipped (ARBOR_SKIP_SERVER=1)"
   exit 0

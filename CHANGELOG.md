@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- **Releases:** `.github/workflows/release.yml` builds and publishes a GitHub release when a `v*` tag is pushed,
+  on a hosted runner and without game files: `./gradlew releaseAssets` writes `build/release` (the dist zip,
+  `arbor-agent.jar`, `arbor-bridge.jar`, `arbor-api-<version>.jar`, `SHA256SUMS`); the release notes are the
+  CHANGELOG section of the version (`scripts/release-notes.py`, unit-tested); `scripts/check-release-version.sh`
+  checks tag, build version, `Versions.ARBOR` and CHANGELOG agree. Actions are pinned by commit SHA.
+- **Docs for mod authors:** `docs/versioning.md` (what is stable, what is experimental, game versions, the
+  release checklist) and `docs/getting-started.md` (a first mod from zero, standalone Gradle build against the
+  release api jar with a pinned sha256). The tutorial mod is `examples/getting-started` (`greeter`); it is
+  compiled by `check`, its doc snippets are verified against the source (`scripts/check-doc-snippets.py`), the
+  standalone build is rebuilt from `build/release` (`scripts/test-standalone-build.sh`), and the dist-zip server
+  run loads it, runs `/greet` and checks its config file.
 - **Install and distribution:** `./gradlew dist` builds `build/dist/arbor-<version>.zip` (agent, bridge,
   example mods, `start-server.sh`/`.bat` with a Java 25 check and no EULA handling, `arbor-launcher-args.py`/`.ps1`
   that print the JVM argument for the official launcher, `README-INSTALL.md`, licence; reproducible, no game

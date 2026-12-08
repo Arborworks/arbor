@@ -74,7 +74,7 @@ val clientTestMods by tasks.registering(Sync::class) {
 tasks.register("check") {
     group = "verification"
     description = "Builds the jars and runs the smoke test (plus TransformCheck when the game jars are given)."
-    dependsOn(jars, testMods, clientTestMods, ":test:smokeTest", ":test:robustnessTest", ":test:transformCheck")
+    dependsOn(jars, testMods, clientTestMods, ":examples:getting-started:jar", ":test:smokeTest", ":test:robustnessTest", ":test:transformCheck")
 }
 
 /**
@@ -109,4 +109,29 @@ val dist by tasks.registering(Zip::class) {
     from("LICENSE") { into(root) }
     from("CHANGELOG.md") { into(root) }
     from("dist/mods-README.txt") { rename { "README.txt" }; into("$root/mods") }
+}
+
+/**
+ * What a GitHub release carries, in build/release: the dist zip, arbor-agent.jar and arbor-bridge.jar (stable names a server
+ * host pins by sha256; the agent loads the bridge from the same folder), arbor-api-<version>.jar (what mods compile against) and SHA256SUMS over all of them.
+ * Needs no game files: the same build as `dist`.
+ */
+val releaseAssets by tasks.registering(Sync::class) {
+    group = "distribution"
+    description = "Builds build/release: dist zip, agent, bridge, api jars, SHA256SUMS."
+    val version = project(":agent").version.toString()
+    from(dist) { include("*.zip") }
+    from(project(":agent").tasks.named("jar"))
+    from(project(":bridge").tasks.named("jar"))
+    from(project(":api").tasks.named("jar")) { rename { "arbor-api-$version.jar" } }
+    into(layout.buildDirectory.dir("release"))
+    doLast {
+        val dir = destinationDir
+        val lines = dir.listFiles { f -> f.isFile && f.name != "SHA256SUMS" }.orEmpty().sortedBy { it.name }.map { f ->
+            val md = java.security.MessageDigest.getInstance("SHA-256")
+            f.inputStream().use { ins -> val buf = ByteArray(65536); while (true) { val n = ins.read(buf); if (n < 0) break; md.update(buf, 0, n) } }
+            md.digest().joinToString("") { "%02x".format(it) } + "  " + f.name
+        }
+        File(dir, "SHA256SUMS").writeText(lines.joinToString("\n") + "\n")
+    }
 }
