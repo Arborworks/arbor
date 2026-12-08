@@ -1,13 +1,17 @@
 package dev.danielstephenson.arbor.example.client;
 
-import dev.danielstephenson.arbor.api.ClientEvents;
 import dev.danielstephenson.arbor.api.ArborMod;
+import dev.danielstephenson.arbor.api.Client;
+import dev.danielstephenson.arbor.api.ClientEvents;
 import dev.danielstephenson.arbor.api.ModContext;
 import dev.danielstephenson.arbor.api.ModLogger;
+import dev.danielstephenson.arbor.api.ModScreen;
 
 /**
  * The example client mod: logs when the client has loaded, at the title screen, every N ticks and on
- * stop, and shows a line of text in the top-left corner of the in-game HUD.
+ * stop; shows a line of text in the top-left corner of the in-game HUD; registers two keys (they appear
+ * in Controls under "Hello Arbor"): one writes to the chat and the action bar, one opens a small screen
+ * with text and buttons.
  */
 public final class HelloArborClient implements ArborMod {
 
@@ -52,5 +56,30 @@ public final class HelloArborClient implements ArborMod {
                 log.info("HUD text drawn (" + hud.width() + "x" + hud.height() + " GUI pixels)");
             }
         });
+
+        // Keys: real game key mappings, rebindable in Controls, saved with the game's options.
+        events.registerKey("say-hello", "Say hello", context.config().get("say-key", "J"), "Hello Arbor", client -> {
+            log.info("key say-hello pressed");
+            client.showMessage("hello from the arbor example mod");
+            client.showActionBar("hello (action bar)");
+        });
+        events.registerKey("open-menu", "Open the example screen", context.config().get("menu-key", "K"),
+                "Hello Arbor", client -> {
+                    log.info("key open-menu pressed");
+                    client.openScreen(menu(log));
+                });
+    }
+
+    /** A mod screen: a title, two lines of text and two buttons. */
+    private static ModScreen menu(ModLogger log) {
+        return ModScreen.builder("Hello Arbor")
+                .line("This screen comes from a mod.")
+                .line("No game classes were subclassed by the mod.")
+                .button("Say hello", client -> {
+                    log.info("screen button 'Say hello' clicked");
+                    client.showMessage("hello from the example screen");
+                })
+                .button("Close", Client::closeScreen)
+                .build();
     }
 }
