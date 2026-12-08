@@ -30,6 +30,8 @@ public final class LatheAgent {
         Side side = detectSide();
         ModLoader.log("mc-lathe agent starting on Java " + Runtime.version() + " (" + side + ")");
 
+        // Known before mods load, so onLoad can read context.gameVersion().
+        GameVersion.read(null).ifPresent(GAME_VERSION::set);
         CommandRegistry commands = new CommandRegistry();
         EventBus bus = new EventBus(commands);
         ModLoader loader = new ModLoader(modsDir, side, bus, commands);
@@ -37,12 +39,28 @@ public final class LatheAgent {
         registerBuiltins(commands, mods);
         LatheBridge.install(bus);
 
-        List<HookPoint> hooks = side == Side.CLIENT ? HookPoint.CLIENT_26_3 : HookPoint.SERVER_26_3;
-        ClassFileTransformer transformer = (ClassFileTransformer) Class.forName(TRANSFORMER)
-                .getConstructor(List.class)
-                .newInstance(hooks);
+        // The hook table depends on the game version (version.json in the game jar). The system loader
+        // sees it on both sides today (the server bundler jar and the client jar carry one); if it
+        // does not, the transformer reads it through the game's own loader on the first game class.
+        VersionedTransformer transformer = new VersionedTransformer(side, LatheAgent::hookTransformer,
+                GAME_VERSION::set);
+        GameVersion.read(null).ifPresent(transformer::resolve);
         inst.addTransformer(transformer);
-        ModLoader.log(mods.size() + " mod(s) loaded; " + hooks.size() + " " + side + " hook(s) registered");
+        ModLoader.log(mods.size() + " mod(s) loaded"
+                + (transformer.resolved() ? "" : "; game version not known yet, hook table picked on first game class"));
+    }
+
+    /** The detected game version ("26.3"), or null until it is known. */
+    static final java.util.concurrent.atomic.AtomicReference<String> GAME_VERSION =
+            new java.util.concurrent.atomic.AtomicReference<>();
+
+    /** The Java 25 HookTransformer, loaded by name so this class still loads on an older JDK. */
+    static ClassFileTransformer hookTransformer(List<HookPoint> hooks) {
+        try {
+            return (ClassFileTransformer) Class.forName(TRANSFORMER).getConstructor(List.class).newInstance(hooks);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("HookTransformer unavailable: " + e, e);
+        }
     }
 
     static Side detectSide() {

@@ -15,3 +15,7 @@ whitelist.json
 banned-*.json
 usercache.json
 __pycache__/
+.gradle/
+.kotlin/
+# The Gradle wrapper jar is the one jar that belongs in the repo
+!gradle/wrapper/gradle-wrapper.jar

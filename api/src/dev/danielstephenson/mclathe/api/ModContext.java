@@ -20,6 +20,21 @@ public interface ModContext {
 
     Side side();
 
+    /** The game version mc-lathe detected ("26.3"), or "unknown" before it is known. */
+    String gameVersion();
+
+    /** The running server (players, broadcast, blocks). Its methods work once the server has started. */
+    Server server();
+
+    /** Tasks on the server thread, counted in ticks. */
+    Scheduler scheduler();
+
+    /** This mod's data for the whole server (side file, survives restarts). */
+    DataStore serverData();
+
+    /** This mod's data for one player, by UUID (side file, survives restarts; works while they are offline). */
+    DataStore playerData(java.util.UUID player);
+
     /** Ids of all loaded mods, in load order (a live view: complete once loading has finished). */
     List<String> loadedMods();
 }

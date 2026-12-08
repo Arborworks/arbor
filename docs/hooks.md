@@ -1,9 +1,26 @@
 # Hooks (Minecraft Java Edition 26.3)
 
 All names were read from the official, unobfuscated 26.3 server and client jars with `javap`.
-`build.sh` re-checks every hook offline against the real jars when `MC_SERVER_INNER_JAR` /
-`MC_CLIENT_JAR` are set (`TransformCheck`: the real transformer on the real class, then the JDK
-class-file verifier).
+`./gradlew check` (and `./check.sh`) re-checks every hook offline against the real jars when
+`MC_SERVER_INNER_JAR` / `MC_CLIENT_JAR` are set (`TransformCheck`: the real transformer on the real
+class, then the JDK class-file verifier).
+
+## Which table: the game version
+
+The agent reads `version.json` at the root of the game jar (in the 26.3 server bundler jar, the
+inner server jar and the client jar; `"id": "26.3"`) and picks the hook table for that version
+(`HookTables`): today `server-26.3` and `client-26.3`. The system class loader sees the file on
+both sides; if it ever does not, the transformer reads it through the loader of the first class
+that can see it (the game's own loader). Log line: `game version 26.3 -> hook table server-26.3 (12 hooks)`.
+
+An unknown version gets one loud line and **no hooks**; the game runs unchanged:
+`UNSUPPORTED game version 26.4 (SERVER): no hooks, the game runs unchanged; this mc-lathe supports 26.3`.
+`TransformCheck` picks its table the same way and fails on an unknown version.
+
+**Adding a version** (26.4 when it is released): javap every hook below on the new jars, add
+`SERVER_26_4`/`CLIENT_26_4` tables to `HookPoint` and a `"26.4"` entry to `HookTables`, then run
+`MC_LATHE_GAME_VERSION=26.4 MC_LATHE_DL=<26.4 downloads> ./check.sh` and the 26.3 check again.
+A release candidate may be dry-run but is never listed as supported.
 
 ## Server (dedicated server)
 
@@ -18,6 +35,8 @@ class-file verifier).
 | `chat_message` | `net.minecraft.server.network.ServerGamePacketListenerImpl` | `broadcastChatMessage(PlayerChatMessage)V` (private; the validated message, on the server thread) | method entry | `this` (public `player` field) and local 1 (`PlayerChatMessage.signedContent()`) |
 | `before_block_break` (cancellable) | `net.minecraft.server.level.ServerPlayerGameMode` | `destroyBlock(BlockPos)Z` | method entry: `if (LatheBridge.cancel(...)) return false;` | `this` and local 1 (`BlockPos`) |
 | `before_chat` (cancellable) | `net.minecraft.server.network.ServerGamePacketListenerImpl` | `broadcastChatMessage(PlayerChatMessage)V` | method entry, before `chat_message`: `if (LatheBridge.cancel(...)) return;` | `this` and local 1 |
+| `player_left` | `net.minecraft.server.players.PlayerList` | `remove(ServerPlayer)V` (quit, kick, server stop) | method entry, before the player leaves the level and the list | local 1 (`ServerPlayer`) |
+| `before_block_place` (cancellable) | `net.minecraft.world.item.BlockItem` | `place(BlockPlaceContext)InteractionResult` | method entry: `if (LatheBridge.cancel(...)) return InteractionResult.FAIL;` | `this` and local 1 (`UseOnContext.getPlayer()`, `BlockPlaceContext.getClickedPos()`) |
 | `commands_created` (internal) | `net.minecraft.commands.Commands` | `<init>(Commands$CommandSelection, CommandBuildContext)V` | before its `return` | `this`; the agent adds mod commands to `getDispatcher()` |
 
 ### Cancellable events: return paths (javap -c on the 26.3 server jar)
@@ -37,6 +56,14 @@ class-file verifier).
   before both: nobody, the sender included, receives the message; the server's chain state was
   already updated by `handleChat`, so the next message from that client is accepted normally.
   `chat_message` comes after the cancel check, so it does not fire either.
+- **Block place.** `BlockItem.place(BlockPlaceContext)` is the only `place` in the item classes
+  (javap over `net/minecraft/world/item/*`: no subclass overrides it; `DoubleHighBlockItem` overrides
+  only `placeBlock`, which `place` calls). Its own refusals (feature disabled, `canPlace` false, no
+  placement state, `placeBlock` false) all `getstatic InteractionResult.FAIL; areturn` before any
+  change; a cancel returns the same value at entry, so the item is not used up. The client's
+  prediction is undone because the game's use-item-on handler resends the clicked block and its
+  neighbour (proven: the bot gets a block update with state 0, air, for the refused position).
+  Placements without a player (`getPlayer()` null, e.g. dispensers) fire no event.
 - **Fail-safe.** `LatheBridge.cancel` returns false when the agent is not installed or anything
   throws (the error is logged), so the game behaves as without mc-lathe. A listener that throws is
   skipped; a cancel it made before throwing still counts.
@@ -63,6 +90,43 @@ game leaves the command out of the tree it sends to players below the level (`Co
 The tree is literal -> each argument in order; every node from the last required argument on gets
 `executes`, which is how optional arguments work. Brigadier's `then` builds the child at once, so
 the chain is built from the last node back.
+
+## Game names the API uses (server)
+
+All by reflection through the game's own class loader (`Reflect`, `GameAccess`); read with javap
+from the 26.3 server jar.
+
+| API | Game |
+|-----|------|
+| `Player.uuid/location` | `Entity.getUUID()`, `getX/getY/getZ()`, `getYRot/getXRot()`, `level()`; `Level.dimension()` -> `ResourceKey.identifier()` |
+| `Player.teleport` | `ServerLevel.getServer()`, `MinecraftServer.getAllLevels()`, `ServerPlayer.teleportTo(ServerLevel, double, double, double, Set<Relative>, float, float, boolean)` with an empty set (absolute) |
+| `Player.sendMessage/sendActionBar` | `ServerPlayer.sendSystemMessage(Component, boolean overlay)`, `Component.literal(String)` |
+| `Player.sendTitle` | `ServerPlayer.connection` -> `ServerCommonPacketListenerImpl.send(Packet)` with `ClientboundSetTitlesAnimationPacket(10, 70, 20)`, `ClientboundSetSubtitleTextPacket(Component)`, `ClientboundSetTitleTextPacket(Component)` |
+| `Player.permissionLevel`, `CommandSender.hasPermission` | `Commands.hasPermission(Commands.LEVEL_*)` (a `Predicate` on `CommandSourceStack`), tested on the sender's source or `ServerPlayer.createCommandSourceStack()`; highest passing level. Fails closed (level 0) if unavailable. |
+| `CommandSender.player` | `CommandSourceStack.getPlayer()` (null for the console) |
+| `Server.players/player/broadcast` | `MinecraftServer.getPlayerList()`, `PlayerList.getPlayers()`, `getPlayer(UUID)`, `getPlayerByName(String)`, `broadcastSystemMessage(Component, boolean)` |
+| `Server.blockAt` | `new BlockPos(int, int, int)`, `Level.getBlockState(BlockPos)`, `BlockState.getBlock()`, `BuiltInRegistries.BLOCK.getKey(Block)` |
+
+`Scheduler` and `DataStore` use no game code: the scheduler runs from `server_tick`; data lives in
+`mc-lathe-data/<mod id>/server.properties` and `mc-lathe-data/<mod id>/players/<uuid>.properties`
+next to `mods/`, written through a temporary file and an atomic rename.
+
+## Stopping and reloading
+
+- **`stop` from the console** runs `stopServer`; `server_stopping` fires and its log lines appear.
+- **A plain SIGTERM** (tested 12-07 on a real 26.3 server, exit status 143): **no log line at all**
+  appears after the signal, not even the game's own "Stopping server", so `server_stopping` lines
+  are lost either way. javap shows why it should still save: `net.minecraft.server.Main` registers a
+  "Server Shutdown Thread" (`Main$1`) that calls `DedicatedServer.halt(true)`, which clears `running`
+  and joins the server thread, whose `runServer` calls `stopServer` on the way out. Whether
+  `stopServer` (and so `server_stopping`) completes before the JVM exits was **not proven**: logging
+  shuts down too early to show it. Use `stop` from the console (as `check.sh` does); mods should not
+  rely on `onServerStopping` for anything that must happen, and `DataStore` writes at once for that reason.
+- **`/reload`** builds a new `Commands` object, so `commands_created` fires again and mod commands
+  are re-added (the agent's command list is kept). Nothing else is reloaded: mods are not reloaded or
+  re-run (`onLoad` runs once per JVM), config files are not re-read, event listeners and scheduled
+  tasks stay as they are, and mod data stores keep their state. To change a mod or its config,
+  restart the server.
 
 ## Client
 

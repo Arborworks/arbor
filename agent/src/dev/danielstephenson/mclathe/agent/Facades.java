@@ -18,10 +18,29 @@ import java.lang.reflect.Method;
 final class Facades {
     private Facades() {}
 
+    /**
+     * A player facade. World calls go through {@link GameAccess}; when the game lacks something they
+     * throw IllegalStateException into the mod (the dispatcher logs it), never into the game.
+     */
     static Player player(Object handle) {
+        if (handle == null) {
+            return null;
+        }
         return new Player() {
             @Override public String name() { return playerName(handle); }
+            @Override public java.util.UUID uuid() { return GameAccess.uuid(handle); }
+            @Override public dev.danielstephenson.mclathe.api.Location location() { return GameAccess.location(handle); }
+            @Override public boolean teleport(dev.danielstephenson.mclathe.api.Location to) {
+                return to != null && GameAccess.teleport(handle, to);
+            }
+            @Override public void sendMessage(String message) { GameAccess.sendSystem(handle, message, false); }
+            @Override public void sendActionBar(String message) { GameAccess.sendSystem(handle, message, true); }
+            @Override public void sendTitle(String title, String subtitle) { GameAccess.sendTitle(handle, title, subtitle); }
+            @Override public int permissionLevel() { return GameAccess.permissionLevel(handle); }
             @Override public Object handle() { return handle; }
+            @Override public boolean equals(Object o) { return o instanceof Player p && p.handle() == handle; }
+            @Override public int hashCode() { return System.identityHashCode(handle); }
+            @Override public String toString() { return name(); }
         };
     }
 
@@ -55,6 +74,26 @@ final class Facades {
         return new ChatMessage() {
             @Override public Player player() { return p; }
             @Override public String text() { return t; }
+        };
+    }
+
+    /**
+     * Before a block is placed: subjects are the BlockItem and the BlockPlaceContext
+     * ({@code UseOnContext.getPlayer()}, {@code BlockPlaceContext.getClickedPos()}: the position the
+     * new block would go). Null (no event) for placements without a player, e.g. dispensers.
+     */
+    static CancellableBlockEvent beforeBlockPlace(Object blockItem, Object context) {
+        Object player = call(context, "getPlayer");
+        if (player == null) {
+            return null;
+        }
+        BlockEvent e = blockEvent(player, blockPos(call(context, "getClickedPos")));
+        return new CancellableBlockEvent() {
+            private volatile boolean cancelled;
+            @Override public Player player() { return e.player(); }
+            @Override public BlockPos pos() { return e.pos(); }
+            @Override public void cancel() { cancelled = true; }
+            @Override public boolean isCancelled() { return cancelled; }
         };
     }
 

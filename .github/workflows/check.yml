@@ -1,0 +1,25 @@
+# The mc-lathe gate, run by localci on the owner's machine (the game jars, a JDK 25 and the
+# EULA-accepted test server folder are there, never on GitHub). On GitHub the job is skipped by its
+# `if` (no hosted runner is started, no minutes are used): localci runs it as actor `localci` and
+# posts the result as the `localci` check on the PR.
+name: check
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  check:
+    if: github.actor == 'localci'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: check.sh (build, smoke test, TransformCheck, real 26.3 server with the bot)
+        run: JAVA_HOME="${MC_LATHE_JDK:-/root/scratch/jdk25/jdk-25.0.5.1+2}" ./check.sh
+      - name: playtester smoke (real server window, probe events)
+        run: |
+          if [ ! -d /root/playtester/src ]; then echo "playtester not on this machine; skipped"; exit 0; fi
+          JAVA_HOME="${MC_LATHE_JDK:-/root/scratch/jdk25/jdk-25.0.5.1+2}" PT_ROOT="$RUNNER_TEMP/pt" \
+            PYTHONPATH=/root/playtester/src python3 -m playtester smoke --game-dir .

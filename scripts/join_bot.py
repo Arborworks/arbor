@@ -9,11 +9,20 @@ example mod cancels and an attempt to break the protected block below (the serve
 are printed, to show the client is told the block is still there). Field layouts of the play packets were read
 from the 26.3 jar with javap (each packet's STREAM_CODEC); see CLEANROOM.md.
 
-Usage: python3 -I join_bot.py <port> [name] [seconds] [--act]
+With --sethome it runs /sethome once spawned; with --homes it runs /home after each teleport the
+console gives it that takes it more than 5 blocks from where it spawned or to another dimension
+(the test script moves it away), and 3 s after first coming home runs /home once more.
+
+Environment: LATHE_BOT_PLACE_AFTER (seconds before --place places, default 4), LATHE_BOT_HOME_DELAY (seconds the bot waits before its /home after being moved, default 0).
+
+Usage: python3 -I join_bot.py <port> [name] [seconds] [--act] [--place] [--sethome] [--homes]
 """
-import hashlib, socket, struct, sys, time, zlib
+import hashlib, os, socket, struct, sys, time, zlib
 
 PROTOCOL = 777
+# Seconds after the first actions before --place places a block (LATHE_BOT_PLACE_AFTER; a test that gives
+# the bot its stone later, through the console, raises it).
+PLACE_AFTER = float(os.environ.get("LATHE_BOT_PLACE_AFTER", "4"))
 # serverbound ids
 SB_INTENTION, SB_HELLO, SB_LOGIN_ACK = 0, 0, 3
 SB_CFG_FINISH, SB_CFG_KEEPALIVE, SB_CFG_PONG, SB_CFG_KNOWN_PACKS = 3, 4, 5, 7
@@ -24,6 +33,7 @@ CB_LOGIN_DISCONNECT, CB_LOGIN_FINISHED, CB_LOGIN_COMPRESSION = 0, 2, 3
 CB_CFG_DISCONNECT, CB_CFG_FINISH, CB_CFG_KEEPALIVE, CB_CFG_PING, CB_CFG_KNOWN_PACKS = 2, 3, 4, 5, 15
 CB_PLAY_KEEPALIVE = 45
 CB_PLAYER_POSITION, CB_SYSTEM_CHAT = 73, 124
+CB_RESPAWN, CB_SET_SUBTITLE, CB_SET_TITLE = 84, 114, 116
 CB_BLOCK_UPDATE, CB_PLAYER_CHAT = 8, 66
 
 
@@ -141,6 +151,16 @@ def act(c, pos):
     print("bot: acted at block %d, %d, %d" % (x, y - 1, z), flush=True)
 
 
+def place(c, pos):
+    """Block place (the console gave the bot stone): on top of the dirt in the hole the bot broke
+    (allowed), then on top of the grass two blocks east (the test config denies y >= -60)."""
+    x, y, z = (int(v // 1) for v in pos)
+    for seq, target in ((4, (x, y - 2, z)), (5, (x + 2, y - 1, z))):
+        c.send(SB_USE_ITEM_ON, varint(0) + block_pos(*target) + varint(1) + struct.pack(">fff", 0.5, 1.0, 0.5)
+               + b"\x00\x00" + varint(seq))
+    print("bot: placed on %d, %d, %d and %d, %d, %d" % (x, y - 2, z, x + 2, y - 1, z), flush=True)
+
+
 def act2(c, pos):
     """Cancellable events: a chat message the example mod drops, and breaking a protected block."""
     x, y, z = (int(v // 1) for v in pos)
@@ -156,6 +176,8 @@ def main():
     name = argv[1] if len(argv) > 1 else "LatheBot"
     stay = float(argv[2]) if len(argv) > 2 else 5
     do_act = "--act" in flags
+    do_place = "--place" in flags
+    homes = "--homes" in flags
     c = Conn(port)
     c.send(SB_INTENTION, varint(PROTOCOL) + string("127.0.0.1") + struct.pack(">H", port) + varint(2))
     c.send(SB_HELLO, string(name) + offline_uuid(name))
@@ -190,7 +212,16 @@ def main():
     end = time.time() + stay
     c.sock.settimeout(1)
     pos, acted_at, acted2, loaded_at = None, None, False, 0.0
+    placed = False
+    home, going_home, asked_again, home_again_at, changed_dimension = None, False, False, None, False
     while time.time() < end:
+        if do_place and acted2 and not placed and time.time() > acted_at + PLACE_AFTER:
+            place(c, pos)
+            placed = True
+        if home_again_at and time.time() > home_again_at:
+            c.send(SB_CHAT_COMMAND, string("home"))
+            print("bot: ran /home again", flush=True)
+            home_again_at = None
         if do_act and pos and acted_at is None and time.time() > loaded_at + 1:
             act(c, pos)
             acted_at = time.time()
@@ -213,14 +244,43 @@ def main():
             # 26.3's ServerboundAcceptTeleportationPacket: id varint, x/y/z doubles, yRot/xRot floats
             c.send(SB_ACCEPT_TELEPORT, varint(tid) + struct.pack(">ddd", *pos) + rot)
             if first:
+                home = pos  # the bot spawns where it left: at its home in the second run
                 c.send(SB_PLAYER_LOADED)
                 loaded_at = time.time()
                 print("bot: spawned at %.1f, %.1f, %.1f" % pos, flush=True)
+                if "--sethome" in flags:
+                    c.send(SB_CHAT_COMMAND, string("home"))     # no home yet: the mod says so
+                    c.send(SB_CHAT_COMMAND, string("sethome"))
+            else:
+                print("bot: teleported to %.1f, %.1f, %.1f" % pos, flush=True)
+                distance = sum((a - b) ** 2 for a, b in zip(pos, home)) ** 0.5
+                if homes and (distance > 5 or changed_dimension) and not going_home:
+                    # moved away by the console (or to another dimension): go home
+                    # (LATHE_BOT_HOME_DELAY seconds later, so an observer sampling once a tick sees the
+                    # bot away; the default 0 keeps the proven timing of check.sh)
+                    time.sleep(float(os.environ.get("LATHE_BOT_HOME_DELAY", "0")))
+                    c.send(SB_CHAT_COMMAND, string("home"))
+                    going_home = True
+                    print("bot: ran /home", flush=True)
+                elif homes and going_home and distance < 1:
+                    print("bot: back home at %.1f, %.1f, %.1f" % pos, flush=True)
+                    going_home = False
+                    if not asked_again:
+                        home_again_at = time.time() + 3
+                        asked_again = True
+            changed_dimension = False
         elif pid in (CB_SYSTEM_CHAT, CB_PLAYER_CHAT):
             # the text is inside an NBT text component / the chat body; print the readable part
             text = "".join(ch for ch in data.decode("utf-8", errors="replace") if ch.isprintable()).strip()
             kind = "reply" if pid == CB_SYSTEM_CHAT else "player chat"
             print("bot: got %s: %s" % (kind, text), flush=True)
+        elif pid == CB_RESPAWN:
+            print("bot: respawn packet (dimension change)", flush=True)
+            changed_dimension = True
+            c.send(SB_PLAYER_LOADED)
+        elif pid in (CB_SET_TITLE, CB_SET_SUBTITLE):
+            text = "".join(ch for ch in data.decode("utf-8", errors="replace") if ch.isprintable()).strip()
+            print("bot: got %s: %s" % ("title" if pid == CB_SET_TITLE else "subtitle", text), flush=True)
         elif pid == CB_BLOCK_UPDATE and acted_at:
             # ClientboundBlockUpdatePacket: BlockPos long, block state id varint
             (v,) = struct.unpack(">Q", data[:8])

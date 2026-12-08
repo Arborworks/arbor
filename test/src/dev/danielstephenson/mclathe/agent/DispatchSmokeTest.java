@@ -21,6 +21,32 @@ public final class DispatchSmokeTest {
     /** ServerPlayer stand-in: public getPlainTextName(). */
     public static final class FakePlayer {
         public String getPlainTextName() { return "Steve"; }
+        public java.util.UUID getUUID() { return new java.util.UUID(1, 2); }
+        public FakeLevel level() { return new FakeLevel(); }
+        public double getX() { return 1.5; }
+        public double getY() { return -60; }
+        public double getZ() { return 2.5; }
+        public float getYRot() { return 90; }
+        public float getXRot() { return 0; }
+    }
+
+    /** Level stand-in: dimension() -> ResourceKey stand-in -> identifier(). */
+    public static final class FakeLevel {
+        public FakeKey dimension() { return new FakeKey(); }
+    }
+
+    /** ResourceKey stand-in. */
+    public static final class FakeKey {
+        public String identifier() { return "minecraft:overworld"; }
+    }
+
+    /** BlockPlaceContext stand-in: getPlayer() (null = a dispenser) and getClickedPos(). */
+    public static final class FakePlaceContext {
+        private final FakePlayer player;
+        private final int y;
+        public FakePlaceContext(FakePlayer player, int y) { this.player = player; this.y = y; }
+        public FakePlayer getPlayer() { return player; }
+        public FakeBlockPos getClickedPos() { return new FakeBlockPos(y); }
     }
 
     /** BlockPos stand-in: public getX/getY/getZ (declared on Vec3i in the game). */
@@ -103,6 +129,13 @@ public final class DispatchSmokeTest {
                 LatheBridge.fire(HookPoint.SERVER_TICK, server);
             }
             LatheBridge.fire(HookPoint.PLAYER_JOINED, new FakePlayer());
+            for (int i = 0; i < 40; i++) {
+                LatheBridge.fire(HookPoint.SERVER_TICK, server); // the join task runs (its game calls fail here: no game)
+            }
+            check(!LatheBridge.cancel(HookPoint.BEFORE_BLOCK_PLACE, new Object(), new FakePlaceContext(new FakePlayer(), -60)), "place allowed");
+            check(LatheBridge.cancel(HookPoint.BEFORE_BLOCK_PLACE, new Object(), new FakePlaceContext(new FakePlayer(), -50)), "place cancelled");
+            check(!LatheBridge.cancel(HookPoint.BEFORE_BLOCK_PLACE, new Object(), new FakePlaceContext(null, -50)), "no player: no event");
+            LatheBridge.fire(HookPoint.PLAYER_LEFT, new FakePlayer());
             LatheBridge.fire(HookPoint.BLOCK_USE, new FakePlayer(), new FakeHit());
             LatheBridge.fireIfTrue(false, HookPoint.BLOCK_BREAK, new FakeGameMode(), new FakeBlockPos()); // must not fire
             LatheBridge.fireIfTrue(true, HookPoint.BLOCK_BREAK, new FakeGameMode(), new FakeBlockPos());
@@ -141,13 +174,19 @@ public final class DispatchSmokeTest {
         check(out.contains("greeting=\"Hi there\""), "config file value read");
         check(count(out, "server started; hello from mc-lathe") == 1, "server_started fired once");
         check(out.contains("[mc-lathe/hello-lathe] tick 600"), "tick listener saw tick 600");
-        check(out.contains("[mc-lathe/hello-lathe] Hi there, Steve"), "player join with configured greeting");
+        check(out.contains("[mc-lathe/hello-lathe] Hi there, Steve (permission level 0, at minecraft:overworld 1.5, -60.0, 2.5 (yaw 90, pitch 0))"),
+                "player join with configured greeting, permission level (fails closed without the game) and location");
+        check(out.contains("server start #"), "server data counter");
+        check(out.contains("repeating task ran 3 times, cancelled"), "scheduler: repeating task cancelled itself");
+        check(out.contains("Steve places a block at 3, -60, -7"), "block place observed");
+        check(count(out, "kept Steve from placing a block at 3, -50, -7") == 1, "block place cancelled once");
+        check(out.contains("[mc-lathe/hello-lathe] Steve left"), "player leave");
         check(out.contains("Steve used block at 3, -61, -7"), "block use");
         check(count(out, "Steve broke block at 3, -61, -7") == 1, "block break fired once, only when true");
         check(out.contains("chat from Steve: hi all"), "chat");
         check(out.contains("(reply to Steve) mc-lathe: 2 mod(s) loaded: hello-lathe-client, hello-lathe"), "/lathe reply");
         check(out.contains("/hello run by Steve"), "/hello handler");
-        check(out.contains("server stopping after 600 ticks"), "stopping event");
+        check(out.contains("server stopping after 640 ticks"), "stopping event");
         check(count(out, "kept block at 3, -62, -7 (protected") == 1, "before_block_break listener cancelled once");
         check(count(out, "dropped chat from Steve") == 1, "before_chat listener cancelled once (the broken sink saw the other)");
         check(out.contains("(reply to Steve) Hi there, Steve (mods:"), "/hello reply");
@@ -162,7 +201,51 @@ public final class DispatchSmokeTest {
         check(out.contains("[mc-lathe/hello-lathe-client] client tick 200"), "client tick");
         check(out.contains("client stopping after 200 ticks"), "client stopping");
         check(Files.readString(clientConfig).contains("report-every-ticks=200"), "default config written");
+        coreChecks(root);
         System.out.println("DispatchSmokeTest: PASS");
+    }
+
+    /** Scheduler, data store and version detection, without mods. */
+    private static void coreChecks(Path root) throws Exception {
+        TickScheduler ticks = new TickScheduler();
+        var s = ticks.forMod("test");
+        int[] once = {0};
+        int[] every = {0};
+        s.runLater(3, () -> once[0]++);
+        var repeating = s.runEvery(2, () -> every[0]++);
+        s.runLater(1, () -> { throw new IllegalStateException("task failure is logged, not fatal"); });
+        for (int i = 0; i < 10; i++) {
+            ticks.tick();
+        }
+        check(once[0] == 1, "runLater ran once: " + once[0]);
+        check(every[0] == 5, "runEvery(2) ran 5 times in 10 ticks: " + every[0]);
+        repeating.cancel();
+        ticks.tick();
+        ticks.tick();
+        check(every[0] == 5 && repeating.isCancelled() && ticks.size() == 0, "cancelled task stopped and removed");
+
+        Path file = root.resolve("data-test/players/x.properties");
+        Files.deleteIfExists(file);
+        FileDataStore store = new FileDataStore(file);
+        store.set("home.default", "minecraft:the_nether|1.5|64|-2.5|90|0");
+        store.set("odd key = : #", "value with = and : and ünïcode");
+        FileDataStore reread = new FileDataStore(file);
+        check(reread.get("home.default").orElse("").equals("minecraft:the_nether|1.5|64|-2.5|90|0"), "data survives a reload");
+        check(reread.get("odd key = : #").orElse("").equals("value with = and : and ünïcode"), "keys and values are escaped");
+        reread.remove("home.default");
+        check(new FileDataStore(file).keys().equals(java.util.Set.of("odd key = : #")), "remove is saved");
+        check(!Files.exists(file.resolveSibling("x.properties.tmp")), "no temporary file left");
+
+        check(GameVersion.parse("{\n \"id\": \"26.3\",\n \"name\": \"26.3\"}").orElse("").equals("26.3"), "version id parsed");
+        check(GameVersion.parse("{}").isEmpty(), "no id, no version");
+        check(HookTables.forVersion("26.3", Side.SERVER).orElseThrow().hooks() == HookPoint.SERVER_26_3, "26.3 server table");
+        check(HookTables.forVersion("26.4-rc-2", Side.SERVER).isEmpty(), "unknown version: no table");
+        java.util.List<String> logged = new java.util.ArrayList<>();
+        VersionedTransformer unknown = new VersionedTransformer(Side.SERVER, h -> { throw new AssertionError("no hooks expected"); }, logged::add);
+        unknown.resolve("1.0-unknown");
+        check(unknown.transform(DispatchSmokeTest.class.getClassLoader(), "net/minecraft/server/MinecraftServer", null, null, new byte[0]) == null,
+                "unknown version: classes load unchanged");
+        check(logged.equals(java.util.List.of("1.0-unknown")), "version reported: " + logged);
     }
 
     private static int count(String s, String needle) {
