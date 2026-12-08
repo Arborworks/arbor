@@ -231,7 +231,7 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   wait_for 'ArborBot uses minecraft:stick x1 (MAIN_HAND), arbor id demo:wand' 20
   # Entities: interact, then a pig killed by the bot's damage source
   echo "execute at ArborBot run summon minecraft:pig ~1 ~ ~ {Tags:[\"arbortest\"]}" >&3
-  wait_bot 'bot: entity [0-9]* added' 20
+  wait_bot 'bot: entity [0-9]* added (pig)' 20
   sleep 1
   cue interact
   wait_for 'ArborBot interacts with minecraft:pig ' 20

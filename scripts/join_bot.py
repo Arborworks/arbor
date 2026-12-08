@@ -63,6 +63,8 @@ ITEMS = {1060: "minecraft:stick", 1013: "minecraft:emerald", 1145: "minecraft:pa
 # clientbound add_entity 1 (entity id varint first). Layouts: javap of each STREAM_CODEC / constructor.
 SB_CLIENT_COMMAND, SB_INTERACT, SB_USE_ITEM = 12, 26, 67
 CB_ADD_ENTITY = 1
+# entity_type registry id of minecraft:pig (registries.json from the data-generator report)
+ENTITY_TYPE_PIG = 101
 # chunk_batch_finished (clientbound 11, batch size varint) must be answered with chunk_batch_received
 # (serverbound 11, desiredChunksPerTick float), or the server stops sending chunks and entities to a
 # respawned player; --events needs the pig to be sent.
@@ -503,8 +505,13 @@ def main():
         elif pid == CB_CHUNK_BATCH_FINISHED and events:
             c.send(SB_CHUNK_BATCH_RECEIVED, struct.pack(">f", 10.0))
         elif pid == CB_ADD_ENTITY and events:
-            entities.append(_varint_at(data, 0)[0])
-            print("bot: entity %d added" % entities[-1], flush=True)
+            # ClientboundAddEntityPacket.write (javap): entity id varint, UUID (16 bytes), entity type (registry
+            # id varint), ... Only pigs are kept: dropped items and other entities come and go around the bot.
+            eid, p = _varint_at(data, 0)
+            etype, _ = _varint_at(data, p + 16)
+            if etype == ENTITY_TYPE_PIG:
+                entities.append(eid)
+                print("bot: entity %d added (pig)" % eid, flush=True)
         elif pid == CB_RESPAWN:
             print("bot: respawn packet (dimension change)", flush=True)
             changed_dimension = True
