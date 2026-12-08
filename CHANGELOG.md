@@ -11,6 +11,17 @@
   update). `docs/registries-phase0.md`, "Phase 0 for blocks". No block entities, shapes or sounds; no loot table.
 - Ready for a public repo: CONTRIBUTING.md (clean room, running `check.sh` with your own game files and EULA
   file, save safety), the Arborworks logo (CC0) in the README, and no links to private tooling.
+- **Releases:** `.github/workflows/release.yml` builds and publishes a GitHub release when a `v*` tag is pushed,
+  on a hosted runner and without game files: `./gradlew releaseAssets` writes `build/release` (the dist zip,
+  `arbor-agent.jar`, `arbor-bridge.jar`, `arbor-api-<version>.jar`, `SHA256SUMS`); the release notes are the
+  CHANGELOG section of the version (`scripts/release-notes.py`, unit-tested); `scripts/check-release-version.sh`
+  checks tag, build version, `Versions.ARBOR` and CHANGELOG agree. Actions are pinned by commit SHA.
+- **Docs for mod authors:** `docs/versioning.md` (what is stable, what is experimental, game versions, the
+  release checklist) and `docs/getting-started.md` (a first mod from zero, standalone Gradle build against the
+  release api jar with a pinned sha256). The tutorial mod is `examples/getting-started` (`greeter`); it is
+  compiled by `check`, its doc snippets are verified against the source (`scripts/check-doc-snippets.py`), the
+  standalone build is rebuilt from `build/release` (`scripts/test-standalone-build.sh`), and the dist-zip server
+  run loads it, runs `/greet` and checks its config file.
 - **Registered items are experimental:** a mod opts in with `experimental=registries` in
   `arbor-mod.properties` (otherwise `registerItem` throws).
 - **Registered items are saved losslessly (stand-ins):** every stack of a registered item is written as its

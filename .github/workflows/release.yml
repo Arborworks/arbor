@@ -1,0 +1,43 @@
+# Builds and publishes a release when a tag v* is pushed. It runs on GitHub-hosted runners and needs no
+# game files: the jars, the dist zip and the api jar are built from this repository alone (`./gradlew
+# releaseAssets`). The release carries the zip, arbor-agent.jar, arbor-bridge.jar, arbor-api-<version>.jar
+# and SHA256SUMS; the notes are the CHANGELOG.md section of the version (scripts/release-notes.py).
+# The gate (check.sh, which needs the game jars) is NOT run here: tag a commit that passed it on main.
+# See docs/versioning.md for the checklist.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
+        with:
+          distribution: temurin
+          java-version: "25"
+      - name: Tag, build version, Versions.ARBOR and CHANGELOG agree
+        run: scripts/check-release-version.sh "$GITHUB_REF_NAME"
+      - name: Unit tests of the release tooling
+        run: python3 -I scripts/test_release_notes.py
+      - name: Build the release assets (no game files)
+        run: ./gradlew --console=plain -q releaseAssets
+      - name: Verify SHA256SUMS
+        run: cd build/release && sha256sum -c SHA256SUMS && cat SHA256SUMS
+      - name: Release notes from the CHANGELOG
+        run: python3 -I scripts/release-notes.py "$GITHUB_REF_NAME" > build/release-notes.md
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" build/release/* \
+            --title "Arbor ${GITHUB_REF_NAME#v}" \
+            --notes-file build/release-notes.md \
+            --verify-tag
