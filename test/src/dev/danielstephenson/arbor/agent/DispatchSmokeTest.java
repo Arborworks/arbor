@@ -340,6 +340,7 @@ public final class DispatchSmokeTest {
         check(spec.rows().size() == 3 && spec.fields().size() == 1 && spec.buttons().size() == 2
                 && spec.footerButtons().size() == 1 && spec.fields().get(0).initial().equals("v"), "screen rows and footer: " + spec.rows());
         Path file = root.resolve("screen-save.properties");
+        Files.deleteIfExists(file);
         dev.danielstephenson.arbor.api.ModLogger quiet = new dev.danielstephenson.arbor.api.ModLogger() {
             @Override public void info(String message) { }
             @Override public void warn(String message) { }
