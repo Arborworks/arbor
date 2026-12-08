@@ -42,6 +42,7 @@ final class ModLoader {
         this.side = side;
         this.bus = bus;
         this.commands = commands;
+        bus.modList(this::loadedMods);
     }
 
     /** The data folder's name before the project was renamed to Arbor (12-2026). */
@@ -123,6 +124,7 @@ final class ModLoader {
         List<String> mods = loadedMods();
         var scheduler = bus.scheduler().forMod(id);
         Path modData = dataDir.resolve(id);
+        var network = bus.network(id);
         return new ModContext() {
             @Override public String gameVersion() {
                 String v = ArborAgent.GAME_VERSION.get();
@@ -146,6 +148,7 @@ final class ModLoader {
             @Override public ModConfig config() { return config; }
             @Override public Side side() { return side; }
             @Override public List<String> loadedMods() { return mods; }
+            @Override public dev.danielstephenson.arbor.api.Network network() { return network; }
         };
     }
 

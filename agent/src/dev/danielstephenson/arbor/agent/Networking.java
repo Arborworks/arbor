@@ -1,0 +1,313 @@
+package dev.danielstephenson.arbor.agent;
+
+import dev.danielstephenson.arbor.api.Message;
+import dev.danielstephenson.arbor.api.Network;
+import dev.danielstephenson.arbor.api.Player;
+import java.nio.charset.StandardCharsets;
+import java.util.Collections;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.WeakHashMap;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
+import java.util.regex.Pattern;
+
+/**
+ * Arbor's channels over the game's custom payload packets. 26.3 decodes a payload id it does not know
+ * as {@code DiscardedPayload} (only the id; its decoder skips the bytes, its encoder writes none) and
+ * both sides ignore such payloads. Arbor's hooks (docs/hooks.md, "Network") keep the bytes for ids in
+ * the {@code arbor} namespace when they are decoded, write them when Arbor sends one, and hand
+ * received ones to mods on the game thread. Ids look like {@code arbor:<channel>/<session>-<n>}: a random
+ * per-process session tag and a counter make every payload distinct (the tables are keyed by id; the
+ * game may decode on a network thread and handle on the game thread).
+ *
+ * <p>Game names (javap, 26.3, both jars): {@code DiscardedPayload(Identifier)}, {@code .id()},
+ * {@code Identifier.parse}, {@code ServerboundCustomPayloadPacket(CustomPacketPayload)},
+ * {@code ClientboundCustomPayloadPacket(CustomPacketPayload)}, {@code .payload()},
+ * {@code ServerGamePacketListenerImpl.player}, {@code ServerPlayer.connection},
+ * {@code ServerCommonPacketListenerImpl.send(Packet)}, {@code Minecraft.getConnection()},
+ * {@code ClientPacketListener.send(Packet)}, {@code BlockableEventLoop.execute(Runnable)}, and netty's
+ * {@code ByteBuf.readableBytes/readerIndex/getBytes(int, byte[])/writeBytes(byte[])}.
+ */
+final class Networking {
+    static final String NAMESPACE = "arbor";
+    static final String HELLO = "arbor/hello";
+    static final int MAX_TO_SERVER = 32767;
+    static final int MAX_TO_CLIENT = 1048576;
+    private static final Pattern CHANNEL = Pattern.compile("[a-z0-9_.-]+(/[a-z0-9_.-]+)?");
+    private static final String PAYLOAD = "net.minecraft.network.protocol.common.custom.DiscardedPayload";
+    private static final int MAX_PENDING = 256;
+
+    private final Supplier<Object> gameServer;
+    private final Supplier<Object> gameClient;
+    private final Supplier<List<String>> mods;
+    private final AtomicLong sequence = new AtomicLong();
+    /** Bytes of payloads Arbor sent, until the game encodes them (weak: dropped with the payload). */
+    private final Map<Object, byte[]> outgoing = Collections.synchronizedMap(new WeakHashMap<>());
+    /** Decoded, not yet handled, by payload id (unique per sender: session tag + counter), oldest first. */
+    private final Map<String, byte[]> decoded = Collections.synchronizedMap(new java.util.LinkedHashMap<>());
+    /** Makes this side's payload ids distinct from every other sender's. */
+    private final String session = Long.toHexString(new java.security.SecureRandom().nextLong() & Long.MAX_VALUE);
+    private final Map<String, List<BiConsumer<Player, Message>>> fromPlayers = new ConcurrentHashMap<>();
+    private final Map<String, List<Consumer<Message>>> fromServer = new ConcurrentHashMap<>();
+    private final List<Consumer<Player>> playerReady = new CopyOnWriteArrayList<>();
+    private final List<Consumer<List<String>>> serverReady = new CopyOnWriteArrayList<>();
+    private final Set<UUID> arborPlayers = ConcurrentHashMap.newKeySet();
+    private volatile boolean serverHasArbor;
+
+    Networking(Supplier<Object> gameServer, Supplier<Object> gameClient, Supplier<List<String>> mods) {
+        this.gameServer = gameServer;
+        this.gameClient = gameClient;
+        this.mods = mods;
+    }
+
+    // ---- hooks ----
+
+    /** {@code DiscardedPayload} decoder, before it skips the bytes: keep them for Arbor ids. */
+    void decoded(Object id, Object buf) throws ReflectiveOperationException {
+        String key = String.valueOf(id);
+        if (!key.startsWith(NAMESPACE + ":")) {
+            return;
+        }
+        int length = (Integer) Reflect.call(buf, "readableBytes");
+        int at = (Integer) Reflect.call(buf, "readerIndex");
+        byte[] data = new byte[length];
+        Reflect.call(buf, "getBytes", at, data);
+        synchronized (decoded) {
+            if (decoded.size() >= MAX_PENDING) {
+                Iterator<String> oldest = decoded.keySet().iterator();
+                oldest.next();
+                oldest.remove();
+            }
+            decoded.put(key, data);
+        }
+    }
+
+    /** {@code DiscardedPayload} encoder: write the bytes of a payload Arbor sent. */
+    void encode(Object payload, Object buf) throws ReflectiveOperationException {
+        byte[] data = outgoing.get(payload);
+        if (data != null) {
+            Reflect.call(buf, "writeBytes", (Object) data);
+        }
+    }
+
+    /** {@code handleCustomPayload} of either side (network thread). */
+    void received(Object listener, Object packet, boolean serverSide) throws ReflectiveOperationException {
+        Object payload = Reflect.call(packet, "payload");
+        if (!payload.getClass().getName().equals(PAYLOAD)) {
+            return;
+        }
+        String id = String.valueOf(Reflect.call(payload, "id"));
+        if (!id.startsWith(NAMESPACE + ":")) {
+            return;
+        }
+        byte[] data = take(id);
+        if (data == null) {
+            ModLoader.log("network: no data kept for " + id + "; dropped");
+            return;
+        }
+        String channel = channelOf(id);
+        if (serverSide) {
+            Object player;
+            try {
+                player = listener.getClass().getField("player").get(listener);
+            } catch (NoSuchFieldException e) {
+                return; // configuration phase: no player yet
+            }
+            Object p = player;
+            onGameThread(gameServer.get(), () -> fromPlayer(p, channel, data));
+        } else {
+            onGameThread(gameClient.get(), () -> fromServer(channel, data));
+        }
+    }
+
+    void playerJoined(Object player) {
+        send(player, HELLO, String.join(",", mods.get()).getBytes(StandardCharsets.UTF_8), false);
+    }
+
+    void playerLeft(Object player) {
+        try {
+            arborPlayers.remove(GameAccess.uuid(player));
+        } catch (RuntimeException e) {
+            // not a real player (tests); nothing to forget
+        }
+    }
+
+    /** Back on the title screen: no server any more. */
+    void clientDisconnected() {
+        serverHasArbor = false;
+    }
+
+    // ---- dispatch (game thread) ----
+
+    private void fromPlayer(Object player, String channel, byte[] data) {
+        Player p = Facades.player(player);
+        if (channel.equals(HELLO)) {
+            if (arborPlayers.add(p.uuid())) {
+                ModLoader.log("network: " + p.name() + " runs Arbor (client mods: " + new String(data, StandardCharsets.UTF_8) + ")");
+                playerReady.forEach(l -> safely("player ready", () -> l.accept(p)));
+            }
+            return;
+        }
+        List<BiConsumer<Player, Message>> handlers = fromPlayers.get(channel);
+        if (handlers == null) {
+            ModLoader.log("network: nobody listens on " + channel + " (from " + p.name() + ")");
+            return;
+        }
+        for (BiConsumer<Player, Message> h : handlers) {
+            safely(channel, () -> h.accept(p, new Message(channel, data.clone())));
+        }
+    }
+
+    private void fromServer(String channel, byte[] data) {
+        if (channel.equals(HELLO)) {
+            List<String> serverMods = data.length == 0 ? List.of()
+                    : List.of(new String(data, StandardCharsets.UTF_8).split(","));
+            serverHasArbor = true;
+            ModLoader.log("network: the server runs Arbor (server mods: " + String.join(", ", serverMods) + ")");
+            sendToServer(HELLO, String.join(",", mods.get()).getBytes(StandardCharsets.UTF_8));
+            serverReady.forEach(l -> safely("server ready", () -> l.accept(serverMods)));
+            return;
+        }
+        List<Consumer<Message>> handlers = fromServer.get(channel);
+        if (handlers == null) {
+            ModLoader.log("network: nobody listens on " + channel + " (from the server)");
+            return;
+        }
+        for (Consumer<Message> h : handlers) {
+            safely(channel, () -> h.accept(new Message(channel, data.clone())));
+        }
+    }
+
+    // ---- sending ----
+
+    boolean sendToPlayer(Player player, String channel, byte[] data) {
+        if (!arborPlayers.contains(player.uuid())) {
+            return false;
+        }
+        return send(player.handle(), channel, data, true);
+    }
+
+    boolean sendToServer(String channel, byte[] data) {
+        Object client = gameClient.get();
+        if (client == null || (!serverHasArbor && !channel.equals(HELLO))) {
+            return false;
+        }
+        if (data.length > MAX_TO_SERVER) {
+            ModLoader.log("network: " + data.length + " bytes on " + channel + " is over the game's limit of " + MAX_TO_SERVER + " to the server; not sent");
+            return false;
+        }
+        try {
+            Object connection = Reflect.call(client, "getConnection");
+            if (connection == null) {
+                return false;
+            }
+            Object packet = Reflect.create(Reflect.gameClass(client,
+                    "net.minecraft.network.protocol.common.ServerboundCustomPayloadPacket"), payload(client, channel, data));
+            Reflect.call(connection, "send", packet);
+            return true;
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            ModLoader.log("network: could not send on " + channel + ": " + e);
+            return false;
+        }
+    }
+
+    private boolean send(Object gamePlayer, String channel, byte[] data, boolean fromMod) {
+        if (data.length > MAX_TO_CLIENT) {
+            ModLoader.log("network: " + data.length + " bytes on " + channel + " is over the game's limit of " + MAX_TO_CLIENT + " to a client; not sent");
+            return false;
+        }
+        try {
+            Object packet = Reflect.create(Reflect.gameClass(gamePlayer,
+                    "net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket"), payload(gamePlayer, channel, data));
+            Object connection = gamePlayer.getClass().getField("connection").get(gamePlayer);
+            Reflect.call(connection, "send", packet);
+            return true;
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            if (fromMod) {
+                ModLoader.log("network: could not send on " + channel + ": " + e);
+            }
+            return false;
+        }
+    }
+
+    private Object payload(Object anchor, String channel, byte[] data) throws ReflectiveOperationException {
+        Class<?> identifier = Reflect.gameClass(anchor, "net.minecraft.resources.Identifier");
+        Object id = Reflect.call(identifier, "parse", NAMESPACE + ":" + channel + "/" + session + "-" + sequence.incrementAndGet());
+        Object payload = Reflect.create(Reflect.gameClass(anchor, PAYLOAD), id);
+        outgoing.put(payload, data.clone());
+        return payload;
+    }
+
+    // ---- helpers ----
+
+    private byte[] take(String id) {
+        return decoded.remove(id);
+    }
+
+    /** {@code arbor:hello/ping/3f2a-17} -> {@code hello/ping}. */
+    static String channelOf(String id) {
+        String path = id.substring(NAMESPACE.length() + 1);
+        int slash = path.lastIndexOf('/');
+        return slash < 0 ? path : path.substring(0, slash);
+    }
+
+    static void checkChannel(String channel) {
+        if (channel == null || !CHANNEL.matcher(channel).matches() || channel.startsWith("arbor/")) {
+            throw new IllegalArgumentException("bad channel name " + channel
+                    + ": one or two segments of [a-z0-9_.-] separated by '/', not starting with arbor/");
+        }
+    }
+
+    private static void onGameThread(Object loop, Runnable task) throws ReflectiveOperationException {
+        if (loop == null) {
+            task.run();
+            return;
+        }
+        Reflect.call(loop, "execute", task);
+    }
+
+    private static void safely(String what, Runnable r) {
+        try {
+            r.run();
+        } catch (Throwable t) {
+            ModLoader.log("network: a handler failed in " + what + ": " + t);
+        }
+    }
+
+    // ---- the per-mod view ----
+
+    Network forMod(String modId) {
+        Networking net = this;
+        return new Network() {
+            @Override public void onMessageFromPlayer(String channel, BiConsumer<Player, Message> handler) {
+                checkChannel(channel);
+                fromPlayers.computeIfAbsent(channel, k -> new CopyOnWriteArrayList<>()).add(handler);
+            }
+            @Override public void onPlayerReady(Consumer<Player> listener) { playerReady.add(listener); }
+            @Override public boolean hasArbor(Player player) { return arborPlayers.contains(player.uuid()); }
+            @Override public boolean sendToPlayer(Player player, String channel, byte[] data) {
+                checkChannel(channel);
+                return net.sendToPlayer(player, channel, data);
+            }
+            @Override public void onMessageFromServer(String channel, Consumer<Message> handler) {
+                checkChannel(channel);
+                fromServer.computeIfAbsent(channel, k -> new CopyOnWriteArrayList<>()).add(handler);
+            }
+            @Override public void onServerReady(Consumer<List<String>> listener) { serverReady.add(listener); }
+            @Override public boolean serverHasArbor() { return serverHasArbor; }
+            @Override public boolean sendToServer(String channel, byte[] data) {
+                checkChannel(channel);
+                return net.sendToServer(channel, data);
+            }
+            @Override public String toString() { return "network of " + modId; }
+        };
+    }
+}

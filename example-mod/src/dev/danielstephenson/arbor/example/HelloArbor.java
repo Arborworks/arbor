@@ -128,6 +128,13 @@ public final class HelloArbor implements ArborMod {
                             + ", level 4: " + sender.hasPermission(4) + ")");
                     sender.reply("poked " + target + " " + times + " time(s)");
                 });
+        // Network: answer the client mod's ping on hello/ping with a pong on hello/pong
+        context.network().onPlayerReady(p -> log.info("network ready: " + p.name() + " runs Arbor"));
+        context.network().onMessageFromPlayer("hello/ping", (p, msg) -> {
+            log.info("ping from " + p.name() + ": " + msg.text());
+            boolean sent = context.network().sendToPlayer(p, "hello/pong", "pong for " + p.name() + " (server tick " + context.server().tickCount() + ")");
+            log.info("pong sent to " + p.name() + ": " + sent);
+        });
         // /mark and /back: per-player data, teleport, block lookup
         commands.command("mark").executes(sender -> {
             Optional<Player> who = sender.player();

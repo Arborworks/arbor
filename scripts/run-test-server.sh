@@ -83,6 +83,7 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   expect 'got subtitle: .*hello ArborBot' bot.log "the subtitle"
   expect 'respawn packet' bot.log "the dimension change"
   expect 'back at the saved spot' bot.log "the bot coming back"
+  ! grep -q 'ArborBot runs Arbor' "$LOG" || { echo "the vanilla-protocol bot was taken for an Arbor client" >&2; exit 1; }
   ! grep -q 'permission check unavailable' "$LOG" || { echo "permission check failed on the real server" >&2; exit 1; }
   ! grep -q '/poke run by ArborBot' "$LOG" || { echo "non-operator could run /poke" >&2; exit 1; }
   ! grep -q 'forbidden' <(grep '<ArborBot>' "$LOG") || { echo "cancelled chat was broadcast" >&2; exit 1; }

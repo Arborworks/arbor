@@ -33,6 +33,10 @@ final class EventBus implements ArborBridge.Sink {
     private final TickScheduler scheduler = new TickScheduler();
     /** The running MinecraftServer, captured from the first server event. */
     private volatile Object gameServer;
+    /** The running Minecraft client, captured from client events. */
+    private volatile Object gameClient;
+    private volatile java.util.function.Supplier<List<String>> modList = List::of;
+    private final Networking network = new Networking(() -> gameServer, () -> gameClient, () -> modList.get());
     private final Server server = new LiveServer();
     private volatile long serverTicks;
     private volatile long clientTicks;
@@ -115,7 +119,18 @@ final class EventBus implements ArborBridge.Sink {
                 serverTicks++;
                 scheduler.tick();
             }
-            case HookPoint.CLIENT_TICK -> clientTicks++;
+            case HookPoint.CLIENT_TICK -> {
+                gameClient = a;
+                clientTicks++;
+            }
+            case HookPoint.CLIENT_STARTED -> gameClient = a;
+            case HookPoint.TITLE_SCREEN -> network.clientDisconnected();
+            case HookPoint.PLAYER_JOINED -> network.playerJoined(a);
+            case HookPoint.PLAYER_LEFT -> network.playerLeft(a);
+            case HookPoint.PAYLOAD_DECODED, HookPoint.PAYLOAD_ENCODE, HookPoint.PAYLOAD_TO_SERVER, HookPoint.PAYLOAD_TO_CLIENT -> {
+                network(event, a, b);
+                return null;
+            }
             case HookPoint.COMMANDS_CREATED -> {
                 commands.install(a);
                 return null;
@@ -143,6 +158,29 @@ final class EventBus implements ArborBridge.Sink {
             }
         }
         return value;
+    }
+
+    private void network(String event, Object a, Object b) {
+        try {
+            switch (event) {
+                case HookPoint.PAYLOAD_DECODED -> network.decoded(a, b);
+                case HookPoint.PAYLOAD_ENCODE -> network.encode(a, b);
+                case HookPoint.PAYLOAD_TO_SERVER -> network.received(a, b, true);
+                default -> network.received(a, b, false);
+            }
+        } catch (ReflectiveOperationException e) {
+            System.err.println("[arbor] network " + event + " failed: " + e);
+        }
+    }
+
+    /** The mod-facing network view for one mod. */
+    dev.danielstephenson.arbor.api.Network network(String modId) {
+        return network.forMod(modId);
+    }
+
+    /** Where the network handshake gets this side's mod list from. */
+    void modList(java.util.function.Supplier<List<String>> mods) {
+        modList = mods;
     }
 
     /** The live server view every mod shares (see {@link Server}). */

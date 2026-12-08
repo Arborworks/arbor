@@ -138,6 +138,12 @@ wait_for 'ArborDev joined the game' 300
 wait_for 'Hi there, ArborDev (permission level 0' 30
 wait_client 'HUD text drawn' 120
 wait_client '\[CHAT\] Hi there, ArborDev! This server runs arbor.' 60
+# Network: hello both ways, then the client mod's ping and the server mod's pong
+wait_client 'network: the server runs Arbor (server mods: hello-arbor' 30
+wait_for 'network: ArborDev runs Arbor (client mods: hello-arbor-client' 30
+wait_for 'ping from ArborDev: ping from the client mod' 30
+wait_for 'pong sent to ArborDev: true' 10
+wait_client 'got pong for ArborDev (server tick' 30
 sleep 3
 client_shot 01-in-world
 if [ -n "${ARBOR_CLIENT_STEPS:-}" ]; then source "$ARBOR_CLIENT_STEPS"; fi

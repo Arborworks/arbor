@@ -37,4 +37,7 @@ public interface ModContext {
 
     /** Ids of all loaded mods, in load order (a live view: complete once loading has finished). */
     List<String> loadedMods();
+
+    /** Messages between this mod's server and client sides (see {@link Network}). */
+    Network network();
 }

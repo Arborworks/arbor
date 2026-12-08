@@ -13,7 +13,8 @@ import java.util.List;
  * @param event event name passed to the bridge
  * @param subjectSlot local variable slot passed as the first subject (0 = this)
  * @param secondSlot local variable slot passed as the second subject, or {@link #NONE}
- * @param call for {@link At#BEFORE_CALL}: the name of the method whose invocations the hook goes before;
+ * @param call for {@link At#BEFORE_CALL}: the method whose invocations the hook goes before, by name on the
+ *             hooked class or as {@code owner/internal/Name.method} on another class;
  *             for {@link At#CANCEL_ENTRY} on a method returning an object: the static field returned
  *             when cancelled, as {@code owner.NAME:descriptor}
  */
@@ -67,6 +68,16 @@ public record HookPoint(String owner, String method, String descriptor, At at, S
     /** Internal: a new command tree exists (server start and /reload); the agent registers commands. */
     public static final String COMMANDS_CREATED = "commands_created";
 
+    // Network (internal, both sides; see Networking)
+    /** {@code DiscardedPayload} decoder, before it skips the payload bytes. */
+    public static final String PAYLOAD_DECODED = "payload_decoded";
+    /** {@code DiscardedPayload} encoder (writes nothing in vanilla). */
+    public static final String PAYLOAD_ENCODE = "payload_encode";
+    /** A custom payload reached the server's packet listener. */
+    public static final String PAYLOAD_TO_SERVER = "payload_to_server";
+    /** A custom payload reached the client's packet listener. */
+    public static final String PAYLOAD_TO_CLIENT = "payload_to_client";
+
     // Client events
     public static final String CLIENT_STARTED = "client_started";
     public static final String TITLE_SCREEN = "title_screen";
@@ -76,8 +87,21 @@ public record HookPoint(String owner, String method, String descriptor, At at, S
 
     private static final String GAME_MODE = "net/minecraft/server/level/ServerPlayerGameMode";
 
+
+    private static final String DISCARDED = "net/minecraft/network/protocol/common/custom/DiscardedPayload";
+    // DiscardedPayload.codec(id, max): decoder lambda$codec$1(int max=0, Identifier id=1, FriendlyByteBuf buf=2)
+    // checks readableBytes <= max, then skipBytes(readableBytes); the hook runs before skipBytes, so the
+    // bytes are still readable. Encoder lambda$codec$0(DiscardedPayload=0, FriendlyByteBuf=1) is `return`.
+    // Same class and lambdas in the server and client jars.
+    private static final List<HookPoint> NETWORK_26_3 = List.of(
+            new HookPoint(DISCARDED, "lambda$codec$1",
+                    "(ILnet/minecraft/resources/Identifier;Lnet/minecraft/network/FriendlyByteBuf;)L" + DISCARDED + ";",
+                    At.BEFORE_CALL, PAYLOAD_DECODED, 1, 2, "net/minecraft/network/FriendlyByteBuf.skipBytes"),
+            new HookPoint(DISCARDED, "lambda$codec$0",
+                    "(L" + DISCARDED + ";Lnet/minecraft/network/FriendlyByteBuf;)V", At.ENTRY, PAYLOAD_ENCODE, 0, 1));
+
     /** The hook table for Minecraft Java Edition 26.3, dedicated server. */
-    public static final List<HookPoint> SERVER_26_3 = List.of(
+    public static final List<HookPoint> SERVER_26_3 = concat(NETWORK_26_3, List.of(
             new HookPoint("net/minecraft/server/dedicated/DedicatedServer", "initServer", "()Z",
                     At.TRUE_RETURN, SERVER_STARTED, 0),
             new HookPoint("net/minecraft/server/MinecraftServer", "tickServer",
@@ -122,10 +146,19 @@ public record HookPoint(String owner, String method, String descriptor, At at, S
                     "net/minecraft/world/InteractionResult.FAIL:Lnet/minecraft/world/InteractionResult$Fail;"),
             new HookPoint("net/minecraft/commands/Commands", "<init>",
                     "(Lnet/minecraft/commands/Commands$CommandSelection;Lnet/minecraft/commands/CommandBuildContext;)V",
-                    At.VOID_RETURN, COMMANDS_CREATED, 0));
+                    At.VOID_RETURN, COMMANDS_CREATED, 0),
+            // handleCustomPayload(ServerboundCustomPayloadPacket=1): an empty method in 26.3 (the
+            // configuration phase; a payload there has no player yet and is ignored).
+            new HookPoint("net/minecraft/server/network/ServerCommonPacketListenerImpl", "handleCustomPayload",
+                    "(Lnet/minecraft/network/protocol/common/ServerboundCustomPayloadPacket;)V",
+                    At.ENTRY, PAYLOAD_TO_SERVER, 0, 1),
+            // ServerGamePacketListenerImpl overrides it (also an empty `return`): the play phase.
+            new HookPoint("net/minecraft/server/network/ServerGamePacketListenerImpl", "handleCustomPayload",
+                    "(Lnet/minecraft/network/protocol/common/ServerboundCustomPayloadPacket;)V",
+                    At.ENTRY, PAYLOAD_TO_SERVER, 0, 1)));
 
     /** The hook table for Minecraft Java Edition 26.3, client. */
-    public static final List<HookPoint> CLIENT_26_3 = List.of(
+    public static final List<HookPoint> CLIENT_26_3 = concat(NETWORK_26_3, List.of(
             new HookPoint("net/minecraft/client/Minecraft", "onGameLoadFinished",
                     "(Lnet/minecraft/client/GameLoadCookie;)V", At.ENTRY, CLIENT_STARTED, 0),
             new HookPoint("net/minecraft/client/gui/screens/TitleScreen", "init", "()V",
@@ -137,5 +170,16 @@ public record HookPoint(String owner, String method, String descriptor, At at, S
             // loading screen; hotbar/effects/boss bar are already in, chat and tab list come after.
             new HookPoint("net/minecraft/client/gui/Hud", "extractRenderState",
                     "(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/DeltaTracker;)V",
-                    At.BEFORE_CALL, HUD_TEXT, 0, 1, "extractChat"));
+                    At.BEFORE_CALL, HUD_TEXT, 0, 1, "extractChat"),
+            // handleCustomPayload(ClientboundCustomPayloadPacket=1): returns at once for a
+            // DiscardedPayload (before it moves to the client thread), so the hook is at entry.
+            new HookPoint("net/minecraft/client/multiplayer/ClientCommonPacketListenerImpl", "handleCustomPayload",
+                    "(Lnet/minecraft/network/protocol/common/ClientboundCustomPayloadPacket;)V",
+                    At.ENTRY, PAYLOAD_TO_CLIENT, 0, 1)));
+
+    private static List<HookPoint> concat(List<HookPoint> a, List<HookPoint> b) {
+        java.util.ArrayList<HookPoint> all = new java.util.ArrayList<>(a);
+        all.addAll(b);
+        return List.copyOf(all);
+    }
 }

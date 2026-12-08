@@ -163,6 +163,30 @@ client's libraries (e.g. authlib) for hierarchy lookups: pass them as `MC_CLIENT
 start of each, so the entry hooks fire once. `DedicatedPlayerList` extends `PlayerList` and does not
 override `placeNewPlayer`.
 
+## Network (both sides)
+
+Custom payload packets carry an `Identifier` and bytes. 26.3 decodes an id it does not know as
+`net.minecraft.network.protocol.common.custom.DiscardedPayload` (a record holding only the id) and both
+sides then ignore it, so vanilla clients and servers never act on Arbor traffic. Arbor keeps the bytes
+for ids in its own namespace (`arbor:<channel>/<session>-<n>`) and writes them when it sends one.
+
+| Event | Class | Method | Where | Subject |
+|-------|-------|--------|-------|---------|
+| `payload_decoded` (internal) | `DiscardedPayload` | `lambda$codec$1(ILnet/minecraft/resources/Identifier;Lnet/minecraft/network/FriendlyByteBuf;)L...DiscardedPayload;` (the decoder of `DiscardedPayload.codec(id, max)`) | before its `invokevirtual FriendlyByteBuf.skipBytes` (after the `readableBytes <= max` check), so the bytes are still readable | locals 1 (`Identifier`) and 2 (`FriendlyByteBuf`) |
+| `payload_encode` (internal) | `DiscardedPayload` | `lambda$codec$0(L...DiscardedPayload;Lnet/minecraft/network/FriendlyByteBuf;)V` (the encoder; vanilla: a bare `return`) | method entry | locals 0 and 1 |
+| `payload_to_server` (internal) | `net.minecraft.server.network.ServerGamePacketListenerImpl` (play) and `ServerCommonPacketListenerImpl` (configuration) | `handleCustomPayload(ServerboundCustomPayloadPacket)V` (both a bare `return` in 26.3; the play class overrides the common one) | method entry | `this` and local 1 |
+| `payload_to_client` (internal) | `net.minecraft.client.multiplayer.ClientCommonPacketListenerImpl` | `handleCustomPayload(ClientboundCustomPayloadPacket)V` | method entry (it returns at once for a `DiscardedPayload`, before `ensureRunningOnSameThread`) | `this` and local 1 |
+
+Size limits from the packet codecs' fallback (`lambda$static$0`): `DiscardedPayload.codec(id, 32767)`
+serverbound, `1048576` clientbound. Sending: `Identifier.parse`, `new DiscardedPayload(Identifier)`,
+`new ServerboundCustomPayloadPacket(payload)` / `new ClientboundCustomPayloadPacket(payload)`,
+`ServerPlayer.connection` + `ServerCommonPacketListenerImpl.send(Packet)` / `Minecraft.getConnection()` +
+`ClientPacketListener.send(Packet)`. Received payloads are handed to mods on the game thread
+(`BlockableEventLoop.execute(Runnable)` on the server / the `Minecraft` instance). Handshake: the server
+sends `arbor/hello` (its mod list) on join; an Arbor client answers with its own; only then is a player
+`hasArbor`. Proven on the real server and the real client (`scripts/run-test-client.sh`: hello both ways,
+ping, pong shown on the HUD); the scripted vanilla-protocol bot is never taken for an Arbor client.
+
 ## How a hook reaches a mod
 
 1. `-javaagent:arbor-agent.jar` runs `ArborAgent.premain` before the bundler's `main`. The agent
