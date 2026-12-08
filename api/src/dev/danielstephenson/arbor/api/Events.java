@@ -13,6 +13,21 @@ public interface Events {
     /** After the dedicated server finished starting (worlds loaded, port bound). */
     void onServerStarted(Consumer<Server> listener);
 
+    /**
+     * A full world save finished: autosave, {@code /save-all} (also with {@code flush}) and the save
+     * when the server stops (then {@link WorldSaved#shutdown()} is true). Fires once per save.
+     */
+    void onWorldSaved(Consumer<WorldSaved> listener);
+
+    /** A player completed an advancement (once, when it becomes done). */
+    void onAdvancement(Consumer<AdvancementEarned> listener);
+
+    /**
+     * The last player left and nobody is online (one tick later, so {@code server.players()} is empty
+     * in the listener). Does not fire while the server is stopping.
+     */
+    void onServerEmpty(Consumer<Server> listener);
+
     /** At the start of every server tick (20 per second when the server keeps up). */
     void onTick(Consumer<Server> listener);
 
