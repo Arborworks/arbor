@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Registered items are experimental:** a mod opts in with `experimental=registries` in
+  `arbor-mod.properties` (otherwise `registerItem` throws), and every registration logs that removing the mod
+  later deletes those items from worlds.
 - **Install and distribution:** `./gradlew dist` builds `build/dist/arbor-<version>.zip` (agent, bridge,
   example mods, `start-server.sh`/`.bat` with a Java 25 check and no EULA handling, `arbor-launcher-args.py`/`.ps1`
   that print the JVM argument for the official launcher, `README-INSTALL.md`, licence; reproducible, no game

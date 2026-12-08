@@ -27,16 +27,21 @@ final class VirtualItems implements Content {
     private final Registry registry;
     private final ModLogger log;
     private final RegisteredItems registered;
+    private final boolean registriesAllowed;
+
+    /** The descriptor opt-in ({@code experimental=registries}) that registerItem needs. */
+    static final String EXPERIMENTAL_REGISTRIES = "registries";
 
     VirtualItems(String modId, Registry registry, ModLogger log) {
-        this(modId, registry, log, new RegisteredItems());
+        this(modId, registry, log, new RegisteredItems(), false);
     }
 
-    VirtualItems(String modId, Registry registry, ModLogger log, RegisteredItems registered) {
+    VirtualItems(String modId, Registry registry, ModLogger log, RegisteredItems registered, boolean registriesAllowed) {
         this.modId = modId;
         this.registry = registry;
         this.log = log;
         this.registered = registered;
+        this.registriesAllowed = registriesAllowed;
     }
 
     private void checkId(String id, ItemSpec spec) {
@@ -52,6 +57,13 @@ final class VirtualItems implements Content {
     @Override
     public ItemHandle registerItem(String id, ItemSpec spec) {
         checkId(id, spec);
+        if (!registriesAllowed) {
+            throw new IllegalStateException("registerItem is experimental: add experimental=" + EXPERIMENTAL_REGISTRIES
+                    + " to " + ModDescriptor.FILE + " (and read docs/hooks.md, \"Registered items\": removing the mod later"
+                    + " deletes these items from worlds)");
+        }
+        log.warn("EXPERIMENTAL registered item " + id + ": if mod " + modId + " is removed later, the plain game"
+                + " DELETES every " + id + " from the world on its next save (virtual items do not have this problem)");
         ItemHandle handle = new ItemHandle() {
             @Override public String id() { return id; }
             @Override public ItemSpec spec() { return spec; }

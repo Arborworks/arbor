@@ -45,6 +45,8 @@ final class ModLoader {
     private final List<ModInfo> infos = new CopyOnWriteArrayList<>();
     private final ServiceRegistry services = new ServiceRegistry();
     private final VirtualItems.Registry items = new VirtualItems.Registry();
+    /** Mod id -> the experimental features its descriptor opts into. */
+    private final java.util.Map<String, java.util.Set<String>> experimental = new java.util.concurrent.ConcurrentHashMap<>();
 
     /** Config files go in {@code config/} next to the mods folder. */
     ModLoader(Path modsDir, Side side, EventBus bus, CommandRegistry commands) {
@@ -115,7 +117,7 @@ final class ModLoader {
                 ModFailures.report("unknown", "mod discovery", e);
                 continue;
             }
-            candidate(provider, descriptors).ifPresent(candidates::add);
+            candidate(provider, descriptors, experimental).ifPresent(candidates::add);
         }
         Set<String> failed = new HashSet<>();
         for (ModResolver.Candidate c : ModResolver.resolve(candidates, Versions.ARBOR, ModLoader::log)) {
@@ -152,7 +154,8 @@ final class ModLoader {
 
     /** One discovered mod: instantiated, id checked, descriptor matched; empty (and logged) if unusable. */
     private static Optional<ModResolver.Candidate> candidate(ServiceLoader.Provider<ArborMod> provider,
-                                                            Map<Path, ModDescriptors> descriptors) {
+                                                            Map<Path, ModDescriptors> descriptors,
+                                                            Map<String, java.util.Set<String>> experimental) {
         String type = provider.type().getName();
         ArborMod mod;
         String id;
@@ -177,6 +180,7 @@ final class ModLoader {
                 log("mod " + type + " not loaded: " + ModDescriptor.FILE + " says id " + info.id() + " but the mod says " + id);
                 return Optional.empty();
             }
+            experimental.put(id, ModDescriptor.experimental(d.text));
             return Optional.of(new ModResolver.Candidate(info, mod));
         } catch (IllegalArgumentException e) {
             log("mod " + id + " (" + type + ") not loaded: " + e.getMessage());
@@ -239,7 +243,8 @@ final class ModLoader {
         var scheduler = bus.scheduler().forMod(id);
         Path modData = dataDir.resolve(id);
         var network = bus.network(id);
-        var content = new VirtualItems(id, items, logger, bus.registeredItems());
+        var content = new VirtualItems(id, items, logger, bus.registeredItems(),
+                experimental.getOrDefault(id, java.util.Set.of()).contains(VirtualItems.EXPERIMENTAL_REGISTRIES));
         var modServices = services.forMod(id);
         return new ModContext() {
             @Override public String gameVersion() {

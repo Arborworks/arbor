@@ -419,6 +419,11 @@ is invisible to game classes.
 
 ## Registered items (design A1)
 
+**Experimental, opt-in.** A mod must put `experimental=registries` in its `arbor-mod.properties`; without it
+`registerItem` throws. Each registration logs a WARN: **if the mod is later removed, the plain game deletes
+those items from the world on its next save** (it loads the world, drops the unknown stacks, and warns).
+Virtual items (`content().item`) do not have this problem; prefer them unless a real registry entry is needed.
+
 Mods call `context.content().registerItem(id, spec)` in `onLoad`; the agent registers them at `registries_open`,
 sorted by id, on whichever side the mod loads on. Game names (javap, both jars): `Item$Properties.<init>/setId/
 stacksTo`, `Item.<init>(Item$Properties)`, `ResourceKey.create`, `Registries.ITEM`, `Registry.register(Registry,
