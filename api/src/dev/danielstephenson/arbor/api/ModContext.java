@@ -35,6 +35,9 @@ public interface ModContext {
     /** This mod's data for one player, by UUID (side file, survives restarts; works while they are offline). */
     DataStore playerData(java.util.UUID player);
 
+    /** Virtual content this mod defines: items backed by vanilla stand-ins (nothing is registered). */
+    Content content();
+
     /** Ids of all loaded mods, in load order (a live view: complete once loading has finished). */
     List<String> loadedMods();
 
