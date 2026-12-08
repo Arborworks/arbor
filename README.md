@@ -11,7 +11,7 @@ agent reads the game version and only hooks versions it knows (26.4 gets its own
   per-mod config, a tick scheduler, persistent per-player and per-server data, messages (chat,
   action bar, title), teleport across dimensions and permission checks, all proven on a real
   26.3 server by `./check.sh` with a scripted test client.
-- First real mod: `homes` (`/sethome`, `/home`), in its own repo (`arbor-homes`), built on the
+- First real mod: `homes` (`/sethome`, `/home`), in its own repo (`mc-arbor-homes`), built on the
   public API only against an Arbor checkout (see "Mods in other repos" below).
 - Client: 4 events and HUD text, proven offline against the real 26.3 client jar (transform +
   verifier, and dispatch); not yet launched for real (needs a desktop with a display, see below).
@@ -203,7 +203,7 @@ Listeners and command handlers that throw are logged and skipped; the game keeps
 ### Mods in other repos
 
 A mod can live in its own repo and still build and test against this one (the `homes` mod in
-`arbor-homes` does):
+`mc-arbor-homes` does):
 - Build: `settings.gradle.kts` has `includeBuild("../arbor")` (any path to a checkout), and the mod
   uses `compileOnly("dev.danielstephenson.arbor:api")`; Gradle substitutes this build's `api`.
 - Real server proof: its check script runs `./gradlew jars` here, sources `scripts/test-server-lib.sh`
