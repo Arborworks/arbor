@@ -302,7 +302,7 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   sleep 1
   cue "useon 2 0 0"
   wait_for 'ArborBot opened minecraft:generic_9x3 "Chest" at -\?[0-9]*, -\?[0-9]*, -\?[0-9]*' 60
-  wait_bot "open screen container [0-9]* type 2 title 'Chest'" 60
+  wait_bot "open screen container [0-9]* type 2 title 'container.chest'" 60
   cue "useon 2 0 2"
   wait_for 'refused ArborBot opening "Barrel" at ' 60
   sleep 2

@@ -397,7 +397,10 @@ def print_display_packet(pid, data):
     elif pid == CB_OPEN_SCREEN:
         container, p = _varint_at(data, 0)
         menu_type, p = _varint_at(data, p)
-        print("bot: open screen container %d type %d title '%s'" % (container, menu_type, text_of(nbt_nameless(data, p)[0])), flush=True)
+        title = nbt_nameless(data, p)[0]
+        # a menu title is a translatable component ({translate: "container.chest"}); print its key
+        shown = title.get("translate", text_of(title)) if isinstance(title, dict) else text_of(title)
+        print("bot: open screen container %d type %d title '%s'" % (container, menu_type, shown), flush=True)
     elif pid == CB_RESET_SCORE:
         print("bot: score reset '%s'" % read_string(data, 0)[0], flush=True)
 

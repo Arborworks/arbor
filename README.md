@@ -7,8 +7,9 @@ API serve both sides.
 
 Status: early, **server-first**. Target **Minecraft 26.3** (unobfuscated, needs **Java 25**); the
 agent reads the game version and only hooks versions it knows (26.4 gets its own table once released).
-- Server: 17 events (5 of them cancellable: block break/place, chat, entity damage, item use),
-  including player death and respawn, entity death, entity interaction, and item access on
+- Server: 23 events (7 of them cancellable: block break/place/interact, chat, entity damage, item use, container open),
+  including player death and respawn, entity death, entity interaction, player moves and areas, boss bars and a
+  sidebar that vanilla clients show, and item access on
   `Player` (`heldItem()` with the `arbor_id` custom-data key, `give`, `take`), commands with arguments and permission levels,
   per-mod config, a tick scheduler, persistent per-player and per-server data, messages (chat,
   action bar, title), teleport across dimensions and permission checks, all proven on a real
@@ -54,7 +55,7 @@ flowchart LR
 
 | Side | Events (`context.events()` / `context.clientEvents()`) |
 |------|--------|
-| Server | `onServerStarted`, `onTick`, `onPlayerJoin`, `onPlayerLeave`, `onServerStopping`, `onBlockUse`, `onBlockBreak`, `onChat`; cancellable: `onBeforeBlockBreak`, `onBeforeBlockPlace`, `onBeforeChat` |
+| Server | `onServerStarted`, `onTick`, `onPlayerJoin`, `onPlayerLeave`, `onServerStopping`, `onBlockUse`, `onBlockBreak`, `onChat`; cancellable: `onBeforeBlockBreak`, `onBeforeBlockPlace`, `onBeforeChat`; server reach: `onBeforeBlockInteract` (cancellable: a door, chest or lever does not react), `onBeforeContainerOpen` (cancellable) / `onContainerOpen`, `onPlayerMove` (checked every 5 ticks), `onEnterArea` / `onLeaveArea`; `context.server().bossBar(id)` and `.sidebar()` show boss bars and a scoreboard sidebar that vanilla clients display |
 | Client | `onClientStarted`, `onTitleScreen`, `onClientTick`, `onClientStopping`, `onHudText`, `onJoinWorld`, `onLeaveWorld`, `registerKey`, `registerConfigScreen` (plus `Client.showMessage/showActionBar/openScreen/openModsScreen/closeScreen`) |
 
 Cancelling (`event.cancel()`) makes the game take its own refusal path: a kept block is resent to
@@ -164,12 +165,12 @@ bot: back at the saved spot at 3.5, -60.0, -6.5
 | `api/` | What mods compile against, both sides: `ArborMod`, `ModContext`, `Events`, `ClientEvents`, `Commands`, `ModConfig`, `Scheduler`, `DataStore`, `Location`, facades |
 | `agent/src` | Agent entry (side and version detection), mod loader, config, data, scheduler, commands, event bus, hook tables, game access (Java 21+) |
 | `agent/src25` | `HookTransformer` (`java.lang.classfile`, Java 25) |
-| `example-mod/` | `hello-arbor` (server): uses every server feature: logs every event, `/hello [name]`, operator-only `/poke <player> [times]`, `/mark` + `/back` (per-player data, teleport across dimensions, refuses a blocked spot), keeps blocks at or below `protect-at-or-below-y`, refuses placements at or above `deny-place-at-or-above-y`, drops chat containing `blocked-word`, a start counter in server data, scheduled welcome message + action bar + title, a self-cancelling repeating task |
+| `example-mod/` | `hello-arbor` (server): uses every server feature: logs every event, `/hello [name]`, operator-only `/poke <player> [times]`, `/mark` + `/back` (per-player data, teleport across dimensions, refuses a blocked spot), keeps blocks at or below `protect-at-or-below-y`, refuses placements at or above `deny-place-at-or-above-y`, drops chat containing `blocked-word`, a start counter in server data, scheduled welcome message + action bar + title, a self-cancelling repeating task, and server reach (`deny-interact-block`, `deny-container-title`, a demo area with enter/leave, `/arborbar`, `/arborside`) |
 | `example-client-mod/` | `hello-arbor-client`: logs client started, title screen, every 200 client ticks, stop; HUD text top-left plus anchored labels in the other corners and the middle, a config screen reachable from the Mods screen, join/leave log lines; keys J (chat + action bar) and K (a mod screen with text and buttons) |
 | `mods/playtest-probe/` | `playtest-probe`: a [playtester](https://github.com/Preponderous-Software/playtester) probe (API only); off unless `-Darbor.playtest.out=DIR` |
 | `tests/playtest/` | playtester profile (`profile.json`, `profile.md`) and `launch.sh` that starts the server with its own window and the bot |
 | `tests/mods/` | six tiny test mods (a service provider and consumer, one that throws in `onLoad`, one that throws in a listener/command/task, one with a missing dependency, one that needs a newer Arbor); `check.sh` loads them next to `hello-arbor` in the real server run |
-| `test/src` | `ModRobustnessTest` (metadata, load order, rejected and failing mods, services; generates small mod jars from `test/mod-template`), `DispatchSmokeTest`: real loader + real mod jars, events fired through the bridge; scheduler, data store and version checks |
+| `test/src` | `ModRobustnessTest` (metadata, load order, rejected and failing mods, services; generates small mod jars from `test/mod-template`), `DispatchSmokeTest`: real loader + real mod jars, events fired through the bridge; scheduler, data store and version checks; `ReachChecks`: block interaction, containers, throttled moves and areas |
 | `test/src25` | `TransformCheck`: real transformer on real game classes + JDK verifier (needs the jars) |
 | `scripts/` | `run-test-server.sh` (two server runs on one fresh world), `test-server-lib.sh` (its server helpers, also sourced by mods in other repos), `join_bot.py` (scripted offline-mode client) |
 | `docs/` | `hooks.md` (every hook and game name, how it was verified), `design-registries.md` (blocks and items: design, A0 items implemented), `registries-phase0.md` (phase 0 findings) |

@@ -43,6 +43,10 @@ A release candidate may be dry-run but is never listed as supported.
 | `entity_death` | `net.minecraft.world.entity.LivingEntity` | `die(DamageSource)V` | before its call to `handleKillingBlow()`, i.e. after the `isRemoved() \|\| dead` guard | `this` and local 1; players never get here (`ServerPlayer.die` has its own body) |
 | `before_item_use` (cancellable) | `net.minecraft.server.level.ServerPlayerGameMode` | `useItem(ServerPlayer, Level, ItemStack, InteractionHand)InteractionResult` | method entry: `if (ArborBridge.cancel(...)) return InteractionResult.FAIL;` | local 1 (`ServerPlayer`) and local 4 (`InteractionHand`); the stack is `getItemInHand(hand)` |
 | `entity_interact` | `net.minecraft.world.entity.player.Player` | `interactOn(Entity, InteractionHand, Vec3)InteractionResult` | method entry (`ServerGamePacketListenerImpl.handleInteract` calls it for the right-click packet; attacks are another packet) | `this` and local 1 (the target `Entity`) |
+| `before_block_interact` (cancellable) | `net.minecraft.server.level.ServerPlayerGameMode` | `useItemOn(ServerPlayer, Level, ItemStack, InteractionHand, BlockHitResult)InteractionResult` (the method `block_use` hooks) | method entry: `if (ArborBridge.cancel(...)) return InteractionResult.FAIL;`, before `block_use` | local 1 (`ServerPlayer`) and `Object[] {local 2 Level, local 4 InteractionHand, local 5 BlockHitResult}` |
+| `before_container_open` (cancellable) | `net.minecraft.server.level.ServerPlayer` | `openMenu(MenuProvider)OptionalInt` | method entry: `if (ArborBridge.cancel(...)) return OptionalInt.empty();` | `this` and local 1 (`MenuProvider`; `getDisplayName().getString()` is the title, `getBlockPos()` exists when it is a `BlockEntity`) |
+| `container_open` | `net.minecraft.server.level.ServerPlayer` | `openMenu(MenuProvider)OptionalInt` | before its call to `initMenu(AbstractContainerMenu)`, after `ClientboundOpenScreenPacket` was sent | `this` and local 2 (the menu; `getType()` looked up in `BuiltInRegistries.MENU`); the provider is the one seen by `before_container_open` |
+| `player_moved` (internal, no hook) | `MinecraftServer.tickServer` (`server_tick`) | none: the agent reads `getPlayerList().getPlayers()` locations every 5th tick | from the tick | per player whose block position or dimension differs from the last look; see Server reach |
 | `commands_created` (internal) | `net.minecraft.commands.Commands` | `<init>(Commands$CommandSelection, CommandBuildContext)V` | before its `return` | `this`; the agent adds mod commands to `getDispatcher()` |
 
 New hook kinds for these: `CANCEL_ENTRY_FLOAT` (cancellable, with a float parameter: `ArborBridge.cancelWithAmount`)
@@ -116,6 +120,45 @@ The tree is literal -> each argument in order; every node from the last required
 `executes`, which is how optional arguments work. Brigadier's `then` builds the child at once, so
 the chain is built from the last node back.
 
+### Server reach: block interaction, containers, moves, boss bars, sidebar
+
+- **Block interaction (`before_block_interact`).** `ServerPlayerGameMode.useItemOn` (javap -c) begins
+  with `BlockHitResult.getBlockPos`, `Level.getBlockState`, `Block.isEnabled(enabledFeatures)`; when the
+  block's feature is off it does `getstatic InteractionResult.FAIL; areturn`, before the block or the item is
+  touched. A cancel returns the same `FAIL` at entry (a `Fail`, so `consumesAction()` is false: no swing, no
+  advancement trigger, the item is not used up). The only caller, `ServerGamePacketListenerImpl.handleUseItemOn`,
+  then does what it does for any non-consumed click (resends the clicked block and the one next to it, acks the
+  sequence), which undoes the client's prediction (a door that looked open closes again). `block_use` comes after
+  the cancel check, so a refused click fires neither it nor `onBlockUse`. The hook needs three locals, so
+  `At.CANCEL_ENTRY_SLOTS` passes an `Object[]` as the second subject. It fires for both hands and for an empty hand.
+- **Containers.** Every block and villager menu is `ServerPlayer.openMenu(MenuProvider)` (javap -c: null provider ->
+  `OptionalInt.empty()`; then `nextContainerCounter`, `provider.createMenu(...)`, a `null` menu -> `empty()`, the
+  `ClientboundOpenScreenPacket`, `initMenu(menu)`, `OptionalInt.of(id)`). The cancel returns `OptionalInt.empty()` at
+  entry, the same value as its null-provider exit, before any menu exists (a chest's `startOpen` / lid never runs).
+  It cannot report the menu type (the menu is built after), so `container_open` is a second hook before `initMenu`
+  with the menu in local 2; `Facades.OPENING` carries the provider from the first hook to the second so the event has
+  title and block. `openHorseInventory`, `openNautilusInventory`, `openItemGui` and `openCommandBlock` are other
+  methods and are not hooked. A double chest's provider is an anonymous `MenuProvider` (no `getBlockPos`), so its `pos()` is empty.
+  New transformer detail: a cancel on an object method can return the result of a static call
+  (`"invoke:java/util/OptionalInt.empty:()Ljava/util/OptionalInt;"`).
+- **Moves and areas.** No per-packet hook: players are moved by movement packets, teleports, vehicles and
+  portals from different methods. `PlayerMoves` reads each player's location every `Events.MOVE_CHECK_TICKS`
+  (5) server ticks and reports those whose block position or dimension changed (the first look after joining has
+  an empty `from`). It costs nothing while no listener exists. `onEnterArea` / `onLeaveArea` are default methods on
+  `Events` built on `onPlayerMove` (and `onPlayerLeave` for a disconnect inside an area).
+- **Boss bars.** The game's own `ServerBossEvent` (extends `BossEvent`), no hook: `new ServerBossEvent(UUID, Component,
+  BossBarColor, BossBarOverlay)`, `setName`, `setProgress(float)`, `setColor`, `setOverlay`, `addPlayer(ServerPlayer)`,
+  `removePlayer`, `removeAllPlayers`; the game sends the add/update/remove packets. Enum constants `PINK BLUE RED GREEN
+  YELLOW PURPLE WHITE` and `PROGRESS NOTCHED_6 NOTCHED_10 NOTCHED_12 NOTCHED_20` match the API enums by name. A player who
+  leaves (`player_left`) is removed from every bar, a player who respawns after death (`player_respawn`, new object) is added again.
+- **Sidebar.** The server's `ServerScoreboard` (`MinecraftServer.getScoreboard()`), no hook: objective `arbor_sidebar` from
+  `Scoreboard.addObjective(String, ObjectiveCriteria.DUMMY, Component, RenderType.INTEGER, false, BlankFormat.INSTANCE)`
+  (blank number format: the scores are not printed), `setDisplayObjective(DisplaySlot.SIDEBAR, objective)`, one score holder per
+  line from the static `ScoreHolder.forNameOnly(String)` with `getOrCreatePlayerScore(holder, objective).set(n)` counting down
+  from the top, `resetSinglePlayerScore` for lines that went, `removeObjective` on clear. The game sends the packets. The
+  objective is removed at `server_stopping` (the hook is at the entry of `stopServer`, before the world is saved), so the
+  world file never holds it.
+
 ## Game names the API uses (server)
 
 All by reflection through the game's own class loader (`Reflect`, `GameAccess`); read with javap
@@ -135,6 +178,10 @@ from the 26.3 server jar.
 | `Player.heldItem/ItemView` | `LivingEntity.getMainHandItem()`, `getItemInHand(InteractionHand)`, `ItemStack.isEmpty/getItem/getCount`, `BuiltInRegistries.ITEM`, `Registry.getKey(Item)`, `DataComponentHolder.get(DataComponentType)` with `DataComponents.CUSTOM_DATA`, `CustomData.copyTag()`, `CompoundTag.getString(String)` -> `Optional<String>` (key `arbor_id`) |
 | `Player.give` | `Identifier.tryParse`, `Registry.containsKey(Identifier)` / `getValue(Identifier)`, `new ItemStack(ItemLike, int)` (one, then `getMaxStackSize()` / `setCount` per stack), `Player.getInventory()`, `Inventory.add(ItemStack)`, leftovers `Entity.spawnAtLocation(ServerLevel, ItemStack)` |
 | `Player.take` | `Inventory.getNonEquipmentItems()` (the 36 main slots), `ItemStack.shrink(int)`, `Inventory.setChanged()` |
+| `BlockInteractEvent.blockId/dimension/hand` | `Level.getBlockState(BlockPos)`, `BlockState.getBlock()`, `BuiltInRegistries.BLOCK.getKey`, `Level.dimension()`, `InteractionHand.name()` |
+| `ContainerOpenEvent`, `ContainerOpen` | `MenuProvider.getDisplayName()`, `Component.getString()`, `BlockEntity.getBlockPos()`, `AbstractContainerMenu.getType()`, `BuiltInRegistries.MENU`, `Registry.getKey` |
+| `Server.bossBar` | `ServerBossEvent` and `BossEvent$BossBarColor` / `BossEvent$BossBarOverlay` as above |
+| `Server.sidebar` | `MinecraftServer.getScoreboard()`, `Scoreboard`, `Objective.setDisplayName`, `ScoreAccess.set(int)`, `DisplaySlot.SIDEBAR` as above |
 | `Server.blockAt` | `new BlockPos(int, int, int)`, `Level.getBlockState(BlockPos)`, `BlockState.getBlock()`, `BuiltInRegistries.BLOCK.getKey(Block)` |
 
 ### Virtual items (no hook; design A0)
