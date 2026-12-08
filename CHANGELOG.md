@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.2.0 (2026-12-07)
+
+- **Virtual item models are optional** (decision): servers that use them should push their pack; without a
+  model an item looks like its stand-in for everyone. No per-player rewriting.
 - **Mod metadata and load order:** an optional `arbor-mod.properties` in each jar (id, version, name,
   description, authors, `requires-arbor`, `depends`, `optional-depends`). Dependencies load first, then
   mods load by id, no longer by jar file name. A duplicate id, a too-new `requires-arbor`, a missing or
