@@ -15,6 +15,7 @@ import java.util.regex.Pattern;
 
 /** One mod's view of virtual content ({@link Content}); the definitions live in a shared {@link Registry}. */
 final class VirtualItems implements Content {
+    private static final Pattern STAND_IN = Pattern.compile("[a-z0-9_.-]+:[a-z0-9_./-]+");
     private static final Pattern NAME = Pattern.compile("[a-z0-9_./-]{1,64}");
 
     /** Every mod's virtual items, so mods can look each other's up by id. */
@@ -54,16 +55,26 @@ final class VirtualItems implements Content {
         }
     }
 
+    /** A registered item is saved as its stand-in, so the stand-in is required and must look like a vanilla item id. */
+    private static void checkStandIn(String id, ItemSpec spec) {
+        String stand = spec.standIn();
+        if (stand == null || !STAND_IN.matcher(stand).matches() || !stand.startsWith("minecraft:")) {
+            throw new IllegalArgumentException("registered item " + id + " needs standIn = a vanilla item id such as"
+                    + " minecraft:amethyst_shard (it is what the item is saved as): " + stand);
+        }
+    }
+
     @Override
     public ItemHandle registerItem(String id, ItemSpec spec) {
         checkId(id, spec);
+        checkStandIn(id, spec);
         if (!registriesAllowed) {
             throw new IllegalStateException("registerItem is experimental: add experimental=" + EXPERIMENTAL_REGISTRIES
-                    + " to " + ModDescriptor.FILE + " (and read docs/hooks.md, \"Registered items\": removing the mod later"
-                    + " deletes these items from worlds)");
+                    + " to " + ModDescriptor.FILE + " (and read docs/hooks.md, \"Registered items\")");
         }
-        log.warn("EXPERIMENTAL registered item " + id + ": if mod " + modId + " is removed later, the plain game"
-                + " DELETES every " + id + " from the world on its next save (virtual items do not have this problem)");
+        log.warn("EXPERIMENTAL registered item " + id + ": saved as its stand-in " + spec.standIn() + " (the plain game"
+                + " then shows the stand-in, nothing is lost; not yet proven for every kind of save, see"
+                + " docs/hooks.md \"Lossless registered items\"). Players need the mod too (virtual items do not)");
         ItemHandle handle = new ItemHandle() {
             @Override public String id() { return id; }
             @Override public ItemSpec spec() { return spec; }

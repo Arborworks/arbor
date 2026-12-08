@@ -3,8 +3,15 @@
 ## Unreleased
 
 - **Registered items are experimental:** a mod opts in with `experimental=registries` in
-  `arbor-mod.properties` (otherwise `registerItem` throws), and every registration logs that removing the mod
-  later deletes those items from worlds.
+  `arbor-mod.properties` (otherwise `registerItem` throws).
+- **Registered items are saved losslessly (stand-ins):** every stack of a registered item is written as its
+  `ItemSpec.standIn` (a vanilla item, now required and validated) named like the item, with the identity in
+  `custom_data.arbor_reg`, and read back as the registered item. Removing the mod leaves vanilla stand-ins in
+  inventories, ender chests, chests, barrels, shulker boxes (nested too), dropped items and item frames; nothing
+  is dropped and the plain game logs no warning. Done in the `ItemStack` and `ItemStackTemplate` record codecs
+  only (new hook kinds `WRAP_INDY`, `REWRITE_ARGS`; `ArborBridge.wrapFunction`/`rewriteArgs`); the network
+  codecs are untouched. Not covered: per-player statistics and advancement data keyed by item id. See
+  docs/hooks.md "Lossless registered items".
 - **Install and distribution:** `./gradlew dist` builds `build/dist/arbor-<version>.zip` (agent, bridge,
   example mods, `start-server.sh`/`.bat` with a Java 25 check and no EULA handling, `arbor-launcher-args.py`/`.ps1`
   that print the JVM argument for the official launcher, `README-INSTALL.md`, licence; reproducible, no game
@@ -15,8 +22,7 @@
   `BuiltInRegistries.freeze()`), so `/give @p mod:thing` works. The same mod and ids must be on both sides; a
   server with registered items removes a player who lacks them with a readable message (`arbor/registry`
   handshake, `-Darbor.registry.grace-ticks`). A vanilla client cannot hold such an item (it disconnects with a
-  decoder error); a world with registered items still loads on the plain game, which drops only the unknown
-  stacks with a warning. New example mod `hello-registry`. Blocks: analysis only, not built.
+  decoder error); a world with registered items loads on the plain game with stand-ins (see above). New example mod `hello-registry`. Blocks: analysis only, not built.
   See docs/registries-phase0.md.
 - **Per-player sidebar:** `player.sidebar()` shows one player their own title and lines, by packets to that
   player's connection only (the shared scoreboard and other players are untouched). Clearing gives the slot

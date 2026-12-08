@@ -409,6 +409,15 @@ public final class DispatchSmokeTest {
         new VirtualItems("optin", itemRegistry, itemLogger, new RegisteredItems(), true)
                 .registerItem("optin:real", dev.danielstephenson.arbor.api.ItemSpec.stand("minecraft:emerald"));
         check(itemLog.stream().anyMatch(l -> l.startsWith("EXPERIMENTAL registered item optin:real")), "opt-in warns loudly");
+        for (String badStand : new String[] {"emerald", "mymod:other", "Minecraft:Emerald", "minecraft:"}) {
+            try {
+                new VirtualItems("optin", itemRegistry, itemLogger, new RegisteredItems(), true)
+                        .registerItem("optin:bad", dev.danielstephenson.arbor.api.ItemSpec.stand(badStand));
+                check(false, "bad standIn accepted: " + badStand);
+            } catch (IllegalArgumentException expected) {
+                check(expected.getMessage().contains("standIn"), "bad standIn names the problem: " + badStand);
+            }
+        }
         check(ModDescriptor.experimental("id=a\nexperimental=registries, other\n").contains("registries"), "descriptor opt-in parsed");
         check(ModDescriptor.experimental("id=a\n").isEmpty(), "no opt-in by default");
         for (String bad : new String[] {"gem", "other:gem", "mymod:Gem", "mymod:", null}) {

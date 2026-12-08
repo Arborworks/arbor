@@ -88,7 +88,7 @@ on the real 26.3 server, the real 26.3 client (Xvfb) or the plain game. Proof sc
 
 API: `ModContext.content().registerItem("<mod>:<name>", ItemSpec)` in `onLoad` only (a later call throws:
 the window is closed). `spec.name()` becomes the client language entry, `spec.maxStack()` the stack size;
-`spec.standIn()` is required but reserved (see phase 4). `ItemHandle.give(player, n)` of a registered item puts
+`spec.standIn()` is required and validated: what the item is saved as (phase 4). `ItemHandle.give(player, n)` of a registered item puts
 a real stack in the inventory; `/give @p mod:thing` works on the stock server. With nothing registered,
 `registries_open` does nothing.
 
@@ -127,13 +127,22 @@ hello-registry:gem 5` puts five in the hotbar drawn with the pack's blue gem mod
 
 ## Phase 4: save safety (the owner's first fear)
 
-Verdict, proven on the plain game (R8): **a world holding registered items still loads on the plain game with the
-mod removed.** No crash, no refusal, no loss of other data. What is **not** preserved: the registered stacks
-themselves. The plain game drops them with its warning, and the next save makes that permanent. Removing a
-mod that registers items deletes those items from the world, unlike virtual items (A0), which survive as
-stand-in items. Not built: writing a stand-in on save. It would need `ItemStack.MAP_CODEC` replaced during
-class initialization by a generated `MapCodec` subclass plus a load-side mapping, and a component patch computed
-against the registered item's defaults does not fit onto the stand-in's. `ItemSpec.standIn` is reserved for it.
+Round 3 verdict (R8, plain game, no stand-ins): a world holding registered items loads on the plain game with the
+mod removed, but the plain game **drops the registered stacks** with a warning, and the next save makes that
+permanent. That was the first design: stand-in writing was analysed (replace `ItemStack.MAP_CODEC` during class
+initialization by a generated `MapCodec`; a patch computed against the registered item's defaults does not fit onto
+the stand-in's) and not built.
+
+**Round 4 (lane B) built it, with a smaller change:** see `docs/hooks.md`, "Lossless registered items". The codec is
+not replaced: the "id" and "components" field getters of the `ItemStack` and `ItemStackTemplate` record codecs are
+wrapped, and the constructors the codecs call get rewritten arguments. The patch mismatch disappears because the
+patch is written unchanged (relative to the registered item) plus the identity, name and stack size the stand-in
+needs, and read back by removing exactly those. Proven on the real server (`scripts/run-test-registry.sh`, stages
+2, 3 and 5): inventory, ender chest, chest, nested shulker box, barrel, shulker box block and item, dropped item,
+item frame; with the mod they are registered items (components intact), without it stand-ins with no warning and
+nothing dropped, with the mod re-added registered items again. The R8 table row above describes the old behaviour
+(no stand-ins) and is kept as the record of the first measurement. `ItemSpec.standIn` is now required and
+validated.
 
 ## Blocks: analysis only (not attempted)
 
