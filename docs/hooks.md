@@ -37,7 +37,20 @@ A release candidate may be dry-run but is never listed as supported.
 | `before_chat` (cancellable) | `net.minecraft.server.network.ServerGamePacketListenerImpl` | `broadcastChatMessage(PlayerChatMessage)V` | method entry, before `chat_message`: `if (ArborBridge.cancel(...)) return;` | `this` and local 1 |
 | `player_left` | `net.minecraft.server.players.PlayerList` | `remove(ServerPlayer)V` (quit, kick, server stop) | method entry, before the player leaves the level and the list | local 1 (`ServerPlayer`) |
 | `before_block_place` (cancellable) | `net.minecraft.world.item.BlockItem` | `place(BlockPlaceContext)InteractionResult` | method entry: `if (ArborBridge.cancel(...)) return InteractionResult.FAIL;` | `this` and local 1 (`UseOnContext.getPlayer()`, `BlockPlaceContext.getClickedPos()`) |
+| `player_death` | `net.minecraft.server.level.ServerPlayer` | `die(DamageSource)V` | method entry (this override does not call `LivingEntity.die`) | `this` and local 1 (`DamageSource`); the death text is `getCombatTracker().getDeathMessage().getString()` |
+| `player_respawn` | `net.minecraft.server.players.PlayerList` | `respawn(ServerPlayer, boolean, Entity$RemovalReason)ServerPlayer` | before its `areturn`, returned (new) player stays on the stack | the returned `ServerPlayer` and local 3 (the reason); only `KILLED` (the respawn after death) gives an event, `CHANGED_DIMENSION` (End exit) does not |
+| `before_entity_damage` (cancellable) | `net.minecraft.world.entity.LivingEntity` | `hurtServer(ServerLevel, DamageSource, float)Z` | method entry: `if (ArborBridge.cancelWithAmount(...)) return false;` | `this`, local 2 (`DamageSource`), local 3 (the float amount) |
+| `entity_death` | `net.minecraft.world.entity.LivingEntity` | `die(DamageSource)V` | before its call to `handleKillingBlow()`, i.e. after the `isRemoved() \|\| dead` guard | `this` and local 1; players never get here (`ServerPlayer.die` has its own body) |
+| `before_item_use` (cancellable) | `net.minecraft.server.level.ServerPlayerGameMode` | `useItem(ServerPlayer, Level, ItemStack, InteractionHand)InteractionResult` | method entry: `if (ArborBridge.cancel(...)) return InteractionResult.FAIL;` | local 1 (`ServerPlayer`) and local 4 (`InteractionHand`); the stack is `getItemInHand(hand)` |
+| `entity_interact` | `net.minecraft.world.entity.player.Player` | `interactOn(Entity, InteractionHand, Vec3)InteractionResult` | method entry (`ServerGamePacketListenerImpl.handleInteract` calls it for the right-click packet; attacks are another packet) | `this` and local 1 (the target `Entity`) |
 | `commands_created` (internal) | `net.minecraft.commands.Commands` | `<init>(Commands$CommandSelection, CommandBuildContext)V` | before its `return` | `this`; the agent adds mod commands to `getDispatcher()` |
+
+New hook kinds for these: `CANCEL_ENTRY_FLOAT` (cancellable, with a float parameter: `ArborBridge.cancelWithAmount`)
+and `OBJECT_RETURN` (before `areturn`, the returned object is the subject: `ArborBridge.fireResult`).
+Proven on a real 26.3 server by `check.sh` (third run): damage allowed and cancelled with the health read back
+through the game's `data get`, `kill` -> death -> bot sends `PERFORM_RESPAWN` -> respawn, item use allowed and
+refused, items given/taken/read (incl. `arbor_id`), entity interact, entity death with a killer. Transformed
+classes also pass the JDK verifier (`TransformCheck`; `LivingEntity` needs fastutil in `MC_SERVER_LIBS`, which `check.sh` adds from the client libs).
 
 ### Cancellable events: return paths (javap -c on the 26.3 server jar)
 
@@ -64,6 +77,18 @@ A release candidate may be dry-run but is never listed as supported.
   prediction is undone because the game's use-item-on handler resends the clicked block and its
   neighbour (proven: the bot gets a block update with state 0, air, for the refused position).
   Placements without a player (`getPlayer()` null, e.g. dispensers) fire no event.
+- **Entity damage.** The four early refusals in `LivingEntity.hurtServer` (javap -c) are
+  `iconst_0; ireturn` (players reach it through `ServerPlayer.hurtServer` -> `Player.hurtServer` by `invokespecial`;
+  `Avatar` declares none), so a cancel returns
+  `false` at entry: no health change, no hurt effects. The game's own checks come first for players:
+  `ServerPlayer.hurtServer` returns before reaching `LivingEntity` when `isInvulnerableTo` (creative
+  mode and most damage types), so such hits never produce the event (the console's reply to a
+  refused `damage` is "Target is invulnerable to the given damage type", the same as for the game's
+  own refusal). The `float` goes to the bridge as a boxed value inside an `Object[]` (`HookPoint.At.CANCEL_ENTRY_FLOAT`).
+  Entity classes that override `hurtServer` without calling `super` are not covered (not enumerated).
+- **Item use.** `ServerPlayerGameMode.useItem` returns `InteractionResult.PASS` for spectators and
+  cooldowns before doing anything; a cancel returns `FAIL` (the same static used by the block place
+  hook) at entry, before the item's `use`, so nothing is consumed or thrown (proven: a snowball stays in the stack).
 - **Fail-safe.** `ArborBridge.cancel` returns false when the agent is not installed or anything
   throws (the error is logged), so the game behaves as without arbor. A listener that throws is
   skipped; a cancel it made before throwing still counts.
@@ -105,6 +130,11 @@ from the 26.3 server jar.
 | `Player.permissionLevel`, `CommandSender.hasPermission` | `Commands.hasPermission(Commands.LEVEL_*)` (a `Predicate` on `CommandSourceStack`), tested on the sender's source or `ServerPlayer.createCommandSourceStack()`; highest passing level. Fails closed (level 0) if unavailable. |
 | `CommandSender.player` | `CommandSourceStack.getPlayer()` (null for the console) |
 | `Server.players/player/broadcast` | `MinecraftServer.getPlayerList()`, `PlayerList.getPlayers()`, `getPlayer(UUID)`, `getPlayerByName(String)`, `broadcastSystemMessage(Component, boolean)` |
+| `EntityRef`, `DamageEvent`, `EntityDeath` | `Entity.getType()`, `EntityType.getKey(EntityType)` (static, `Identifier`), `Entity.getUUID()`, `DamageSource.typeHolder()`, `Holder.unwrapKey()`, `ResourceKey.identifier()` (fallback `DamageSource.getMsgId()`), `DamageSource.getEntity()`; a player is recognised by `Player.getInventory()` (only `Player` has it; `getPlainTextName` is inherited by every `Entity`, so it cannot tell) |
+| `PlayerDeath.message` | `LivingEntity.getCombatTracker()`, `CombatTracker.getDeathMessage()`, `Component.getString()` |
+| `Player.heldItem/ItemView` | `LivingEntity.getMainHandItem()`, `getItemInHand(InteractionHand)`, `ItemStack.isEmpty/getItem/getCount`, `BuiltInRegistries.ITEM`, `Registry.getKey(Item)`, `DataComponentHolder.get(DataComponentType)` with `DataComponents.CUSTOM_DATA`, `CustomData.copyTag()`, `CompoundTag.getString(String)` -> `Optional<String>` (key `arbor_id`) |
+| `Player.give` | `Identifier.tryParse`, `Registry.containsKey(Identifier)` / `getValue(Identifier)`, `new ItemStack(ItemLike, int)` (one, then `getMaxStackSize()` / `setCount` per stack), `Player.getInventory()`, `Inventory.add(ItemStack)`, leftovers `Entity.spawnAtLocation(ServerLevel, ItemStack)` |
+| `Player.take` | `Inventory.getNonEquipmentItems()` (the 36 main slots), `ItemStack.shrink(int)`, `Inventory.setChanged()` |
 | `Server.blockAt` | `new BlockPos(int, int, int)`, `Level.getBlockState(BlockPos)`, `BlockState.getBlock()`, `BuiltInRegistries.BLOCK.getKey(Block)` |
 
 ### Virtual items (no hook; design A0)

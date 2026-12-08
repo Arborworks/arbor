@@ -175,15 +175,15 @@ final class GameAccess {
     // (static, returns Identifier), DamageSource.typeHolder()/getMsgId()/getEntity(), Holder.unwrapKey(),
     // ResourceKey.identifier(), LivingEntity.getCombatTracker(), CombatTracker.getDeathMessage(),
     // Component.getString(), ItemStack.getItem()/getCount()/isEmpty()/shrink(int)/getMaxStackSize(),
-    // DataComponentHolder.get(DataComponentType), DataComponents.CUSTOM_DATA, CustomData.getString(String),
+    // DataComponentHolder.get(DataComponentType), DataComponents.CUSTOM_DATA, CustomData.copyTag(), CompoundTag.getString(String),
     // BuiltInRegistries.ITEM, Registry.getKey/getValue(Identifier)/containsKey(Identifier), Identifier.parse,
     // new ItemStack(ItemLike, int), Player.getInventory(), Inventory.add(ItemStack)/getNonEquipmentItems()/
     // setChanged(), Player.getMainHandItem()/getItemInHand(InteractionHand), Entity.spawnAtLocation(ServerLevel, ItemStack).
 
-    /** Only {@code Player} declares {@code getPlainTextName()} (javap), so it tells players from other entities. */
+    /** Only {@code Player} declares {@code getInventory()} (javap; not on Entity or LivingEntity), so it tells players from other entities. */
     static boolean isServerPlayer(Object entity) {
         try {
-            entity.getClass().getMethod("getPlainTextName");
+            entity.getClass().getMethod("getInventory");
             return true;
         } catch (NoSuchMethodException e) {
             return false;
@@ -237,7 +237,7 @@ final class GameAccess {
             if (data == null) {
                 return Optional.empty();
             }
-            Object value = Reflect.call(data, "getString", key);
+            Object value = Reflect.call(Reflect.call(data, "copyTag"), "getString", key);
             return value instanceof Optional<?> o ? o.map(String::valueOf) : Optional.empty();
         });
     }
@@ -265,13 +265,15 @@ final class GameAccess {
         if (count < 1) {
             throw new IllegalArgumentException("count must be at least 1: " + count);
         }
-        unchecked("give", () -> {
+        Object item = unchecked("item lookup", () -> {
             Object id = Reflect.call(Reflect.gameClass(player, "net.minecraft.resources.Identifier"), "tryParse", itemId);
             Object registry = itemRegistry(player);
-            if (id == null || !(Boolean) Reflect.call(registry, "containsKey", id)) {
-                throw new IllegalArgumentException("unknown item id: " + itemId);
-            }
-            Object item = Reflect.call(registry, "getValue", id);
+            return id == null || !(Boolean) Reflect.call(registry, "containsKey", id) ? null : Reflect.call(registry, "getValue", id);
+        });
+        if (item == null) {
+            throw new IllegalArgumentException("unknown item id: " + itemId);
+        }
+        unchecked("give", () -> {
             Class<?> stackClass = Reflect.gameClass(player, "net.minecraft.world.item.ItemStack");
             Object inventory = Reflect.call(player, "getInventory");
             int remaining = count;

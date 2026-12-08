@@ -25,7 +25,11 @@ answers a resource pack push (accepted, downloaded, loaded), prints url and sha1
 
 Environment: ARBOR_BOT_PLACE_AFTER (seconds before --place places, default 4), ARBOR_BOT_HOME_DELAY (seconds the bot waits before its "go back" command after being moved, default 0).
 
-Usage: python3 -I join_bot.py <port> [name] [seconds] [--act] [--place] [--mark] [--back]
+With --events the bot only joins and then does what the console tells it, by system messages of the form
+"arbor-cue <name>" (tellraw): respawn (client command PERFORM_RESPAWN), use (use-item, main hand), interact
+(interact with the last entity added), leave.
+
+Usage: python3 -I join_bot.py <port> [name] [seconds] [--act] [--place] [--mark] [--back] [--events]
                               [--set-cmd=NAME] [--back-cmd=NAME]
 """
 import hashlib, os, socket, struct, sys, time, zlib
@@ -55,6 +59,14 @@ CB_CONTAINER_CONTENT, CB_CONTAINER_SLOT, CB_CURSOR_ITEM, CB_PLAYER_INVENTORY = 1
 # registry ids (registries.json, data_component_type and item)
 COMPONENTS = {0: "custom_data", 1: "max_stack_size", 6: "custom_name", 9: "item_name", 10: "item_model", 11: "lore"}
 ITEMS = {1060: "minecraft:stick", 1013: "minecraft:emerald", 1145: "minecraft:paper"}
+# --events mode: serverbound client_command 12 (action varint, PERFORM_RESPAWN 0), interact 26, use_item 67;
+# clientbound add_entity 1 (entity id varint first). Layouts: javap of each STREAM_CODEC / constructor.
+SB_CLIENT_COMMAND, SB_INTERACT, SB_USE_ITEM = 12, 26, 67
+CB_ADD_ENTITY = 1
+# chunk_batch_finished (clientbound 11, batch size varint) must be answered with chunk_batch_received
+# (serverbound 11, desiredChunksPerTick float), or the server stops sending chunks and entities to a
+# respawned player; --events needs the pig to be sent.
+CB_CHUNK_BATCH_FINISHED, SB_CHUNK_BATCH_RECEIVED = 11, 11
 
 
 def varint(n):
@@ -335,6 +347,31 @@ def answer_pack(c, data, pack_response_id):
         c.send(pack_response_id, uid + varint(action))
 
 
+def run_cue(c, cue, entities):
+    """--events mode: the console tells the bot what to do with `tellraw ArborBot "arbor-cue <name>"`."""
+    global use_sequence
+    if cue == "respawn":
+        # ServerboundClientCommandPacket: Action varint, PERFORM_RESPAWN = 0
+        c.send(SB_CLIENT_COMMAND, varint(0))
+        print("bot: sent respawn request", flush=True)
+    elif cue == "use":
+        # ServerboundUseItemPacket: hand varint (MAIN_HAND 0), sequence varint, yRot float, xRot float
+        use_sequence += 1
+        c.send(SB_USE_ITEM, varint(0) + varint(use_sequence) + struct.pack(">ff", 0.0, 0.0))
+        print("bot: used the item in the main hand", flush=True)
+    elif cue == "interact":
+        if not entities:
+            print("bot: no entity to interact with", flush=True)
+            return
+        # ServerboundInteractPacket: entity id varint, hand varint, location (Vec3 low-precision codec:
+        # a single 0 byte is the zero vector), usingSecondaryAction bool
+        c.send(SB_INTERACT, varint(entities[-1]) + varint(0) + b"\x00" + b"\x00")
+        print("bot: interacted with entity %d" % entities[-1], flush=True)
+
+
+use_sequence = 20
+
+
 def main():
     flags = [a for a in sys.argv[1:] if a.startswith("--")]
     argv = [a for a in sys.argv[1:] if not a.startswith("--")]
@@ -344,6 +381,8 @@ def main():
     do_act = "--act" in flags
     do_place = "--place" in flags
     go_back = "--back" in flags
+    events = "--events" in flags
+    entities = []
     options = dict(f[2:].split("=", 1) for f in flags if "=" in f)
     set_cmd = options.get("set-cmd", "mark")
     back_cmd = options.get("back-cmd", "back")
@@ -455,6 +494,17 @@ def main():
             text = "".join(ch for ch in data.decode("utf-8", errors="replace") if ch.isprintable()).strip()
             kind = "reply" if pid == CB_SYSTEM_CHAT else "player chat"
             print("bot: got %s: %s" % (kind, text), flush=True)
+            if events and "arbor-cue " in text:
+                cue = text.split("arbor-cue ", 1)[1].split()[0].strip('"\'')
+                if cue == "leave":
+                    end = 0
+                else:
+                    run_cue(c, cue, entities)
+        elif pid == CB_CHUNK_BATCH_FINISHED and events:
+            c.send(SB_CHUNK_BATCH_RECEIVED, struct.pack(">f", 10.0))
+        elif pid == CB_ADD_ENTITY and events:
+            entities.append(_varint_at(data, 0)[0])
+            print("bot: entity %d added" % entities[-1], flush=True)
         elif pid == CB_RESPAWN:
             print("bot: respawn packet (dimension change)", flush=True)
             changed_dimension = True

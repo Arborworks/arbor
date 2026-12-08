@@ -29,6 +29,7 @@ public final class DispatchSmokeTest {
         public float getYRot() { return 90; }
         public float getXRot() { return 0; }
         public FakeType getType() { return new FakeType("minecraft:player"); }
+        public Object getInventory() { return null; } // only Player has this in the game
         public FakeCombat getCombatTracker() { return new FakeCombat(); }
     }
 
