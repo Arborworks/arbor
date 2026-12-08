@@ -328,6 +328,40 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   wait_for 'sidebar cleared' 60
   wait_bot "objective 'arbor_sidebar' method 1" 60
   echo "proof: boss bar add/update/remove and sidebar title, lines and clear reached the client"
+  # Per-player sidebar (round 3): a second bot joins; the shared sidebar goes to both, then each player gets own lines
+  # by packets to that connection only. The other bot must not see them; clearing hands the slot back to the shared one.
+  python3 -I "$BOT" "$PORT" ArborTwo 90 --events > bot4b.log 2>&1 &
+  BOT2_PID=$!
+  wait_for 'Hi there, ArborTwo' 30
+  sleep 2
+  wait_bot2() { for _ in $(seq 1 "$2"); do grep -q -- "$1" bot4b.log && return 0; sleep 1; done; echo "timed out waiting for the second bot: $1" >&2; exit 1; }
+  echo "arborside shared line" >&3
+  wait_bot "score 'shared line' = 1 in 'arbor_sidebar'" 60
+  wait_bot2 "score 'shared line' = 1 in 'arbor_sidebar'" 60
+  echo "arborpside ArborBot mine one" >&3
+  wait_for 'player sidebar for ArborBot set with line "mine one"' 60
+  wait_bot "objective 'arbor_psb' method 0 title 'For ArborBot'" 60
+  wait_bot "display slot 1 objective 'arbor_psb'" 60
+  wait_bot "score 'only ArborBot' = 2 in 'arbor_psb'" 60
+  wait_bot "score 'mine one' = 1 in 'arbor_psb'" 60
+  echo "arborpside ArborTwo theirs two" >&3
+  wait_bot2 "objective 'arbor_psb' method 0 title 'For ArborTwo'" 60
+  wait_bot2 "score 'only ArborTwo' = 2 in 'arbor_psb'" 60
+  wait_bot2 "score 'theirs two' = 1 in 'arbor_psb'" 60
+  sleep 2
+  if grep -E "arbor_psb|only Arbor|theirs two|mine one" bot4.log | grep -qE "ArborTwo|theirs two"; then echo "FAIL: ArborBot saw the other player's sidebar" >&2; exit 1; fi
+  if grep -E "arbor_psb|only Arbor|theirs two|mine one" bot4b.log | grep -qE "ArborBot|mine one"; then echo "FAIL: ArborTwo saw the other player's sidebar" >&2; exit 1; fi
+  shown=$(grep -c "display slot 1 objective 'arbor_sidebar'" bot4.log)
+  echo "arborpsideoff ArborBot" >&3
+  wait_bot "objective 'arbor_psb' method 1" 60
+  for _ in $(seq 1 60); do [ "$(grep -c "display slot 1 objective 'arbor_sidebar'" bot4.log)" -gt "$shown" ] && break; sleep 1; done
+  [ "$(grep -c "display slot 1 objective 'arbor_sidebar'" bot4.log)" -gt "$shown" ] || { echo "the shared sidebar did not come back" >&2; exit 1; }
+  echo "arborpsideoff ArborTwo" >&3
+  wait_bot2 "objective 'arbor_psb' method 1" 60
+  echo "arborsideoff" >&3
+  wait_bot "objective 'arbor_sidebar' method 1" 60
+  echo "proof: per-player sidebars: ArborBot and ArborTwo each saw only their own lines, the shared sidebar came back on clear"
+  kill "$BOT2_PID" 2>/dev/null || true
   cue leave
   wait "$BOT_PID" || true
   cat bot4.log
