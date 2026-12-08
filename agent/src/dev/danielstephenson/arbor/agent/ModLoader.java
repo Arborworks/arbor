@@ -33,6 +33,7 @@ final class ModLoader {
     private final EventBus bus;
     private final CommandRegistry commands;
     private final List<String> loaded = new CopyOnWriteArrayList<>();
+    private final VirtualItems.Registry items = new VirtualItems.Registry();
 
     /** Config files go in {@code config/} next to the mods folder. */
     ModLoader(Path modsDir, Side side, EventBus bus, CommandRegistry commands) {
@@ -125,6 +126,7 @@ final class ModLoader {
         var scheduler = bus.scheduler().forMod(id);
         Path modData = dataDir.resolve(id);
         var network = bus.network(id);
+        var content = new VirtualItems(id, items, logger);
         return new ModContext() {
             @Override public String gameVersion() {
                 String v = ArborAgent.GAME_VERSION.get();
@@ -149,6 +151,7 @@ final class ModLoader {
             @Override public Side side() { return side; }
             @Override public List<String> loadedMods() { return mods; }
             @Override public dev.danielstephenson.arbor.api.Network network() { return network; }
+            @Override public dev.danielstephenson.arbor.api.Content content() { return content; }
         };
     }
 

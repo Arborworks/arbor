@@ -4,6 +4,8 @@ import dev.danielstephenson.arbor.api.ArgType;
 import dev.danielstephenson.arbor.api.Commands;
 import dev.danielstephenson.arbor.api.DataStore;
 import dev.danielstephenson.arbor.api.Events;
+import dev.danielstephenson.arbor.api.ItemHandle;
+import dev.danielstephenson.arbor.api.ItemSpec;
 import dev.danielstephenson.arbor.api.ArborMod;
 import dev.danielstephenson.arbor.api.Location;
 import dev.danielstephenson.arbor.api.ModConfig;
@@ -135,6 +137,22 @@ public final class HelloArbor implements ArborMod {
             boolean sent = context.network().sendToPlayer(p, "hello/pong", "pong for " + p.name() + " (server tick " + context.server().tickCount() + ")");
             log.info("pong sent to " + p.name() + ": " + sent);
         });
+        // A virtual item (design A0): an emerald with a name, a pack model and lore; nothing is registered,
+        // so a vanilla client holds it and the world stays valid without this mod. /ruby [player] [count].
+        ItemHandle ruby = context.content().item("hello-arbor:ruby", ItemSpec.stand("minecraft:emerald")
+                .name("Ruby").model("hello-arbor:ruby").lore("Made by hello-arbor.", "A virtual item.").maxStack(16));
+        commands.command("ruby").optionalArgument("target", ArgType.PLAYER).optionalArgument("count", ArgType.INTEGER)
+                .executes(sender -> {
+                    Optional<Player> target = sender.args().has("target")
+                            ? Optional.of(sender.args().player("target")) : sender.player();
+                    if (target.isEmpty()) {
+                        sender.reply("Name a player: /ruby <player> [count].");
+                        return;
+                    }
+                    int count = sender.args().has("count") ? Math.max(1, Math.min(64, sender.args().integer("count"))) : 1;
+                    sender.reply(ruby.give(target.get(), count) ? "Gave " + count + " ruby to " + target.get().name()
+                            : "Could not give the ruby.");
+                });
         // /mark and /back: per-player data, teleport, block lookup
         commands.command("mark").executes(sender -> {
             Optional<Player> who = sender.player();

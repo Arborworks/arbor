@@ -107,6 +107,22 @@ from the 26.3 server jar.
 | `Server.players/player/broadcast` | `MinecraftServer.getPlayerList()`, `PlayerList.getPlayers()`, `getPlayer(UUID)`, `getPlayerByName(String)`, `broadcastSystemMessage(Component, boolean)` |
 | `Server.blockAt` | `new BlockPos(int, int, int)`, `Level.getBlockState(BlockPos)`, `BlockState.getBlock()`, `BuiltInRegistries.BLOCK.getKey(Block)` |
 
+### Virtual items (no hook; design A0)
+
+`context.content()` adds no hook and no registry entry. `ItemAccess` (agent) builds a vanilla stack by
+reflection; all names read with javap from the 26.3 server jar (details and how each was verified in
+`docs/registries-phase0.md`):
+
+| API | Game |
+|-----|------|
+| `Content.item(id, ItemSpec)` then `ItemHandle.give(Player, count)` | `BuiltInRegistries.ITEM` + `Registry.containsKey(Identifier)` / `getValue(Identifier)` (a DefaultedRegistry: an unknown key gives air, so `containsKey` first), `Identifier.tryParse(String)`, `new ItemStack(ItemLike, int)` |
+| identity: `custom_data.arbor_id` | `DataComponents.CUSTOM_DATA`, `CustomData.of(CompoundTag)`, `new CompoundTag()`, `CompoundTag.putString(String, String)`, `ItemStack.set(DataComponentType, Object)` |
+| `ItemSpec.name / customName` | `DataComponents.ITEM_NAME` / `CUSTOM_NAME` with `Component.literal(String)` |
+| `ItemSpec.model` | `DataComponents.ITEM_MODEL` (an `Identifier`) |
+| `ItemSpec.lore` | `DataComponents.LORE`, `new ItemLore(List<Component>)` |
+| `ItemSpec.maxStack` | `DataComponents.MAX_STACK_SIZE` (Integer) |
+| give | `Player.getInventory()`, `Inventory.placeItemBackInInventory(ItemStack, Prediction)` with `Prediction.SERVER_ONLY` |
+
 `Scheduler` and `DataStore` use no game code: the scheduler runs from `server_tick`; data lives in
 `arbor-data/<mod id>/server.properties` and `arbor-data/<mod id>/players/<uuid>.properties`
 next to `mods/`, written through a temporary file and an atomic rename.

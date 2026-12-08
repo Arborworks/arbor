@@ -16,6 +16,13 @@ it away), and 3 s after first returning runs it once more. The commands default 
 /mark and /back; --set-cmd=NAME and --back-cmd=NAME change them (a mod in another repo, such as a homes
 mod with /sethome and /home, reuses this bot that way).
 
+With --items it prints every item stack the server sends (container content, single slots, cursor):
+count, item, and the component patch (custom_data, item_name, custom_name, item_model, lore,
+max_stack_size are decoded; any other component stops the decode of that stack and says so).
+--run="CMD ARGS" sends that command once, 2 s after spawning. In the configuration state the bot
+answers a resource pack push (accepted, downloaded, loaded), prints url and sha1, and with
+--fetch-pack downloads the pack from the URL and checks its sha1.
+
 Environment: ARBOR_BOT_PLACE_AFTER (seconds before --place places, default 4), ARBOR_BOT_HOME_DELAY (seconds the bot waits before its "go back" command after being moved, default 0).
 
 Usage: python3 -I join_bot.py <port> [name] [seconds] [--act] [--place] [--mark] [--back]
@@ -39,6 +46,15 @@ CB_PLAY_KEEPALIVE = 45
 CB_PLAYER_POSITION, CB_SYSTEM_CHAT = 73, 124
 CB_RESPAWN, CB_SET_SUBTITLE, CB_SET_TITLE = 84, 114, 116
 CB_BLOCK_UPDATE, CB_PLAYER_CHAT = 8, 66
+# resource pack ids (packets.json): configuration push/pop, serverbound response; play push
+CB_CFG_PACK_POP, CB_CFG_PACK_PUSH, SB_CFG_PACK = 8, 9, 6
+CB_PLAY_PACK_PUSH, SB_PLAY_PACK = 82, 50
+PACK_ACCEPTED, PACK_DOWNLOADED, PACK_LOADED = 3, 4, 0
+# item stack carriers (packets.json): container content / slot / cursor / player inventory slot
+CB_CONTAINER_CONTENT, CB_CONTAINER_SLOT, CB_CURSOR_ITEM, CB_PLAYER_INVENTORY = 18, 20, 98, 110
+# registry ids (registries.json, data_component_type and item)
+COMPONENTS = {0: "custom_data", 1: "max_stack_size", 6: "custom_name", 9: "item_name", 10: "item_model", 11: "lore"}
+ITEMS = {1060: "minecraft:stick", 1013: "minecraft:emerald", 1145: "minecraft:paper"}
 
 
 def varint(n):
@@ -173,6 +189,152 @@ def act2(c, pos):
     print("bot: tried to break block %d, %d, %d and sent a forbidden chat" % (x, y - 2, z), flush=True)
 
 
+def nbt_payload(data, pos, tag):
+    """Decodes one NBT payload of the given tag type; returns (value, new position)."""
+    if tag == 1:
+        return struct.unpack(">b", data[pos:pos + 1])[0], pos + 1
+    if tag == 2:
+        return struct.unpack(">h", data[pos:pos + 2])[0], pos + 2
+    if tag == 3:
+        return struct.unpack(">i", data[pos:pos + 4])[0], pos + 4
+    if tag == 4:
+        return struct.unpack(">q", data[pos:pos + 8])[0], pos + 8
+    if tag == 5:
+        return struct.unpack(">f", data[pos:pos + 4])[0], pos + 4
+    if tag == 6:
+        return struct.unpack(">d", data[pos:pos + 8])[0], pos + 8
+    if tag == 8:
+        (n,) = struct.unpack(">H", data[pos:pos + 2])
+        return data[pos + 2:pos + 2 + n].decode("utf-8", errors="replace"), pos + 2 + n
+    if tag == 9:
+        item_tag = data[pos]
+        (n,) = struct.unpack(">i", data[pos + 1:pos + 5])
+        pos += 5
+        out = []
+        for _ in range(n):
+            v, pos = nbt_payload(data, pos, item_tag)
+            out.append(v)
+        return out, pos
+    if tag == 10:
+        out = {}
+        while data[pos] != 0:
+            t = data[pos]
+            (n,) = struct.unpack(">H", data[pos + 1:pos + 3])
+            key = data[pos + 3:pos + 3 + n].decode("utf-8", errors="replace")
+            out[key], pos = nbt_payload(data, pos + 3 + n, t)
+        return out, pos + 1
+    raise ValueError("unsupported NBT tag %d" % tag)
+
+
+def nbt_nameless(data, pos):
+    """A network NBT root (tag type, no name)."""
+    return nbt_payload(data, pos + 1, data[pos])
+
+
+def text_of(component):
+    """Plain text of a decoded text component (a string, or a compound with text/extra)."""
+    if isinstance(component, str):
+        return component
+    if isinstance(component, dict):
+        return str(component.get("text", "")) + "".join(text_of(c) for c in component.get("extra", []))
+    return str(component)
+
+
+def decode_stack(data, pos):
+    """ItemStack.OPTIONAL_STREAM_CODEC: count varint (0 = empty), item varint, then the component
+    patch: added varint, removed varint, (type varint + value) per added, type varint per removed.
+    Returns (description, new position, complete): complete is False when an unknown component stopped it."""
+    count, pos = _varint_at(data, pos)
+    if count == 0:
+        return None, pos, True
+    item_id, pos = _varint_at(data, pos)
+    added, pos = _varint_at(data, pos)
+    removed, pos = _varint_at(data, pos)
+    parts = []
+    for _ in range(added):
+        kind, pos = _varint_at(data, pos)
+        name = COMPONENTS.get(kind)
+        if name in ("custom_data", "custom_name", "item_name"):
+            value, pos = nbt_nameless(data, pos)
+            parts.append("%s=%s" % (name, value if name == "custom_data" else repr(text_of(value))))
+        elif name == "item_model":
+            n, pos = _varint_at(data, pos)
+            parts.append("item_model=%s" % data[pos:pos + n].decode())
+            pos += n
+        elif name == "lore":
+            n, pos = _varint_at(data, pos)
+            lines = []
+            for _ in range(n):
+                value, pos = nbt_nameless(data, pos)
+                lines.append(text_of(value))
+            parts.append("lore=%s" % lines)
+        elif name == "max_stack_size":
+            v, pos = _varint_at(data, pos)
+            parts.append("max_stack_size=%d" % v)
+        else:
+            parts.append("component#%d (not decoded)" % kind)
+            return "%dx %s {%s}" % (count, ITEMS.get(item_id, "item#%d" % item_id), ", ".join(parts)), pos, False
+    for _ in range(removed):
+        kind, pos = _varint_at(data, pos)
+        parts.append("removed component#%d" % kind)
+    return "%dx %s {%s}" % (count, ITEMS.get(item_id, "item#%d" % item_id), ", ".join(parts)), pos, True
+
+
+def print_stacks(pid, data):
+    """--items: print the non-empty stacks of an item-carrying play packet."""
+    try:
+        if pid == CB_CONTAINER_CONTENT:
+            cid, pos = _varint_at(data, 0)
+            _state, pos = _varint_at(data, pos)
+            n, pos = _varint_at(data, pos)
+            for slot in range(n):
+                text, pos, complete = decode_stack(data, pos)
+                if text:
+                    print("bot: container %d slot %d: %s" % (cid, slot, text), flush=True)
+                if not complete:
+                    return
+            text, pos, _ = decode_stack(data, pos)
+            if text:
+                print("bot: container %d cursor: %s" % (cid, text), flush=True)
+        elif pid == CB_CONTAINER_SLOT:
+            cid, pos = _varint_at(data, 0)
+            _state, pos = _varint_at(data, pos)
+            (slot,) = struct.unpack(">h", data[pos:pos + 2])
+            text, _, _ = decode_stack(data, pos + 2)
+            print("bot: container %d slot %d set: %s" % (cid, slot, text or "empty"), flush=True)
+        elif pid == CB_PLAYER_INVENTORY:
+            slot, pos = _varint_at(data, 0)
+            text, _, _ = decode_stack(data, pos)
+            print("bot: inventory slot %d set: %s" % (slot, text or "empty"), flush=True)
+        elif pid == CB_CURSOR_ITEM:
+            text, _, _ = decode_stack(data, 0)
+            print("bot: cursor set: %s" % (text or "empty"), flush=True)
+    except (ValueError, IndexError, struct.error) as e:
+        print("bot: could not decode item packet %d: %s" % (pid, e), flush=True)
+
+
+def answer_pack(c, data, pack_response_id):
+    """A resource pack push (same layout in both states): UUID, url, sha1 hash, required bool, optional
+    prompt. Prints it, optionally fetches the file and checks the hash, and answers like a client that
+    accepts: ACCEPTED, DOWNLOADED, SUCCESSFULLY_LOADED."""
+    uid = data[:16]
+    n, pos = _varint_at(data, 16)
+    url = data[pos:pos + n].decode()
+    pos += n
+    n, pos = _varint_at(data, pos)
+    sha1 = data[pos:pos + n].decode()
+    pos += n
+    required = bool(data[pos])
+    print("bot: resource pack push: url=%s sha1=%s required=%s" % (url, sha1, required), flush=True)
+    if "--fetch-pack" in sys.argv:
+        import urllib.request
+        body = urllib.request.urlopen(url, timeout=10).read()
+        got = hashlib.sha1(body).hexdigest()
+        print("bot: resource pack fetched: %d bytes, sha1 %s (%s)" % (len(body), got, "matches" if got == sha1 else "MISMATCH"), flush=True)
+    for action in (PACK_ACCEPTED, PACK_DOWNLOADED, PACK_LOADED):
+        c.send(pack_response_id, uid + varint(action))
+
+
 def main():
     flags = [a for a in sys.argv[1:] if a.startswith("--")]
     argv = [a for a in sys.argv[1:] if not a.startswith("--")]
@@ -209,6 +371,8 @@ def main():
             c.send(SB_CFG_KEEPALIVE, data)
         elif pid == CB_CFG_PING:
             c.send(SB_CFG_PONG, data)
+        elif pid == CB_CFG_PACK_PUSH:
+            answer_pack(c, data, SB_CFG_PACK)
         elif pid == CB_CFG_FINISH:
             c.send(SB_CFG_FINISH)
             state = "play"
@@ -221,7 +385,12 @@ def main():
     pos, acted_at, acted2, loaded_at = None, None, False, 0.0
     placed = False
     home, going_home, asked_again, home_again_at, changed_dimension = None, False, False, None, False
+    run_cmd, ran_at = options.get("run"), None
     while time.time() < end:
+        if run_cmd and pos and ran_at is None and time.time() > loaded_at + 2:
+            c.send(SB_CHAT_COMMAND, string(run_cmd))
+            ran_at = time.time()
+            print("bot: ran /%s" % run_cmd, flush=True)
         if do_place and acted2 and not placed and time.time() > acted_at + PLACE_AFTER:
             place(c, pos)
             placed = True
@@ -241,6 +410,11 @@ def main():
             continue
         if pid == CB_PLAY_KEEPALIVE:
             c.send(SB_PLAY_KEEPALIVE, data)
+        elif pid == CB_PLAY_PACK_PUSH:
+            answer_pack(c, data, SB_PLAY_PACK)
+        elif pid in (CB_CONTAINER_CONTENT, CB_CONTAINER_SLOT, CB_CURSOR_ITEM, CB_PLAYER_INVENTORY):
+            if "--items" in flags:
+                print_stacks(pid, data)
         elif pid == CB_PLAYER_POSITION:
             # ClientboundPlayerPositionPacket: teleport id varint, then PositionMoveRotation
             # (position Vec3 = 3 doubles, delta Vec3, yRot float, xRot float), then relative flags.

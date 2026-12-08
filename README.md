@@ -21,7 +21,7 @@ agent reads the game version and only hooks versions it knows (26.4 gets its own
   verifier, and dispatch) **and on the real 26.3 client**: `./check.sh` launches it on a virtual
   display (Xvfb, Mesa software OpenGL), joins it to the test server and waits for the proof lines;
   `scripts/client-steps-keys-screens.sh` drives keys, the mod screen and rebinding with xdotool.
-- Next big piece, design only: new blocks and items, [docs/design-registries.md](docs/design-registries.md).
+- Virtual items (design A0, [docs/design-registries.md](docs/design-registries.md)): a mod defines an item backed by a vanilla stand-in item (name, lore, `item_model`, stack size) and gives it to players; nothing is registered, a vanilla client holds it, and a world stays valid without the mod. Proven on a real server including mod removal ([phase 0 findings](docs/registries-phase0.md)). Virtual blocks are next.
 
 ```mermaid
 flowchart LR
@@ -143,7 +143,7 @@ bot: back at the saved spot at 3.5, -60.0, -6.5
 | `test/src` | `DispatchSmokeTest`: real loader + real mod jars, events fired through the bridge; scheduler, data store and version checks |
 | `test/src25` | `TransformCheck`: real transformer on real game classes + JDK verifier (needs the jars) |
 | `scripts/` | `run-test-server.sh` (two server runs on one fresh world), `test-server-lib.sh` (its server helpers, also sourced by mods in other repos), `join_bot.py` (scripted offline-mode client) |
-| `docs/` | `hooks.md` (every hook and game name, how it was verified), `design-registries.md` (blocks and items, design only) |
+| `docs/` | `hooks.md` (every hook and game name, how it was verified), `design-registries.md` (blocks and items: design, A0 items implemented), `registries-phase0.md` (phase 0 findings) |
 
 ## Build and check
 

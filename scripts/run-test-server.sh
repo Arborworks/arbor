@@ -28,6 +28,18 @@ arbor_port_free "$PORT" || { echo "port $PORT is in use; set ARBOR_PORT" >&2; ex
 
 BOT_MODE=$([ "${ARBOR_JOIN_BOT:-}" = 1 ] && echo 1 || echo 0)
 arbor_prepare_dir "$DIR" "$PORT" "$BOT_MODE"
+PACK_PID=""
+stop_pack() { if [ -n "$PACK_PID" ]; then kill "$PACK_PID" 2>/dev/null || true; PACK_PID=""; fi; }
+if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
+  # A tiny test resource pack from a loopback HTTP server (stopped by PID), pushed to every joining client.
+  PACK_PORT="${ARBOR_PACK_PORT:-$((PORT + 1000))}"
+  arbor_port_free "$PACK_PORT" || { echo "pack port $PACK_PORT is in use; set ARBOR_PACK_PORT" >&2; exit 1; }
+  PACK_SHA1=$(python3 -I scripts/test-resource-pack.py build "$DIR/test-pack.zip")
+  python3 -I scripts/test-resource-pack.py serve "$DIR/test-pack.zip" "$PACK_PORT" > "$DIR/pack-server.log" 2>&1 &
+  PACK_PID=$!
+  printf 'resource-pack=http://127.0.0.1:%s/pack.zip\nresource-pack-sha1=%s\nresource-pack-id=00000000-0000-4000-8000-0000000a7b02\nrequire-resource-pack=false\n' \
+    "$PACK_PORT" "$PACK_SHA1" >> "$DIR/server.properties"
+fi
 rm -f "$DIR"/mods/*.jar   # this script owns the folder: only the mods below
 cp build/jars/hello-arbor.jar "$DIR/mods/"
 # Proves the per-mod config file is read: the join greeting comes from here.
@@ -38,7 +50,7 @@ printf 'greeting=Hi there\nreport-every-seconds=30\nprotect-at-or-below-y=-62\nd
 export ARBOR_AGENT="$PWD/build/jars/arbor-agent.jar"
 BOT="$PWD/scripts/join_bot.py"
 cd "$DIR"
-trap arbor_cleanup EXIT
+trap 'arbor_cleanup; stop_pack' EXIT
 
 rm -rf arbor-data/hello-arbor/server.properties   # the start counter begins at 1 for this world
 start_server console.log
@@ -50,7 +62,7 @@ wait_for 'arbor: 1 mod(s) loaded: hello-arbor' 30
 wait_for 'repeating task ran 3 times, cancelled' 30
 if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   # In the background, so the console can target the bot while it is online; failures show up in the waits.
-  python3 -I "$BOT" "$PORT" ArborBot 30 --act --place --mark --back > bot.log 2>&1 &
+  python3 -I "$BOT" "$PORT" ArborBot 30 --act --place --mark --back --items --fetch-pack '--run=ruby' > bot.log 2>&1 &
   BOT_PID=$!
   wait_for 'Hi there, ArborBot (permission level 0, at minecraft:overworld' 30
   echo "give ArborBot minecraft:stone 4" >&3      # something to place
@@ -74,6 +86,18 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   wait_for 'ArborBot left' 40      # the bot leaves on its own: offline when the server stops
   wait "$BOT_PID" || true
   cat bot.log
+  # Virtual items (design A0): the bot ran /ruby; a vanilla client got a plain emerald with the components.
+  expect 'resource pack push: url=http://127.0.0.1:[0-9]+/pack.zip sha1=[0-9a-f]{40} required=False' bot.log "the resource pack push"
+  expect 'resource pack fetched: [0-9]+ bytes, sha1 [0-9a-f]{40} \(matches\)' bot.log "the pack download matching its sha1"
+  expect 'gave 1 x hello-arbor:ruby \(stand-in minecraft:emerald\) to ArborBot' console.log "the server giving the ruby"
+  grep -E 'set: 1x minecraft:emerald' bot.log > ruby.line || { echo "missing: the ruby stack on the client" >&2; exit 1; }
+  expect "custom_data=\{'arbor_id': 'hello-arbor:ruby'\}" ruby.line "arbor_id in custom_data"
+  expect "item_name='Ruby'" ruby.line "the item name"
+  expect 'item_model=hello-arbor:ruby' ruby.line "the item model"
+  expect 'max_stack_size=16' ruby.line "the max stack size"
+  ! grep -q 'Missing translations' console.log || { echo "the game reported missing translations with the mod loaded" >&2; exit 1; }
+  expect "lore=\['Made by hello-arbor.', 'A virtual item.'\]" ruby.line "the lore"
+  echo "proof: client received: $(head -1 ruby.line)"
   expect 'got reply: .*arbor: 1 mod\(s\) loaded' bot.log "the /arbor reply"
   expect 'got reply: .*Hi there, Alex' bot.log "the /hello Alex reply"
   expect 'got reply: .*Nothing marked yet' bot.log "the no-mark reply"
@@ -99,7 +123,7 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   start_server console2.log
   wait_for 'server started; hello from arbor' 240
   wait_for 'server start #2 (from mod data)' 10
-  python3 -I "$BOT" "$PORT" ArborBot 20 --back > bot2.log 2>&1 &
+  python3 -I "$BOT" "$PORT" ArborBot 20 --back --items > bot2.log 2>&1 &
   BOT_PID=$!
   wait_for 'Hi there, ArborBot' 30
   sleep 2
@@ -111,7 +135,28 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   wait "$BOT_PID" || true
   cat bot2.log
   expect 'got reply: .*is blocked' bot2.log "the blocked-mark reply"
+  expect 'container 0 slot [0-9]+: 1x minecraft:emerald .*hello-arbor:ruby' bot2.log "the saved ruby back in the inventory after a restart"
   stop_server 'server stopping after'
   grep -E 'arbor' console2.log | grep -v hooked
+
+  # Mod removal (design section 5): the same world on the plain game, no agent, no mods. The ruby must
+  # still load as an ordinary emerald with its vanilla components, and the game must say nothing odd.
+  start_server_vanilla console3.log
+  wait_for 'Done (' 240
+  python3 -I "$BOT" "$PORT" ArborBot 12 --items > bot3.log 2>&1 &
+  BOT_PID=$!
+  wait_for 'ArborBot joined the game' 30
+  sleep 4
+  echo "data get entity ArborBot Inventory" >&3
+  wait_for 'ArborBot has the following entity data' 30
+  wait "$BOT_PID" || true
+  cat bot3.log
+  expect 'container 0 slot [0-9]+: 1x minecraft:emerald .*hello-arbor:ruby' bot3.log "the ruby on the plain game"
+  expect 'minecraft:custom_data.*arbor_id.*hello-arbor:ruby' console3.log "arbor_id in the saved player data (vanilla NBT)"
+  ! grep -q '\[arbor' console3.log || { echo "the plain game ran the agent (an [arbor line)" >&2; exit 1; }
+  ! grep -E 'ERROR|Exception|Failed to|Missing' console3.log || { echo "the plain game logged errors" >&2; exit 1; }
+  stop_server
+  echo "proof: mod removed, plain game loaded the world: ruby is an ordinary emerald with vanilla components"
 fi
+stop_pack
 trap - EXIT

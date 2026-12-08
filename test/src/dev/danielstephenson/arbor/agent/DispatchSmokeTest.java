@@ -269,6 +269,28 @@ public final class DispatchSmokeTest {
         check(new FileDataStore(file).keys().equals(java.util.Set.of("odd key = : #")), "remove is saved");
         check(!Files.exists(file.resolveSibling("x.properties.tmp")), "no temporary file left");
 
+        // virtual items: ids are checked, definitions are shared, a failed give is a log line and false
+        var itemLog = new java.util.ArrayList<String>();
+        var itemRegistry = new VirtualItems.Registry();
+        var itemLogger = new dev.danielstephenson.arbor.api.ModLogger() {
+            @Override public void info(String message) { itemLog.add(message); }
+            @Override public void warn(String message) { itemLog.add(message); }
+        };
+        var items = new VirtualItems("mymod", itemRegistry, itemLogger);
+        var gem = items.item("mymod:gem", dev.danielstephenson.arbor.api.ItemSpec.stand("minecraft:emerald").name("Gem").maxStack(16));
+        check(gem.id().equals("mymod:gem") && gem.spec().maxStack() == 16, "item defined");
+        check(new VirtualItems("other", itemRegistry, itemLogger).item("mymod:gem").orElseThrow() == gem, "items are shared between mods");
+        check(items.itemIds().equals(List.of("mymod:gem")), "item ids listed");
+        for (String bad : new String[] {"gem", "other:gem", "mymod:Gem", "mymod:", null}) {
+            try {
+                items.item(bad, dev.danielstephenson.arbor.api.ItemSpec.stand("minecraft:stick"));
+                check(false, "bad item id accepted: " + bad);
+            } catch (IllegalArgumentException expected) {
+                // refused
+            }
+        }
+        check(!gem.give(Facades.player(new FakePlayer()), 1) && itemLog.get(itemLog.size() - 1).startsWith("could not give mymod:gem"),
+                "a give the game cannot do returns false and logs");
         check(GameVersion.parse("{\n \"id\": \"26.3\",\n \"name\": \"26.3\"}").orElse("").equals("26.3"), "version id parsed");
         check(GameVersion.parse("{}").isEmpty(), "no id, no version");
         check(HookTables.forVersion("26.3", Side.SERVER).orElseThrow().hooks() == HookPoint.SERVER_26_3, "26.3 server table");

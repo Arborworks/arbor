@@ -53,6 +53,14 @@ start_server() { # log file; run in the server folder. Console commands go to fd
   exec 3> console.in   # keeps the server's stdin open
 }
 
+start_server_vanilla() { # log file; like start_server but WITHOUT the agent: the plain game, to prove a world stays valid
+  LOG=$1
+  rm -f console.in && mkfifo console.in
+  "$JAVA_HOME/bin/java" -Xmx2G -jar "$MC_SERVER_JAR" nogui < console.in > "$LOG" 2>&1 &
+  PID=$!
+  exec 3> console.in
+}
+
 stop_server() { # [pattern]: graceful, the server's own console command, then only our own PID if needed.
   # With a pattern, that line must appear (e.g. a mod's server_stopping proof line) or the script exits.
   echo stop >&3
