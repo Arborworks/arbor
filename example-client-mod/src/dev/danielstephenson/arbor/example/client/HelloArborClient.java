@@ -44,12 +44,21 @@ public final class HelloArborClient implements ArborMod {
             lastPong[0] = msg.text();
             log.info("got " + msg.text());
         });
+        // Showcase: key G asks the server for a virtual ruby; the server's answers land here.
+        String[] lastRuby = {null};
+        context.network().onMessageFromServer("hello/ruby", msg -> {
+            lastRuby[0] = msg.text();
+            log.info("got ruby reply: " + msg.text());
+        });
         String hudText = context.config().get("hud-text", "arbor: %d mod(s) loaded");
         boolean[] loggedHud = {false};
         events.onHudText(hud -> {
             hud.text(String.format(hudText, context.loadedMods().size()), 4, 4, 0xFFFFFF);
             if (lastPong[0] != null) {
                 hud.text("server says: " + lastPong[0], 4, 16, 0x80FF80);
+            }
+            if (lastRuby[0] != null) {
+                hud.text("ruby: " + lastRuby[0], 4, 28, 0xFF6060);
             }
             if (!loggedHud[0]) {
                 loggedHud[0] = true;
@@ -63,6 +72,13 @@ public final class HelloArborClient implements ArborMod {
             client.showMessage("hello from the arbor example mod");
             client.showActionBar("hello (action bar)");
         });
+        events.registerKey("ask-ruby", "Ask the server for a ruby", context.config().get("ruby-key", "G"), "Hello Arbor",
+                client -> {
+                    boolean sent = context.network().serverHasArbor()
+                            && context.network().sendToServer("hello/ruby-request", "a ruby, please");
+                    log.info("key ask-ruby pressed; request sent: " + sent);
+                    client.showActionBar(sent ? "asking the server for a ruby..." : "this server does not run Arbor");
+                });
         events.registerKey("open-menu", "Open the example screen", context.config().get("menu-key", "K"),
                 "Hello Arbor", client -> {
                     log.info("key open-menu pressed");
