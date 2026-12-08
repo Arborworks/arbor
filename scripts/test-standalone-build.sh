@@ -25,6 +25,9 @@ unzip -p build/libs/greeter.jar arbor-mod.properties | grep -q '^id=greeter$'
 if "${GRADLE[@]}" -Parbor.apiSha256="$(printf '%064d' 0)" clean jar >/dev/null 2>&1; then
   echo "a wrong sha256 was accepted" >&2; exit 1
 fi
+# the example pins a real release hash; a build whose pin is still the placeholder must be refused
+sed -i 's/^val arborApiSha256 = ".*"/val arborApiSha256 = "REPLACE_WITH_SHA256_FROM_SHA256SUMS"/' build.gradle.kts
+grep -q 'REPLACE_WITH_SHA256_FROM_SHA256SUMS' build.gradle.kts || { echo "could not put the placeholder back" >&2; exit 1; }
 if "${GRADLE[@]}" clean jar >/dev/null 2>&1; then
   echo "the sha256 placeholder was accepted" >&2; exit 1
 fi
