@@ -53,7 +53,7 @@
   `BuiltInRegistries.freeze()`), so `/give @p mod:thing` works. The same mod and ids must be on both sides; a
   server with registered items removes a player who lacks them with a readable message (`arbor/registry`
   handshake, `-Darbor.registry.grace-ticks`). A vanilla client cannot hold such an item (it disconnects with a
-  decoder error); a world with registered items loads on the plain game with stand-ins (see above). New example mod `hello-registry`. Blocks: analysis only, not built.
+  decoder error); a world with registered items loads on the plain game with stand-ins (see above). New example mod `hello-registry`.
   See docs/registries-phase0.md.
 - **Per-player sidebar:** `player.sidebar()` shows one player their own title and lines, by packets to that
   player's connection only (the shared scoreboard and other players are untouched). Clearing gives the slot
