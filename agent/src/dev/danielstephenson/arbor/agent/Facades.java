@@ -28,6 +28,8 @@ import java.lang.reflect.Method;
  * lookup that fails gives a fallback value instead of an exception.
  */
 final class Facades {
+    private static final PlayerSidebars SIDEBARS = new PlayerSidebars();
+
     private Facades() {}
 
     /**
@@ -54,6 +56,7 @@ final class Facades {
             }
             @Override public void give(String itemId, int count) { GameAccess.give(handle, itemId, count); }
             @Override public int take(String itemId, int count) { return GameAccess.take(handle, itemId, count); }
+            @Override public dev.danielstephenson.arbor.api.Sidebar sidebar() { return SIDEBARS.of(handle); }
             @Override public Object handle() { return handle; }
             @Override public boolean equals(Object o) { return o instanceof Player p && p.handle() == handle; }
             @Override public int hashCode() { return System.identityHashCode(handle); }

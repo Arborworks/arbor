@@ -68,6 +68,11 @@ if [ "${ARBOR_SKIP_CLIENT:-}" != 1 ] && ls "$DL"/client/libs/*natives-linux*.jar
   step "real $VERSION client on a virtual display, joined to a fresh test server"
   # Keys, chat, action bar, mod screens, rebinding, Mods screen, HUD anchors, join/leave, driven with xdotool (ARBOR_CLIENT_STEPS= to skip).
   ARBOR_CLIENT_STEPS="${ARBOR_CLIENT_STEPS-scripts/client-steps-all.sh}" scripts/run-test-client.sh
+  if [ -z "${ARBOR_CLIENT_STEPS+x}" ]; then
+    step "real client again with 11 extra client mods: the Mods screen scrolls, a generated config screen saves"
+    ARBOR_CLIENT_MODS="build/client-test-mods/config-demo.jar build/client-test-mods/filler-mods.jar" \
+      ARBOR_CLIENT_STEPS=scripts/client-steps-mods-scroll.sh scripts/run-test-client.sh
+  fi
 else
   step "real client skipped (ARBOR_SKIP_CLIENT=1, or no natives/assets: python3 -I scripts/fetch-client-files.py)"
 fi

@@ -16,8 +16,6 @@ final class ModsMenu {
     private static final int BUTTON_WIDTH = 60;
     private static final int BUTTON_HEIGHT = 20;
     private static final int MARGIN = 4;
-    /** Lines per list before it is cut ("... and N more"), so the screen fits a small window. */
-    private static final int MAX_LINES = 6;
 
     private final ModRegistry registry;
     private final ClientAccess client;
@@ -46,7 +44,7 @@ final class ModsMenu {
         }
     }
 
-    /** The screen: client mods, the server's mods when connected to an Arbor server, a Configure button per config screen. */
+    /** The screen: client mods, the server's mods when connected to an Arbor server, a Configure button per config screen. The column scrolls when it is taller than the window; Done stays in view. */
     ModScreen screen() {
         ModScreen.Builder b = ModScreen.builder("Arbor mods");
         List<ModRegistry.Info> mods = registry.mods();
@@ -71,16 +69,14 @@ final class ModsMenu {
                 });
             }
         }
-        b.button("Done", Client::closeScreen);
+        b.footerButton("Done", Client::closeScreen);
         return b.build();
     }
 
+    /** Every mod gets a line; a long list scrolls (the column scrolls with the mouse wheel). */
     private static void listed(ModScreen.Builder b, List<String> lines) {
-        for (int i = 0; i < lines.size() && i < MAX_LINES; i++) {
-            b.line("  " + lines.get(i));
-        }
-        if (lines.size() > MAX_LINES) {
-            b.line("  ... and " + (lines.size() - MAX_LINES) + " more");
+        for (String line : lines) {
+            b.line("  " + line);
         }
     }
 }

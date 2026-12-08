@@ -319,6 +319,25 @@ public final class HelloArbor implements ArborMod {
             context.server().sidebar().clear();
             log.info("sidebar cleared");
         });
+        playerSidebars(context);
+    }
+
+    /** Per-player sidebar: {@code /arborpside <player> <text>} and {@code /arborpsideoff <player>}. */
+    private static void playerSidebars(ModContext context) {
+        ModLogger log = context.logger();
+        Commands commands = context.commands();
+        commands.command("arborpside").permission(2).argument("target", ArgType.PLAYER)
+                .argument("text", ArgType.TEXT).executes(sender -> {
+                    Player target = sender.args().player("target");
+                    String text = sender.args().string("text");
+                    target.sidebar().title("For " + target.name()).lines("only " + target.name(), text);
+                    log.info("player sidebar for " + target.name() + " set with line \"" + text + "\"");
+                });
+        commands.command("arborpsideoff").permission(2).argument("target", ArgType.PLAYER).executes(sender -> {
+            Player target = sender.args().player("target");
+            target.sidebar().clear();
+            log.info("player sidebar for " + target.name() + " cleared");
+        });
     }
 
     /** {@code dimension|x|y|z|yaw|pitch}, numbers with a dot (Locale.ROOT). */
