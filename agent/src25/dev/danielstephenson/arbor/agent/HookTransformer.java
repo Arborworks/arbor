@@ -133,7 +133,7 @@ public final class HookTransformer implements ClassFileTransformer {
                             applied.add(hook);
                         }
                     } else if (e instanceof InvokeInstruction i && hook.at() == HookPoint.At.BEFORE_CALL
-                            && i.name().equalsString(hook.call()) && i.owner().asInternalName().equals(className)) {
+                            && calls(i, hook.call(), className)) {
                         // The call's own arguments are already on the stack; the bridge call leaves it as it was.
                         fire(b, hook);
                         applied.add(hook);
@@ -142,6 +142,14 @@ public final class HookTransformer implements ClassFileTransformer {
                 b.with(e);
             }
         };
+    }
+
+    /** {@code call} is a method name on the hooked class, or {@code owner/internal/Name.method} for another class. */
+    private static boolean calls(InvokeInstruction i, String call, String className) {
+        int dot = call.lastIndexOf('.');
+        String owner = dot < 0 ? className : call.substring(0, dot);
+        String name = dot < 0 ? call : call.substring(dot + 1);
+        return i.name().equalsString(name) && i.owner().asInternalName().equals(owner);
     }
 
     /** {@code if (ArborBridge.cancel(event, a, b)) return <default>;} */

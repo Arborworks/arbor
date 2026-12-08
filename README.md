@@ -13,6 +13,9 @@ agent reads the game version and only hooks versions it knows (26.4 gets its own
   26.3 server by `./check.sh` with a scripted test client.
 - First real mod: `homes` (`/sethome`, `/home`), in its own repo (`mc-arbor-homes`), built on the
   public API only against an Arbor checkout (see "Mods in other repos" below).
+- Network: `context.network()`, named channels between a server mod and a client mod over the game's
+  own custom payloads (vanilla players are never sent anything), with a hello handshake; proven
+  between the real server and the real client (see docs/hooks.md, "Network").
 - Client: 4 events and HUD text, proven offline against the real 26.3 client jar (transform +
   verifier, and dispatch) **and on the real 26.3 client**: `./check.sh` launches it on a virtual
   display (Xvfb, Mesa software OpenGL), joins it to the test server and waits for the proof lines.
@@ -187,6 +190,19 @@ hosts only, sha1-checked) into `ARBOR_DL`, never into this repo. Expected, harml
 user properties and Realms (no login), no OpenAL device (no sound).
 
 ![The real 26.3 client with Arbor's HUD line, joined to the test server](docs/media/client-in-world.png)
+
+Network round trip on the real client: the client mod pinged, the server mod's pong is on the HUD (green):
+
+![Pong from the server mod on the client HUD](docs/media/client-network.png)
+
+```java
+// server mod
+context.network().onMessageFromPlayer("hello/ping", (player, msg) ->
+        context.network().sendToPlayer(player, "hello/pong", "pong for " + player.name()));
+// client mod
+context.network().onServerReady(mods -> context.network().sendToServer("hello/ping", "ping"));
+context.network().onMessageFromServer("hello/pong", msg -> lastPong = msg.text());
+```
 
 ## Playtester
 

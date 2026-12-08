@@ -30,10 +30,23 @@ public final class HelloArborClient implements ArborMod {
             }
         });
         events.onClientStopping(client -> log.info("client stopping after " + client.tickCount() + " ticks"));
+        // Network: once the server says hello, ping it; show its pong on the HUD
+        String[] lastPong = {null};
+        context.network().onServerReady(serverMods -> {
+            log.info("server runs Arbor (mods: " + String.join(", ", serverMods) + "); sending ping");
+            log.info("ping sent: " + context.network().sendToServer("hello/ping", "ping from the client mod"));
+        });
+        context.network().onMessageFromServer("hello/pong", msg -> {
+            lastPong[0] = msg.text();
+            log.info("got " + msg.text());
+        });
         String hudText = context.config().get("hud-text", "arbor: %d mod(s) loaded");
         boolean[] loggedHud = {false};
         events.onHudText(hud -> {
             hud.text(String.format(hudText, context.loadedMods().size()), 4, 4, 0xFFFFFF);
+            if (lastPong[0] != null) {
+                hud.text("server says: " + lastPong[0], 4, 16, 0x80FF80);
+            }
             if (!loggedHud[0]) {
                 loggedHud[0] = true;
                 log.info("HUD text drawn (" + hud.width() + "x" + hud.height() + " GUI pixels)");
