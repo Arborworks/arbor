@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Install and distribution:** `./gradlew dist` builds `build/dist/arbor-<version>.zip` (agent, bridge,
+  example mods, `start-server.sh`/`.bat` with a Java 25 check and no EULA handling, `arbor-launcher-args.py`/`.ps1`
+  that print the JVM argument for the official launcher, `README-INSTALL.md`, licence; reproducible, no game
+  files). `check.sh` unit-tests the argument quoting and runs the unpacked zip's start script on the real
+  server (path with a space); the real-client harness now takes its `-javaagent` argument from the same tool.
+
 ## 0.2.0 (2026-12-07)
 
 - **Virtual item models are optional** (decision): servers that use them should push their pack; without a

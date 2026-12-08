@@ -159,6 +159,19 @@ bot: got title: arbor
 bot: back at the saved spot at 3.5, -60.0, -6.5
 ```
 
+## Install
+
+For players and server owners (not developers): `./gradlew dist` builds `build/dist/arbor-<version>.zip`
+with the agent, the example mods (`examples/`), `start-server.sh` / `start-server.bat`, a tool that
+prints the exact JVM argument for the official launcher, `README-INSTALL.md` and the licence. It
+is reproducible (fixed timestamps and order) and holds no game files. Steps for a dedicated server
+and for the official Minecraft Launcher (a new installation with one JVM argument; deleting it removes
+Arbor again), what Arbor writes (`config/`, `arbor-data/`) and why saves stay valid are in
+[dist/README-INSTALL.md](dist/README-INSTALL.md). The EULA is never accepted for you. Proven by `./check.sh`:
+the zip is unpacked into a folder with a space in its name and its own start script runs the real server
+(scripts/run-dist-server.sh); the real client harness uses the same `-javaagent` argument that
+`dist/arbor-launcher-args.py` prints. Not tested on a real Windows launcher yet (the manual steps are in README-INSTALL.md).
+
 ## Layout
 
 | Folder | What |
