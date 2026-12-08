@@ -158,7 +158,7 @@ public final class ModRobustnessTest {
         check(out.contains("[arbor/svc-consumer] provider is Test Provider 1.2.0 by [Arbor tests]"), "consumer read the provider's metadata\n" + out);
         check(out.contains("[arbor] mod broken-load failed in onLoad: java.lang.IllegalStateException: deliberate failure in onLoad"), "broken onLoad line\n" + out);
         check(out.contains("[arbor] mod missing-dep not loaded: missing dependency no-such-mod"), "missing dependency line\n" + out);
-        check(out.contains("[arbor] mod needs-newer not loaded: needs Arbor 9.0.0 or newer, this is 0.1.0"), "too-new line\n" + out);
+        check(out.contains("[arbor] mod needs-newer not loaded: needs Arbor 9.0.0 or newer, this is " + Versions.ARBOR), "too-new line\n" + out);
         check(!out.contains("THIS MUST NOT RUN"), "rejected mods never ran");
         check(out.indexOf("loaded mod svc-provider") < out.indexOf("loaded mod svc-consumer"), "provider loads before consumer");
 

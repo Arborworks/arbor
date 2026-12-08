@@ -74,7 +74,7 @@ if [ "${ARBOR_TEST_MODS:-}" = 1 ]; then
   expect 'loaded mod svc-provider 1.2.0 ' console.log "the provider loaded (with its version)"
   expect 'mod broken-load failed in onLoad: java.lang.IllegalStateException: deliberate failure in onLoad' console.log "the broken mod skipped with one line"
   expect 'mod missing-dep not loaded: missing dependency no-such-mod' console.log "the mod with a missing dependency skipped"
-  expect 'mod needs-newer not loaded: needs Arbor 9.0.0 or newer, this is 0.1.0' console.log "the mod needing a newer Arbor skipped"
+  expect 'mod needs-newer not loaded: needs Arbor 9.0.0 or newer, this is [0-9][0-9.]*' console.log "the mod needing a newer Arbor skipped"
   ! grep -q 'THIS MUST NOT RUN' console.log || { echo "a rejected mod ran" >&2; exit 1; }
   echo breakme >&3       # a command that throws: logged once, the console and the game carry on
   wait_for 'mod broken-listener failed in command /breakme: java.lang.IllegalStateException: deliberate failure in a command' 30

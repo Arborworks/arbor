@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+- **Mod metadata and load order:** an optional `arbor-mod.properties` in each jar (id, version, name,
+  description, authors, `requires-arbor`, `depends`, `optional-depends`). Dependencies load first, then
+  mods load by id, no longer by jar file name. A duplicate id, a too-new `requires-arbor`, a missing or
+  too-old dependency, or a cycle skips that mod with one log line, and the other mods still load.
+  `ModContext.modInfos()`, `modInfo(id)` and `arborVersion()` expose the metadata.
+- **Isolation:** a mod that fails in its entry point, `onLoad`, a listener, command, task, key callback
+  or network handler is logged as `mod X failed in <where>`, rate limited. Other mods and the game keep
+  running.
+- **Services between mods:** `context.services().provide(Class, impl)` and `lookup(Class)`.
+- **Client:**
+  - a Mods button on the title screen and the pause menu, opening a Mods screen with the client mods
+    and the server's mods, and per-mod config screens (`registerConfigScreen`);
+  - HUD anchors, fill, text scale and shadow in `HudCanvas`;
+  - `onJoinWorld` and `onLeaveWorld`;
+  - `ArborMod.name()` and `version()`, and `Client.openModsScreen()`.
+- **Server reach:**
+  - cancellable `onBeforeBlockInteract` and `onBeforeContainerOpen`, plus `onContainerOpen`;
+  - `onPlayerMove`, checked every 5 ticks, with `onEnterArea` and `onLeaveArea` over a `Box`;
+  - `Server.bossBar(id)` and `Server.sidebar()`, which vanilla clients show with no client mod;
+  - a new hook kind, `CANCEL_ENTRY_SLOTS`.
+- The agent's version is 0.2.0, and `check.sh` fails if it differs from the build version.
+- Test bot: the interact cue targets the pig by its entity type. The events run waits up to 60 s.
 - The real-client check pushes the test resource pack and accepts it through a written `servers.dat`
   entry (no prompt): the virtual ruby renders with its own model, asserted by the hotbar pixel.
 

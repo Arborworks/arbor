@@ -3,7 +3,7 @@ package dev.danielstephenson.arbor.agent;
 /** Dotted numeric versions ("1.2.10"); a suffix after '-' or '+' ("-beta") is ignored; missing parts are 0. */
 final class Versions {
     /** The arbor API version this agent implements. */
-    static final String ARBOR = "0.1.0";
+    static final String ARBOR = "0.2.0";
 
     private Versions() {}
 

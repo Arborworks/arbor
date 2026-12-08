@@ -38,6 +38,11 @@ fi
 
 step() { printf '\n== %s\n' "$*"; }
 
+# The agent's own version (Versions.ARBOR, what requires-arbor is checked against) must match the build's.
+GRADLE_VERSION=$(sed -n 's/^ *version = "\([^"]*\)".*/\1/p' build.gradle.kts | head -1)
+AGENT_VERSION=$(sed -n 's/.*String ARBOR = "\([^"]*\)".*/\1/p' agent/src/dev/danielstephenson/arbor/agent/Versions.java)
+[ "${GRADLE_VERSION%-SNAPSHOT}" = "$AGENT_VERSION" ] \
+  || { echo "version mismatch: build.gradle.kts $GRADLE_VERSION, Versions.ARBOR $AGENT_VERSION" >&2; exit 1; }
 step "build, smoke test, TransformCheck"
 [ -f "$MC_SERVER_INNER_JAR" ] || { echo "no server inner jar at $MC_SERVER_INNER_JAR" >&2; exit 1; }
 ./gradlew --console=plain -q check

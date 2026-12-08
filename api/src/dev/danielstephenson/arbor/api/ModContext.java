@@ -44,7 +44,7 @@ public interface ModContext {
     /** Messages between this mod's server and client sides (see {@link Network}). */
     Network network();
 
-    /** The arbor API version this loader implements ("0.1.0"). */
+    /** The arbor API version this loader implements (e.g. "0.2.0"). */
     default String arborVersion() { return "unknown"; }
 
     /** Descriptors of all loaded mods, in load order (a live view: complete once loading has finished). */
