@@ -119,11 +119,15 @@ SERVER_LOG="$SERVER_DIR/console.log"
 CP="$DL/client/client.jar:$(ls "$DL"/client/libs/*.jar | tr '\n' ':')"
 UUID=$(python3 -I -c 'import hashlib,sys,uuid; h=bytearray(hashlib.md5(b"OfflinePlayer:"+sys.argv[1].encode()).digest()); h[6]=h[6]&0x0f|0x30; h[8]=h[8]&0x3f|0x80; print(uuid.UUID(bytes=bytes(h)))' ArborDev)
 cd "$GAME"
+# The very JVM argument README-INSTALL.md tells a user to paste into the launcher (dist/arbor-launcher-args.py,
+# bare value: the shell passes it as one argument, like the launcher does). Paths with spaces are fine.
+AGENT_ARG=$(python3 -I "$REPO/dist/arbor-launcher-args.py" --raw "$REPO/build/jars" --game-dir "$GAME" 2>/dev/null)
+[ "$AGENT_ARG" = "-javaagent:$ARBOR_AGENT=$GAME/mods" ] || { echo "unexpected agent argument: $AGENT_ARG" >&2; exit 1; }
 "$JAVA_HOME/bin/java" -Xmx3G -XX:StackShadowPages=32 --enable-native-access=ALL-UNNAMED \
   --add-exports java.base/jdk.internal.misc=ALL-UNNAMED \
   -Dorg.lwjgl.system.SharedLibraryExtractPath="$GAME/natives" -Djna.tmpdir="$GAME/natives/jna" \
   -Dio.netty.native.workdir="$GAME/natives/netty" \
-  -javaagent:"$ARBOR_AGENT=$GAME/mods" -cp "$CP" net.minecraft.client.main.Main \
+  "$AGENT_ARG" -cp "$CP" net.minecraft.client.main.Main \
   --username ArborDev --uuid "$UUID" --accessToken 0 --version 26.3 --versionType release \
   --gameDir "$GAME" --assetsDir "$DL/assets" --assetIndex "$ASSET_INDEX" \
   --width 854 --height 480 --quickPlayMultiplayer "127.0.0.1:$PORT" > "$GAME/client.log" 2>&1 &

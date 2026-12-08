@@ -60,6 +60,10 @@ EULA_FILE="${ARBOR_EULA_FILE:-/root/scratch/arbor-server/eula.txt}"
 if grep -qs '^eula=true' "$EULA_FILE"; then cp "$EULA_FILE" "$WORK/eula.txt"; fi
 ARBOR_SERVER_DIR="$WORK" ARBOR_JOIN_BOT=1 ARBOR_TEST_MODS=1 scripts/run-test-server.sh
 
+step "distribution zip: unit tests of the launcher argument, then the zip's own start script on the real server"
+python3 -I dist/test_launcher_args.py
+scripts/run-dist-server.sh
+
 if [ "${ARBOR_SKIP_CLIENT:-}" != 1 ] && ls "$DL"/client/libs/*natives-linux*.jar >/dev/null 2>&1 && [ -d "$DL/assets/indexes" ]; then
   step "real $VERSION client on a virtual display, joined to a fresh test server"
   # Keys, chat, action bar, mod screens, rebinding, Mods screen, HUD anchors, join/leave, driven with xdotool (ARBOR_CLIENT_STEPS= to skip).

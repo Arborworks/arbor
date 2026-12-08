@@ -1,0 +1,110 @@
+# Installing Arbor
+
+Arbor loads mods into the official, unmodified Minecraft: Java Edition **26.3** server and client.
+It is a Java agent: you add one argument to how the game starts. It does not change or replace any
+game file. Needs **Java 25** (Minecraft 26.x itself needs it; the launcher brings its own).
+
+What is in this folder:
+
+| File | What it is |
+| --- | --- |
+| `arbor-agent.jar`, `arbor-bridge.jar` | Arbor. Keep them together in one folder. |
+| `start-server.sh`, `start-server.bat` | Start a dedicated server with Arbor (Linux/macOS, Windows). |
+| `arbor-launcher-args.ps1`, `arbor-launcher-args.py` | Print the exact text to paste into the official launcher. |
+| `examples/` | Optional example mods: `hello-arbor.jar` (server), `hello-arbor-client.jar` (client), `playtest-probe.jar` (developer tool, skip it). |
+| `mods/` | Server mods go here. |
+| `LICENSE`, `README-INSTALL.md` | MIT licence, this file. |
+
+Arbor never contains, downloads or modifies game files. You get the game from Mojang.
+
+## A. A dedicated server
+
+1. Put the files of this folder (all of them, or at least `arbor-agent.jar`, `arbor-bridge.jar` and
+   your start script) in your server folder, next to the official `server.jar` for 26.3
+   (from minecraft.net). Install Java 25 (for example from https://adoptium.net).
+2. Put mod jars in `mods/`. To try Arbor: copy `examples/hello-arbor.jar` into `mods/`.
+3. Start it: `./start-server.sh` (Linux/macOS: `chmod +x start-server.sh` once if needed) or double-click
+   `start-server.bat` (Windows). If Java is older than 25 the script says so and stops.
+4. **The Minecraft EULA is yours to accept.** The first start writes `eula.txt` and stops. Read
+   https://aka.ms/MinecraftEULA, change `eula=false` to `eula=true` yourself, and start again. The
+   scripts never do this for you.
+5. In the server log look for `[arbor] 1 mod(s) loaded`. Type `arbor` in the console: it prints
+   `arbor: 1 mod(s) loaded: hello-arbor` (the list of mods) at any time. Stop with `stop` in the console.
+
+Options (environment variables): `ARBOR_MEMORY` (default `2G`), `JAVA_HOME`, `MC_SERVER_JAR`,
+`ARBOR_MODS_DIR`. Extra arguments are passed to the game (`./start-server.sh --port 25570`).
+
+If you already have your own start command, add this one argument before `-jar`:
+
+    -javaagent:/full/path/arbor-agent.jar=/full/path/to/mods
+
+(The part after `=` is the mods folder. Paths with spaces work in a script or a shell when the whole
+argument is in double quotes.)
+
+## B. The official Minecraft Launcher (Windows, also macOS/Linux)
+
+Do this once. It makes a separate installation, so your normal Minecraft is not touched.
+
+1. Unzip this distribution to a folder **without spaces**, for example `C:\Arbor` (spaces work, but
+   the launcher's argument box is fussy about them). Keep `arbor-agent.jar` and `arbor-bridge.jar` together.
+2. Run the tool that prints your exact argument. In PowerShell, in that folder:
+
+        powershell -ExecutionPolicy Bypass -File .\arbor-launcher-args.ps1
+
+   (or `python arbor-launcher-args.py C:\Arbor`). It prints one line like
+
+        -javaagent:C:\Arbor\arbor-agent.jar=C:\Arbor\client-game\mods
+
+   Copy that line. It also tells you the mods folder. Create that folder
+   (`C:\Arbor\client-game\mods`) and put **client** mod jars in it, for example
+   `examples\hello-arbor-client.jar`.
+3. Open the Minecraft Launcher, go to **Installations**, **New installation**:
+   - **Name:** `Minecraft 26.3 + Arbor`
+   - **Version:** `release 26.3` (turn on *Snapshots* only if it is not listed; Arbor only hooks the
+     game versions it knows, 26.3 today. Any other version just runs plain Minecraft, and the log
+     says `UNSUPPORTED game version`.)
+   - **Game directory:** *More options*, then `C:\Arbor\client-game` (the folder the tool printed
+     with `mods` inside it; a new game directory means fresh settings and no worlds of your own, which
+     is the safe way to try it. To use your normal worlds instead, run the tool with
+     `-GameDir "$env:APPDATA\.minecraft"` and use the line it prints; Arbor then keeps its own files
+     in `.minecraft\config` and `.minecraft\arbor-data`.)
+   - **Java executable:** leave it unticked. For 26.3 the launcher downloads the Java 25 runtime on its
+     own. Only if you ticked it earlier, point it at a Java 25 `javaw.exe`.
+   - **JVM arguments:** *More options*; **add** the line from step 2 at the end of the existing
+     text, separated by one space (do not delete the other arguments).
+4. **Create**, then **Play** that installation. Look for Arbor in `logs\latest.log` of the game
+   directory: `[arbor] arbor agent starting` and `arbor: N mod(s) loaded`. In game, the title screen
+   and the pause menu have a **Mods** button.
+
+**Remove Arbor again:** in the launcher's Installations list, delete the `Minecraft 26.3 + Arbor`
+installation (or just delete the `-javaagent:...` text from its JVM arguments). That returns the
+game to plain vanilla. Then delete the Arbor folder if you like.
+
+Servers with Arbor mods are joinable by a plain, unmodified client: vanilla players are never sent
+anything they cannot handle. Client mods that talk to a server mod need Arbor on both sides.
+
+## What Arbor writes, and save safety
+
+- **Next to the `mods` folder** (the server folder, or the installation's game directory):
+  `config/<mod>.properties` (mod settings; files you may edit) and `arbor-data/<mod>/...`
+  (a mod's own saved data, for example `arbor-data/homes/players/<uuid>.properties`). Plain text.
+  Nothing is written into the game's jars or into a `world/` folder by Arbor itself.
+- **Your worlds stay valid without Arbor.** Mod items are ordinary vanilla items (a stand-in such as
+  an emerald, with a name, lore and item components), so a world or inventory that has them still
+  loads in plain Minecraft with the mod removed. This is tested: the check starts the same world
+  again on the unmodified game after a run with mods and requires that it loads (design:
+  `docs/design-registries.md`, proof: `docs/registries-phase0.md` in the repository).
+  What goes away with the mod: its commands, its custom behaviour, and the data in `arbor-data/`
+  (kept on disk, unused, until you delete it).
+- Back up your world before trying any mod, anyway. A mod is code from someone else.
+- Removing Arbor: take away the `-javaagent:` argument (server: use your usual start command, not the
+  script; launcher: delete the installation or the argument). Nothing else needs undoing.
+
+## If it does not work
+
+- The log has no `arbor` lines: the JVM argument is not being used. Check the path, that
+  `arbor-bridge.jar` is next to `arbor-agent.jar`, and that the whole argument is one piece.
+- `UNSUPPORTED game version`: Arbor does not know that Minecraft version yet; the game runs plain.
+- A mod does not load: the log says why in one line (`mod X not loaded: ...`). Other mods still load.
+- The game says the Java version is wrong: use the launcher's own runtime (do not set a Java
+  executable), or on a server install Java 25.

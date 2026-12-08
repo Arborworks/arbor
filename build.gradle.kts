@@ -66,3 +66,37 @@ tasks.register("check") {
     description = "Builds the jars and runs the smoke test (plus TransformCheck when the game jars are given)."
     dependsOn(jars, testMods, ":test:smokeTest", ":test:robustnessTest", ":test:transformCheck")
 }
+
+/**
+ * The distribution for people who are not developers: build/dist/arbor-<version>.zip. The agent and bridge jars,
+ * the example mods (examples/), start scripts, the launcher-argument tool, README-INSTALL.md and the LICENSE.
+ * Reproducible: fixed timestamps, sorted entries, fixed modes. No game files, ever.
+ */
+val dist by tasks.registering(Zip::class) {
+    group = "distribution"
+    description = "Builds build/dist/arbor-<version>.zip (agent, bridge, examples, start scripts, README-INSTALL.md)."
+    val root = "arbor-${project(":agent").version}"
+    archiveFileName.set("$root.zip")
+    destinationDirectory.set(layout.buildDirectory.dir("dist"))
+    isPreserveFileTimestamps = false
+    isReproducibleFileOrder = true
+    dirPermissions { unix("rwxr-xr-x") }
+    filePermissions { unix("rw-r--r--") }
+    from(project(":agent").tasks.named("jar")) { into(root) }
+    from(project(":bridge").tasks.named("jar")) { into(root) }
+    from(project(":example-mod").tasks.named("jar")) { into("$root/examples") }
+    from(project(":example-client-mod").tasks.named("jar")) { into("$root/examples") }
+    from(project(":mods:playtest-probe").tasks.named("jar")) { into("$root/examples") }
+    from("dist") {
+        include("start-server.bat", "arbor-launcher-args.ps1", "README-INSTALL.md")
+        into(root)
+    }
+    from("dist") {
+        include("start-server.sh", "arbor-launcher-args.py")
+        filePermissions { unix("rwxr-xr-x") }
+        into(root)
+    }
+    from("LICENSE") { into(root) }
+    from("CHANGELOG.md") { into(root) }
+    from("dist/mods-README.txt") { rename { "README.txt" }; into("$root/mods") }
+}
