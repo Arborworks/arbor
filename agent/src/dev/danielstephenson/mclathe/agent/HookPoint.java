@@ -13,7 +13,9 @@ import java.util.List;
  * @param event event name passed to the bridge
  * @param subjectSlot local variable slot passed as the first subject (0 = this)
  * @param secondSlot local variable slot passed as the second subject, or {@link #NONE}
- * @param call for {@link At#BEFORE_CALL}: the name of the method whose invocations the hook goes before
+ * @param call for {@link At#BEFORE_CALL}: the name of the method whose invocations the hook goes before;
+ *             for {@link At#CANCEL_ENTRY} on a method returning an object: the static field returned
+ *             when cancelled, as {@code owner.NAME:descriptor}
  */
 public record HookPoint(String owner, String method, String descriptor, At at, String event,
                         int subjectSlot, int secondSlot, String call) {
@@ -29,7 +31,8 @@ public record HookPoint(String owner, String method, String descriptor, At at, S
         TRUE_RETURN,
         /**
          * Method entry, cancellable: {@code if (LatheBridge.cancel(event, a, b)) return <default>;}
-         * where the default is nothing for a void method and false/0 for boolean/int methods.
+         * where the default is nothing for a void method, false/0 for boolean/int methods, and for a
+         * method returning an object the static field named in {@link HookPoint#call()}.
          * Runs before any ENTRY hook of the same method.
          */
         CANCEL_ENTRY,
@@ -57,6 +60,10 @@ public record HookPoint(String owner, String method, String descriptor, At at, S
     public static final String BEFORE_BLOCK_BREAK = "before_block_break";
     /** Cancellable: before a player's chat message is broadcast. */
     public static final String BEFORE_CHAT = "before_chat";
+    /** Before {@code PlayerList.remove}: a player is leaving. */
+    public static final String PLAYER_LEFT = "player_left";
+    /** Cancellable: before a player places a block from an item. */
+    public static final String BEFORE_BLOCK_PLACE = "before_block_place";
     /** Internal: a new command tree exists (server start and /reload); the agent registers commands. */
     public static final String COMMANDS_CREATED = "commands_created";
 
@@ -102,6 +109,17 @@ public record HookPoint(String owner, String method, String descriptor, At at, S
                     "(Lnet/minecraft/network/chat/PlayerChatMessage;)V", At.CANCEL_ENTRY, BEFORE_CHAT, 0, 1),
             new HookPoint("net/minecraft/server/network/ServerGamePacketListenerImpl", "broadcastChatMessage",
                     "(Lnet/minecraft/network/chat/PlayerChatMessage;)V", At.ENTRY, CHAT_MESSAGE, 0, 1),
+            // remove(ServerPlayer=1): called when a player's connection closes (quit, kick, server stop),
+            // before the player is taken out of the level and the player list.
+            new HookPoint("net/minecraft/server/players/PlayerList", "remove",
+                    "(Lnet/minecraft/server/level/ServerPlayer;)V", At.ENTRY, PLAYER_LEFT, 1),
+            // BlockItem.place(BlockPlaceContext=1): the only place() in the item classes (no subclass
+            // overrides it in 26.3). Cancel = return InteractionResult.FAIL at entry, the value place()
+            // itself returns when it cannot place (before any change; the item is not used up).
+            new HookPoint("net/minecraft/world/item/BlockItem", "place",
+                    "(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/InteractionResult;",
+                    At.CANCEL_ENTRY, BEFORE_BLOCK_PLACE, 0, 1,
+                    "net/minecraft/world/InteractionResult.FAIL:Lnet/minecraft/world/InteractionResult$Fail;"),
             new HookPoint("net/minecraft/commands/Commands", "<init>",
                     "(Lnet/minecraft/commands/Commands$CommandSelection;Lnet/minecraft/commands/CommandBuildContext;)V",
                     At.VOID_RETURN, COMMANDS_CREATED, 0));

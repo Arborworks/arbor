@@ -1,0 +1,125 @@
+{
+  "name": "mc-lathe",
+  "title": "mc-lathe test server",
+  "description": "a loopback Minecraft 26.3 dedicated server running the mc-lathe agent and mods, seen through the server's own Swing window, with a scripted bot as the player",
+  "repository": "danielstephenson/mc-lathe",
+  "driver": "x11",
+  "build": {
+    "command": "./gradlew -q jars",
+    "requires": [
+      "java"
+    ],
+    "artifact": "{game_dir}/build/jars/mc-lathe-agent.jar"
+  },
+  "launch": {
+    "command": [
+      "bash",
+      "{game_dir}/tests/playtest/launch.sh"
+    ],
+    "args": [
+      "--data-dir",
+      "{data_dir}"
+    ],
+    "cwd": "{session_dir}",
+    "start_timeout_sec": 240
+  },
+  "window": {
+    "title_regex": "^Minecraft server$",
+    "width": 854,
+    "height": 480
+  },
+  "probe": {
+    "flag": "--playtest-out",
+    "ticks_per_second": 20,
+    "world_screens": [
+      "WORLD"
+    ],
+    "screens": [
+      "LOADING",
+      "WORLD"
+    ],
+    "since": "0.1.0"
+  },
+  "crash_patterns": [
+    "Exception in thread \"main\"",
+    "This crash report has been saved",
+    "server exited early"
+  ],
+  "process_name": "mc-lathe-agent.jar",
+  "agent_notes": "profile.md",
+  "cheats": "Console commands typed into the server window run as the server console (operator level 4); use them only when the goal says so.",
+  "smoke": {
+    "description": "Server window -> bot joins and sets a home -> console gives it stone, it places a block -> console command moves it to the Nether -> /home brings it back",
+    "steps": [
+      [
+        "await",
+        "WORLD",
+        "240"
+      ],
+      [
+        "shot",
+        "01-server-started"
+      ],
+      [
+        "wait",
+        "3"
+      ],
+      [
+        "shot",
+        "02-bot-joined"
+      ],
+      [
+        "click",
+        "650",
+        "467"
+      ],
+      [
+        "type",
+        "give LatheBot minecraft:stone 4"
+      ],
+      [
+        "key",
+        "Return"
+      ],
+      [
+        "wait",
+        "16"
+      ],
+      [
+        "click",
+        "650",
+        "467"
+      ],
+      [
+        "type",
+        "execute in minecraft:the_nether run tp LatheBot 8 100 8"
+      ],
+      [
+        "shot",
+        "03-command-typed"
+      ],
+      [
+        "key",
+        "Return"
+      ]
+    ],
+    "until": {
+      "event": {
+        "type": "teleported",
+        "from": "minecraft:the_nether",
+        "to": "minecraft:overworld"
+      },
+      "attempts": 15,
+      "steps": [
+        [
+          "wait",
+          "3"
+        ],
+        [
+          "shot",
+          "04-back-home"
+        ]
+      ]
+    }
+  }
+}

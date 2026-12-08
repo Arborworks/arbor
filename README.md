@@ -5,20 +5,41 @@ loads mods from a `mods/` folder and injects a few event hooks into the official
 server or client jar as it loads, using the JDK's own class-file API. One agent jar and one mod
 API serve both sides.
 
-Status: early. Target **Minecraft 26.3** (unobfuscated, needs **Java 25**).
-- Server: 9 events (2 of them cancellable), commands with arguments and permission levels, and
-  per-mod config, all proven on a real 26.3 server.
+Status: early, **server-first**. Target **Minecraft 26.3** (unobfuscated, needs **Java 25**); the
+agent reads the game version and only hooks versions it knows (26.4 gets its own table once released).
+- Server: 11 events (3 of them cancellable), commands with arguments and permission levels,
+  per-mod config, a tick scheduler, persistent per-player and per-server data, messages (chat,
+  action bar, title), teleport across dimensions and permission checks, all proven on a real
+  26.3 server by `./check.sh` with a scripted test client.
+- First real mod: [`mods/homes`](mods/homes) (`/sethome`, `/home`), built on the public API only.
 - Client: 4 events and HUD text, proven offline against the real 26.3 client jar (transform +
   verifier, and dispatch); not yet launched for real (needs a desktop with a display, see below).
+- Next big piece, design only: new blocks and items, [docs/design-registries.md](docs/design-registries.md).
+
+```mermaid
+flowchart LR
+    subgraph JVM["Game JVM (official, unmodified jar)"]
+        direction LR
+        A["mc-lathe-agent.jar<br/>premain: version.json -> hook table"] -- "transforms classes<br/>as they load (in memory)" --> G["Game classes<br/>(server or client)"]
+        G -- "LatheBridge.fire / cancel<br/>(bootstrap class path)" --> B["mc-lathe-bridge.jar"]
+        B --> E["EventBus + Scheduler"]
+        E --> M1["mods/hello-lathe.jar"]
+        E --> M2["mods/homes.jar"]
+        M1 & M2 -- "API: Player, Server, Commands,<br/>DataStore, Scheduler" --> R["GameAccess<br/>(reflection, javap-verified names)"]
+        R --> G
+    end
+    M2 -. "side files" .-> D[("mc-lathe-data/&lt;mod&gt;/<br/>players/&lt;uuid&gt;.properties")]
+    M1 -. "config" .-> C[("config/&lt;mod&gt;.properties")]
+```
 
 | Side | Events (`context.events()` / `context.clientEvents()`) |
 |------|--------|
-| Server | `onServerStarted`, `onTick`, `onPlayerJoin`, `onServerStopping`, `onBlockUse`, `onBlockBreak`, `onChat`; cancellable: `onBeforeBlockBreak`, `onBeforeChat` |
+| Server | `onServerStarted`, `onTick`, `onPlayerJoin`, `onPlayerLeave`, `onServerStopping`, `onBlockUse`, `onBlockBreak`, `onChat`; cancellable: `onBeforeBlockBreak`, `onBeforeBlockPlace`, `onBeforeChat` |
 | Client | `onClientStarted`, `onTitleScreen`, `onClientTick`, `onClientStopping`, `onHudText` |
 
 Cancelling (`event.cancel()`) makes the game take its own refusal path: a kept block is resent to
-the client, a dropped chat message reaches nobody (docs/hooks.md has the bytecode details). If
-anything goes wrong inside mc-lathe, nothing is cancelled.
+the client, a refused placement keeps the item, a dropped chat message reaches nobody
+(docs/hooks.md has the bytecode details). If anything goes wrong inside mc-lathe, nothing is cancelled.
 
 Commands:
 ```java
@@ -32,61 +53,152 @@ commands.command("poke").permission(2)                                          
 ```
 Argument types: `WORD`, `TEXT` (rest of the line), `INTEGER`, `PLAYER` (name or selector; the
 game reports "No player was found" itself). Permission levels are the game's operator levels 0-4;
-players below the level do not even see the command.
+players below the level do not even see the command. In a handler, `sender.player()` is the player
+who ran it (empty for the console) and `sender.hasPermission(level)` checks a level.
+
+Players, messages, teleport:
+```java
+events.onPlayerJoin(player -> {
+    player.sendMessage("Welcome, " + player.name());          // chat line
+    player.sendActionBar("mc-lathe is here");                 // above the hotbar
+    player.sendTitle("Hello", "subtitle, may be null");       // middle of the screen
+    Location here = player.location();                        // dimension, x, y, z, yaw, pitch
+    player.teleport(new Location(Location.NETHER, 8.5, 100, 8.5, 0, 0));  // across dimensions
+    int level = player.permissionLevel();                     // 0-4, the game's own check
+});
+context.server().broadcast("to everyone");                    // also players(), player(name|uuid), blockAt(location)
+```
+
+Scheduler (server ticks, on the server thread):
+```java
+Scheduler.Task t = context.scheduler().runEvery(20, () -> log.info("every second"));
+context.scheduler().runLater(100, t::cancel);                 // stop it after 5 seconds
+```
+
+Persistent data (side files next to the server, never in the world save; every change is saved at
+once, atomically):
+```java
+DataStore server = context.serverData();                      // mc-lathe-data/<mod>/server.properties
+DataStore mine = context.playerData(player.uuid());           // mc-lathe-data/<mod>/players/<uuid>.properties
+mine.set("home", "minecraft:overworld|8.5|-60|10.5|0|0");
+String home = mine.get("home", "none");
+```
 
 HUD: `context.clientEvents().onHudText(hud -> hud.text("hello", 4, 4, 0xFFFFFF))` draws a line every
 frame while the HUD is visible (below chat and the player list).
 
 `context.config()` reads `config/<mod id>.properties` (written with the defaults the mod asked for
-when missing). Built in: `/lathe` lists the loaded mods.
+when missing). `context.gameVersion()` is the detected game version. Built in: `/lathe` lists the
+loaded mods. `/reload` re-adds mod commands; nothing else reloads (docs/hooks.md).
+
+What a check run proves (excerpt of `./check.sh`, real 26.3 server, scripted client):
+```
+game version 26.3 -> hook table server-26.3
+[mc-lathe/hello-lathe] Hi there, LatheBot (permission level 0, at minecraft:overworld 2.5, -60.0, -9.5 (yaw 0, pitch 0))
+[mc-lathe/homes] LatheBot has no home
+[mc-lathe/homes] home of LatheBot set at minecraft:overworld 2.5, -60.0, -9.5 (yaw 0, pitch 0)
+[mc-lathe/hello-lathe] kept LatheBot from placing a block at 4, -60, -10 (y >= -60)
+[mc-lathe/hello-lathe] LatheBot places a block at 2, -61, -10
+[mc-lathe/hello-lathe] 40 ticks after join: sent message, action bar and title to LatheBot (online: 1)
+[mc-lathe/homes] teleported LatheBot home from minecraft:the_nether 8.5, 100.0, 8.5 (yaw 0, pitch 0) to minecraft:overworld 2.5, -60.0, -9.5 (yaw 0, p
+[mc-lathe/hello-lathe] server start #2 (from mod data)
+[mc-lathe/homes] home of LatheBot is not safe (minecraft:stone where your feet go), not teleported
+bot: got title: mc-lathe
+bot: back home at 2.5, -60.0, -9.5
+```
 
 ## Layout
 
 | Folder | What |
 |--------|------|
 | `bridge/` | `LatheBridge`, the one class game code calls (goes on the bootstrap class path) |
-| `api/` | What mods compile against, both sides: `LatheMod`, `ModContext`, `Events`, `ClientEvents`, `Commands`, `ModConfig`, facades |
-| `agent/src` | Agent entry (side detection), mod loader, config, commands, event bus, hook tables (Java 21+) |
+| `api/` | What mods compile against, both sides: `LatheMod`, `ModContext`, `Events`, `ClientEvents`, `Commands`, `ModConfig`, `Scheduler`, `DataStore`, `Location`, facades |
+| `agent/src` | Agent entry (side and version detection), mod loader, config, data, scheduler, commands, event bus, hook tables, game access (Java 21+) |
 | `agent/src25` | `HookTransformer` (`java.lang.classfile`, Java 25) |
-| `example-mod/` | `hello-lathe` (server): logs every server event, `/hello [name]`, operator-only `/poke <player> [times]`, keeps blocks at or below `protect-at-or-below-y` (default -64), drops chat containing `blocked-word` (default `forbidden`), config file |
+| `example-mod/` | `hello-lathe` (server): uses every server feature: logs every event, `/hello [name]`, operator-only `/poke <player> [times]`, keeps blocks at or below `protect-at-or-below-y`, refuses placements at or above `deny-place-at-or-above-y`, drops chat containing `blocked-word`, a start counter in server data, scheduled welcome message + action bar + title, a self-cancelling repeating task |
 | `example-client-mod/` | `hello-lathe-client`: logs client started, title screen, every 200 client ticks, stop; HUD text top-left |
-| `test/src` | `DispatchSmokeTest`: real loader + both real mod jars, events fired through the bridge |
-| `test/src25` | `TransformCheck`: real transformer on real game classes + JDK verifier (optional, needs the jars) |
-| `docs/hooks.md` | Each hook, where it is, and how the names were verified |
+| `mods/homes/` | `homes`: `/sethome` and `/home`, the first real mod (API only) |
+| `mods/playtest-probe/` | `playtest-probe`: a [playtester](https://github.com/Preponderous-Software/playtester) probe (API only); off unless `-Dmclathe.playtest.out=DIR` |
+| `tests/playtest/` | playtester profile (`profile.json`, `profile.md`) and `launch.sh` that starts the server with its own window and the bot |
+| `test/src` | `DispatchSmokeTest`: real loader + real mod jars, events fired through the bridge; scheduler, data store and version checks |
+| `test/src25` | `TransformCheck`: real transformer on real game classes + JDK verifier (needs the jars) |
+| `scripts/` | `run-test-server.sh` (two server runs on one fresh world), `join_bot.py` (scripted offline-mode client) |
+| `docs/` | `hooks.md` (every hook and game name, how it was verified), `design-registries.md` (blocks and items, design only) |
 
-## Build and run
+## Build and check
+
+Gradle (wrapper included; run it on a JDK 25). No third-party dependencies.
 
 ```sh
-JAVA_HOME=/path/to/jdk-25 ./build.sh                  # jars in build/jars, runs the smoke test
-JAVA_HOME=/path/to/jdk-25 MC_SERVER_INNER_JAR=... MC_CLIENT_JAR=... MC_CLIENT_LIBS="..." ./build.sh
-                                                      # + TransformCheck on the real game jars
-JAVA_HOME=/path/to/jdk-25 MC_SERVER_JAR=/path/to/server.jar MC_LATHE_JOIN_BOT=1 \
-  scripts/run-test-server.sh   # 127.0.0.1:25591; console `lathe`; bot joins and acts; waits for every event line
+JAVA_HOME=/path/to/jdk-25 ./gradlew jars      # build/jars: agent, bridge, example mods, homes
+JAVA_HOME=/path/to/jdk-25 ./gradlew check     # + smoke test (+ TransformCheck when the game jars are set)
+JAVA_HOME=/path/to/jdk-25 ./check.sh          # everything below, pass or fail
 ```
 
-`MC_LATHE_JOIN_BOT=1` runs `scripts/join_bot.py --act`, a minimal offline-mode client, so the
-player events can be tested without a game client: it joins, chats, runs `/lathe`, `/hello`,
-`/hello Alex` and `/poke` (refused: the bot is not an operator), uses the block under it and breaks
-it, then sends a chat message the example mod drops and tries to break the protected block below
-(the script checks the server resent that block). The console runs `lathe` and `poke LatheBot 3`.
-Bot mode expects a fresh flat world: delete `<server dir>/world` between runs. It switches the test server to `online-mode=false`,
-`white-list=false` (26.3 defaults to `white-list=true`), `gamemode=creative` and
-`enforce-secure-profile=false`; the server is bound to 127.0.0.1 only.
+`./check.sh` is the one gate. On pull requests it runs through
+[localci](https://github.com/dmccoystephenson/localci) on the owner's machine
+(`.github/workflows/check.yml`; on GitHub that job is skipped, so no hosted runner starts). It does: build (`-Xlint:all -Werror`), smoke test, TransformCheck on the
+server and client jars, then a real server on a fresh flat world in a temporary folder, deleted
+afterwards. Game files are read from `MC_LATHE_DL` (default `/root/scratch/mc-lathe-dl`) or the
+variables at the top of `check.sh`; they never go in this repo. The server only starts if the
+EULA was accepted (see the top of `check.sh`).
+
+The server part (`scripts/run-test-server.sh` with `MC_LATHE_JOIN_BOT=1`, 127.0.0.1:25591 by
+default; `MC_LATHE_PORT` changes it) runs `scripts/join_bot.py`, a minimal offline-mode client, and
+waits for every proof line:
+1. **First run.** The bot joins (greeting with permission level and location), runs `/home` (no
+   home yet), `/sethome`, chats, runs `/lathe`, `/hello`, `/hello Alex` and `/poke` (refused: not an
+   operator), uses and breaks a block, has a chat message dropped and a protected block kept, gets
+   the scheduled chat line, action bar and title, places one block and has one placement refused
+   (the client gets air back). The console sends it to the Nether; the bot runs `/home` and is back
+   in the Overworld. It leaves; the server stops.
+2. **Second run, same world.** The server data counter says start #2. The bot is moved 20 blocks
+   away and `/home` takes it back from the saved data; then the console puts stone where it
+   stands and `/home` refuses ("not safe right now"), changing nothing.
+
+It switches the test server to `online-mode=false`, `white-list=false`, `gamemode=creative` and
+`enforce-secure-profile=false`; the server is bound to 127.0.0.1 only and never announced.
 
 By hand: put mod jars in `<server dir>/mods/` and start the server with
 `java -javaagent:/path/to/mc-lathe-agent.jar -jar server.jar nogui`
-(`mc-lathe-bridge.jar` must sit next to the agent jar).
+(`mc-lathe-bridge.jar` must sit next to the agent jar). Stop it with `stop` from the console.
 
 Client (not yet tried for real): in the launcher's installation settings, add the JVM argument
 `-javaagent:<abs path>/mc-lathe-agent.jar=<game dir>/mods` (bridge jar next to it) and put client
 mod jars in `<game dir>/mods/`. The agent sees the client's main class on the class path and uses
 the client hook table (`-Dmclathe.side=client|server` overrides). Lines go to `logs/latest.log`. To see HUD text, open a world (singleplayer is fine).
 
+## Playtester
+
+`tests/playtest/` is a [playtester](https://github.com/Preponderous-Software/playtester) profile (x11
+driver) that proves mc-lathe on a real 26.3 server, deterministically and without an AI:
+
+```sh
+JAVA_HOME=/path/to/jdk-25 ./gradlew -q jars
+PT_ROOT=/tmp/pt pt smoke --game-dir .        # from this folder; PASS or FAIL, exit code 0 or 1
+```
+
+`launch.sh` builds a fresh server folder (mods `hello-lathe`, `homes`, `playtest-probe`), starts the
+official server jar (`MC_SERVER_JAR`, default `/root/scratch/mc-lathe-dl/jar/server.jar`) with the
+agent and **without `nogui`**, so the server opens its own Swing window on playtester's Xvfb display,
+and joins `scripts/join_bot.py` as the player. Loopback only, offline mode, port 25591
+(`MC_LATHE_PORT`; refused if in use). The EULA must be accepted (`MC_LATHE_EULA_FILE`).
+
+The smoke script waits for the world, screenshots the window, lets the bot join and `/sethome`,
+types `give LatheBot minecraft:stone 4` and then `execute in minecraft:the_nether run tp LatheBot 8 100 8`
+into the server window's console field, and passes when the probe records a `teleported` event from
+the Nether back to the Overworld. So it proves, through the real window: the agent loads, the mods
+run, a player joins, `/sethome` and `/home` work across dimensions, and the probe's `state.json` and
+`events.jsonl` match playtester's contract (`pt probe-check`).
+
+![The server window with the bot joined](docs/media/playtest-server-window.png)
+
 ## Writing a mod
 
 Implement `LatheMod`, list the class in `META-INF/services/dev.danielstephenson.mclathe.api.LatheMod`,
-compile against the `api` classes, and drop the jar in `mods/`. See `example-mod/` (server) and
-`example-client-mod/` (client). Events of the other side simply never fire, so one mod can do both.
+compile against the `api` classes (`compileOnly(project(":api"))`, see `mods/homes/build.gradle.kts`),
+and drop the jar in `mods/`. See `example-mod/` (server), `example-client-mod/` (client) and
+`mods/homes/` (a small real mod). Events of the other side simply never fire, so one mod can do both.
 Listeners and command handlers that throw are logged and skipped; the game keeps running.
 
 ## Rules

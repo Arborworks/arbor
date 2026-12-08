@@ -27,6 +27,8 @@ final class ModLoader {
 
     private final Path modsDir;
     private final Path configDir;
+    private final Path dataDir;
+    private final java.util.Map<Path, FileDataStore> stores = new java.util.concurrent.ConcurrentHashMap<>();
     private final Side side;
     private final EventBus bus;
     private final CommandRegistry commands;
@@ -36,6 +38,7 @@ final class ModLoader {
     ModLoader(Path modsDir, Side side, EventBus bus, CommandRegistry commands) {
         this.modsDir = modsDir;
         this.configDir = modsDir.toAbsolutePath().normalize().resolveSibling("config");
+        this.dataDir = modsDir.toAbsolutePath().normalize().resolveSibling("mc-lathe-data");
         this.side = side;
         this.bus = bus;
         this.commands = commands;
@@ -92,7 +95,24 @@ final class ModLoader {
         ClientEvents clientEvents = bus.clientEvents(id);
         Commands modCommands = commands.forMod(id);
         List<String> mods = loadedMods();
+        var scheduler = bus.scheduler().forMod(id);
+        Path modData = dataDir.resolve(id);
         return new ModContext() {
+            @Override public String gameVersion() {
+                String v = LatheAgent.GAME_VERSION.get();
+                return v == null ? "unknown" : v;
+            }
+            @Override public dev.danielstephenson.mclathe.api.Server server() { return bus.server(); }
+            @Override public dev.danielstephenson.mclathe.api.Scheduler scheduler() { return scheduler; }
+            @Override public dev.danielstephenson.mclathe.api.DataStore serverData() {
+                return store(modData.resolve("server.properties"));
+            }
+            @Override public dev.danielstephenson.mclathe.api.DataStore playerData(java.util.UUID player) {
+                if (player == null) {
+                    throw new IllegalArgumentException("player UUID is null");
+                }
+                return store(modData.resolve("players").resolve(player + ".properties"));
+            }
             @Override public ModLogger logger() { return logger; }
             @Override public Events events() { return events; }
             @Override public ClientEvents clientEvents() { return clientEvents; }
@@ -101,6 +121,11 @@ final class ModLoader {
             @Override public Side side() { return side; }
             @Override public List<String> loadedMods() { return mods; }
         };
+    }
+
+    /** One store per file, shared, so two handles on the same file never overwrite each other. */
+    private FileDataStore store(Path file) {
+        return stores.computeIfAbsent(file, FileDataStore::new);
     }
 
     private static ModLogger logger(String id) {

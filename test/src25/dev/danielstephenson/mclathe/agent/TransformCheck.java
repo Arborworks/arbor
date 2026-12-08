@@ -1,5 +1,6 @@
 package dev.danielstephenson.mclathe.agent;
 
+import dev.danielstephenson.mclathe.api.Side;
 import java.lang.classfile.ClassFile;
 import java.lang.classfile.ClassHierarchyResolver;
 import java.lang.classfile.ClassModel;
@@ -18,20 +19,32 @@ import java.util.List;
  * method now calls {@code LatheBridge}, and runs the JDK class-file verifier on the result. Nothing
  * is written to disk; the jar is only read.
  *
- * <p>Usage: TransformCheck server|client &lt;jar&gt;... (for the server, the inner
+ * <p>The hook table is picked from the jar's version.json, as the agent does.
+ * Usage: TransformCheck server|client &lt;jar&gt;... (for the server, the inner
  * META-INF/versions/26.3/server-26.3.jar; extra jars, e.g. libraries, help the hierarchy lookups).
  */
 public final class TransformCheck {
     private static final ClassDesc BRIDGE = ClassDesc.of("dev.danielstephenson.mclathe.bridge.LatheBridge");
 
     public static void main(String[] args) throws Exception {
-        List<HookPoint> hooks = args[0].equals("client") ? HookPoint.CLIENT_26_3 : HookPoint.SERVER_26_3;
         URL[] urls = new URL[args.length - 1];
         for (int i = 1; i < args.length; i++) {
             urls[i - 1] = Path.of(args[i]).toUri().toURL();
         }
         int failures = 0;
         try (URLClassLoader jar = new URLClassLoader(urls, ClassLoader.getPlatformClassLoader())) {
+            // The same choice the agent makes: version.json in the game jar -> hook table.
+            Side side = args[0].equals("client") ? Side.CLIENT : Side.SERVER;
+            String version = GameVersion.read(jar).orElse(null);
+            HookTables.Table table = HookTables.forVersion(version, side).orElse(null);
+            if (table == null) {
+                System.out.println("TransformCheck " + args[0] + ": FAIL, no hook table for game version " + version
+                        + " (supported: " + HookTables.supported() + ")");
+                System.exit(1);
+                return;
+            }
+            System.out.println("game version " + version + " -> hook table " + table.name());
+            List<HookPoint> hooks = table.hooks();
             HookTransformer transformer = new HookTransformer(hooks);
             for (HookPoint h : hooks) {
                 String where = h.owner() + "." + h.method() + h.descriptor() + " -> " + h.event();

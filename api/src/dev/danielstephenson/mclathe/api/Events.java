@@ -16,6 +16,16 @@ public interface Events {
     /** After a player has been placed in the world. */
     void onPlayerJoin(Consumer<Player> listener);
 
+    /** A player left (disconnected or was kicked), before they are removed from the world. */
+    void onPlayerLeave(Consumer<Player> listener);
+
+    /**
+     * A player is about to place a block from an item, before any change. {@code event.cancel()}
+     * keeps the item and the world as they were: the game takes its own "could not place" path and
+     * resends the block to the client. Placements without a player (dispensers) do not fire.
+     */
+    void onBeforeBlockPlace(Consumer<CancellableBlockEvent> listener);
+
     /** When the server begins to stop. */
     void onServerStopping(Consumer<Server> listener);
 

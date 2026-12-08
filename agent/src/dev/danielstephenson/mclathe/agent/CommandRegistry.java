@@ -316,6 +316,15 @@ final class CommandRegistry {
 
             @Override public CommandArgs args() { return args; }
 
+            /** {@code CommandSourceStack.getPlayer()}: null for the console and command blocks. */
+            @Override public java.util.Optional<Player> player() {
+                return java.util.Optional.ofNullable(Facades.player(Facades.call(source, "getPlayer")));
+            }
+
+            @Override public boolean hasPermission(int level) {
+                return level <= 0 || GameAccess.permissionLevel(source) >= level;
+            }
+
             @Override public Object handle() { return source; }
         };
     }

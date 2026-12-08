@@ -1,0 +1,62 @@
+// Checks that run without the game (smokeTest) or against the real game jars, read only
+// (transformCheck: MC_SERVER_INNER_JAR / MC_CLIENT_JAR, plus MC_SERVER_LIBS / MC_CLIENT_LIBS).
+plugins { java }
+
+val agent = project(":agent")
+val java25: SourceSet = sourceSets.create("java25") {
+    java.setSrcDirs(listOf("src25"))
+    resources.setSrcDirs(emptyList<String>())
+}
+
+dependencies {
+    implementation(project(":bridge"))
+    implementation(project(":api"))
+    implementation(project(":agent"))
+    "java25Implementation"(sourceSets.main.get().output)
+    "java25Implementation"(project(":bridge"))
+    "java25Implementation"(project(":api"))
+    "java25Implementation"(project(":agent"))
+    "java25Implementation"(agent.extensions.getByType<SourceSetContainer>()["java25"].output)
+}
+tasks.named<JavaCompile>("compileJava25Java") { options.release.set(25) }
+
+val smokeDir = layout.buildDirectory.dir("smoke")
+val prepareSmoke by tasks.registering(Sync::class) {
+    from(project(":example-mod").tasks.named("jar"))
+    from(project(":example-client-mod").tasks.named("jar"))
+    into(smokeDir.map { it.dir("mods") })
+}
+
+val smokeTest by tasks.registering(JavaExec::class) {
+    group = "verification"
+    description = "Loads the real example mod jars and fires bridge events at them (no game)."
+    dependsOn(prepareSmoke)
+    classpath = sourceSets.main.get().runtimeClasspath
+    mainClass.set("dev.danielstephenson.mclathe.agent.DispatchSmokeTest")
+    doFirst {
+        val dir = smokeDir.get().asFile
+        dir.resolve("config").mkdirs()
+        dir.resolve("config/hello-lathe.properties").writeText("greeting=Hi there\nprotect-at-or-below-y=-62\ndeny-place-at-or-above-y=-50\n")
+        dir.resolve("config/hello-lathe-client.properties").delete()
+    }
+    args(smokeDir.get().asFile.absolutePath)
+}
+
+/** Runs TransformCheck for one side when its game jar is given in the environment. */
+fun transformCheck(side: String, jarVar: String, libsVar: String) = tasks.registering(JavaExec::class) {
+    group = "verification"
+    description = "Real HookTransformer on the real $side classes, plus the JDK verifier ($jarVar)."
+    val gameJar = System.getenv(jarVar)
+    onlyIf("$jarVar is set") { !gameJar.isNullOrBlank() }
+    classpath = java25.runtimeClasspath
+    mainClass.set("dev.danielstephenson.mclathe.agent.TransformCheck")
+    val libs = System.getenv(libsVar).orEmpty().split(' ', ':', '\n').filter { it.isNotBlank() }
+    args(listOf(side, gameJar.orEmpty()) + libs)
+}
+
+val transformCheckServer by transformCheck("server", "MC_SERVER_INNER_JAR", "MC_SERVER_LIBS")
+val transformCheckClient by transformCheck("client", "MC_CLIENT_JAR", "MC_CLIENT_LIBS")
+tasks.register("transformCheck") {
+    group = "verification"
+    dependsOn(transformCheckServer, transformCheckClient)
+}

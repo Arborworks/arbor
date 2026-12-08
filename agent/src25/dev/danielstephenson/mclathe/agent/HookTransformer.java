@@ -162,7 +162,17 @@ public final class HookTransformer implements ClassFileTransformer {
                 b.iconst_0();
                 b.ireturn();
             }
-            default -> throw new IllegalArgumentException("CANCEL_ENTRY needs a void or boolean/int method: " + hook);
+            default -> {
+                // An object: return the static field the hook names, "owner.NAME:descriptor".
+                String f = hook.call();
+                if (f == null || !f.contains(".") || !f.contains(":")) {
+                    throw new IllegalArgumentException("CANCEL_ENTRY on an object method needs a return field: " + hook);
+                }
+                String owner = f.substring(0, f.lastIndexOf('.', f.indexOf(':')));
+                String name = f.substring(owner.length() + 1, f.indexOf(':'));
+                b.getstatic(ClassDesc.ofInternalName(owner), name, ClassDesc.ofDescriptor(f.substring(f.indexOf(':') + 1)));
+                b.areturn();
+            }
         }
         b.labelBinding(proceed);
     }
