@@ -38,6 +38,8 @@ gamemode=$([ "$bot" = 1 ] && echo creative || echo survival)
 enforce-secure-profile=$([ "$bot" = 1 ] && echo false || echo true)
 view-distance=4
 simulation-distance=4
+# test servers on a busy machine: no watchdog kill when one tick stalls (the waits time out instead)
+max-tick-time=-1
 EOF
 }
 

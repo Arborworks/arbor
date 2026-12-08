@@ -19,3 +19,4 @@ __pycache__/
 .kotlin/
 # The Gradle wrapper jar is the one jar that belongs in the repo
 !gradle/wrapper/gradle-wrapper.jar
+.claude/

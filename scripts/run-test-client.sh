@@ -1,0 +1,152 @@
+#!/usr/bin/env bash
+# Runs the REAL, unmodified 26.3 client with the Arbor agent on a private virtual display (Xvfb, Mesa
+# software OpenGL), joined to a local loopback test server, and waits for proof lines on both sides.
+# Then stops the client and the server it started (by PID) and leaves screenshots.
+#
+#   JAVA_HOME=<jdk 25> scripts/run-test-client.sh
+#
+# Needs the client files under ARBOR_DL (default /root/scratch/arbor-dl): client/client.jar,
+# client/libs (incl. natives-linux jars), assets/ and 26.3.json. Get them with
+#   python3 -I scripts/fetch-client-files.py
+# The player is the offline dev user ArborDev (no Microsoft login; the test server runs in offline
+# mode on 127.0.0.1 only). Nothing is copied into this repo; the game jars are never modified.
+#
+# Options (environment): ARBOR_PORT (server, default 25591), ARBOR_DISPLAY (default :91),
+# ARBOR_CLIENT_DIR (game dir; default a fresh temp folder, deleted afterwards unless ARBOR_KEEP=1),
+# ARBOR_SERVER_DIR (default a fresh temp folder), ARBOR_SHOTS (screenshot folder, default the game dir),
+# ARBOR_CLIENT_MODS (extra client mod jars, space separated), ARBOR_SERVER_MODS (extra server mod jars),
+# ARBOR_CLIENT_STEPS (a script sourced once the player is in the world; it can use the helpers below,
+# e.g. `client_key F8`, `client_shot name`, `wait_client 'pattern' 30`, `wait_for 'pattern' 30` (server)).
+set -euo pipefail
+cd "$(dirname "$0")/.."
+REPO="$PWD"
+: "${JAVA_HOME:?set JAVA_HOME to a JDK 25}"
+DL="${ARBOR_DL:-/root/scratch/arbor-dl}"
+PORT="${ARBOR_PORT:-25591}"
+DISPLAY_NUM="${ARBOR_DISPLAY:-:91}"
+export MC_SERVER_JAR="${MC_SERVER_JAR:-$DL/jar/server.jar}"
+source scripts/test-server-lib.sh
+
+for f in "$DL/client/client.jar" "$DL/26.3.json" "$MC_SERVER_JAR"; do
+  [ -f "$f" ] || { echo "missing $f" >&2; exit 1; }
+done
+ls "$DL"/client/libs/*natives-linux*.jar >/dev/null 2>&1 \
+  || { echo "no natives in $DL/client/libs; run python3 -I scripts/fetch-client-files.py" >&2; exit 1; }
+ASSET_INDEX=$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["assetIndex"]["id"])' "$DL/26.3.json")
+[ -f "$DL/assets/indexes/$ASSET_INDEX.json" ] || { echo "no assets; run scripts/fetch-client-files.py" >&2; exit 1; }
+arbor_port_free "$PORT" || { echo "port $PORT is in use; set ARBOR_PORT" >&2; exit 1; }
+[ ! -e "/tmp/.X11-unix/X${DISPLAY_NUM#:}" ] || { echo "display $DISPLAY_NUM is in use; set ARBOR_DISPLAY" >&2; exit 1; }
+[ -f build/jars/arbor-agent.jar ] || ./gradlew -q jars
+
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/arbor-client.XXXXXX")"
+SERVER_DIR="${ARBOR_SERVER_DIR:-$WORK/server}"
+GAME="${ARBOR_CLIENT_DIR:-$WORK/game}"
+SHOTS="${ARBOR_SHOTS:-$GAME/screenshots-arbor}"
+mkdir -p "$SERVER_DIR" "$GAME/mods" "$SHOTS"
+EULA_FILE="${ARBOR_EULA_FILE:-/root/scratch/arbor-server/eula.txt}"
+if grep -qs '^eula=true' "$EULA_FILE"; then cp "$EULA_FILE" "$SERVER_DIR/eula.txt"; fi
+
+# Server: the example server mod (+ extras), offline mode, creative, loopback.
+arbor_prepare_dir "$SERVER_DIR" "$PORT" 1
+rm -f "$SERVER_DIR"/mods/*.jar
+cp build/jars/hello-arbor.jar "$SERVER_DIR/mods/"
+for j in ${ARBOR_SERVER_MODS:-}; do cp "$j" "$SERVER_DIR/mods/"; done
+printf 'greeting=Hi there\nreport-every-seconds=30\nprotect-at-or-below-y=-62\ndeny-place-at-or-above-y=-60\n' > "$SERVER_DIR/config/hello-arbor.properties"
+
+# Client: the example client mod (+ extras); options read from the 26.3 Options class (javap/strings):
+# skip first-run screens, small and slow on purpose (software rendering), sound off, OpenGL.
+cp build/jars/hello-arbor-client.jar "$GAME/mods/"
+for j in ${ARBOR_CLIENT_MODS:-}; do cp "$j" "$GAME/mods/"; done
+cat > "$GAME/options.txt" <<'EOF'
+onboardAccessibility:false
+skipMultiplayerWarning:true
+joinedFirstServer:true
+tutorialStep:none
+narrator:0
+renderDistance:2
+simulationDistance:5
+maxFps:30
+enableVsync:false
+pauseOnLostFocus:false
+fullscreen:false
+realmsNotifications:false
+soundCategory_master:0.0
+preferredGraphicsBackend:"opengl"
+EOF
+
+export ARBOR_AGENT="$REPO/build/jars/arbor-agent.jar"
+CLIENT_PID="" XVFB_PID=""
+cleanup() {
+  if [ -n "$CLIENT_PID" ]; then kill "$CLIENT_PID" 2>/dev/null || true; fi
+  arbor_cleanup
+  if [ -n "$XVFB_PID" ]; then kill "$XVFB_PID" 2>/dev/null || true; fi
+  if [ "${ARBOR_KEEP:-}" != 1 ] && [ -z "${ARBOR_CLIENT_DIR:-}${ARBOR_SERVER_DIR:-}" ]; then
+    [ -n "${ARBOR_SHOTS:-}" ] || { mkdir -p "$REPO/build/client-shots"; cp "$SHOTS"/*.png "$REPO/build/client-shots/" 2>/dev/null || true; }
+    rm -rf "$WORK"
+  fi
+}
+trap cleanup EXIT
+trap 'exit 143' TERM INT   # so a killed run still stops its client, server and display
+
+# Software OpenGL: without these, Xvfb's GLX loads the WSL GPU driver and crashes.
+export LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe
+Xvfb "$DISPLAY_NUM" -screen 0 1024x640x24 -nolisten tcp > "$WORK/xvfb.log" 2>&1 &
+XVFB_PID=$!
+for _ in $(seq 1 20); do [ -e "/tmp/.X11-unix/X${DISPLAY_NUM#:}" ] && break; sleep 0.5; done
+export DISPLAY="$DISPLAY_NUM"
+
+cd "$SERVER_DIR"
+start_server "$SERVER_DIR/console.log"
+wait_for 'server started; hello from arbor' 240
+SERVER_LOG="$SERVER_DIR/console.log"
+
+CP="$DL/client/client.jar:$(ls "$DL"/client/libs/*.jar | tr '\n' ':')"
+UUID=$(python3 -I -c 'import hashlib,sys,uuid; h=bytearray(hashlib.md5(b"OfflinePlayer:"+sys.argv[1].encode()).digest()); h[6]=h[6]&0x0f|0x30; h[8]=h[8]&0x3f|0x80; print(uuid.UUID(bytes=bytes(h)))' ArborDev)
+cd "$GAME"
+"$JAVA_HOME/bin/java" -Xmx3G -XX:StackShadowPages=32 --enable-native-access=ALL-UNNAMED \
+  --add-exports java.base/jdk.internal.misc=ALL-UNNAMED \
+  -Dorg.lwjgl.system.SharedLibraryExtractPath="$GAME/natives" -Djna.tmpdir="$GAME/natives/jna" \
+  -Dio.netty.native.workdir="$GAME/natives/netty" \
+  -javaagent:"$ARBOR_AGENT=$GAME/mods" -cp "$CP" net.minecraft.client.main.Main \
+  --username ArborDev --uuid "$UUID" --accessToken 0 --version 26.3 --versionType release \
+  --gameDir "$GAME" --assetsDir "$DL/assets" --assetIndex "$ASSET_INDEX" \
+  --width 854 --height 480 --quickPlayMultiplayer "127.0.0.1:$PORT" > "$GAME/client.log" 2>&1 &
+CLIENT_PID=$!
+CLIENT_LOG="$GAME/client.log"
+
+wait_client() { # pattern seconds: like wait_for, on the client log
+  for _ in $(seq 1 "$2"); do
+    grep -q -- "$1" "$CLIENT_LOG" && return 0
+    kill -0 "$CLIENT_PID" 2>/dev/null || { echo "client exited early" >&2; tail -40 "$CLIENT_LOG" >&2; exit 1; }
+    sleep 1
+  done
+  echo "timed out waiting for (client): $1" >&2; tail -40 "$CLIENT_LOG" >&2; exit 1
+}
+client_window() { xdotool search --pid "$CLIENT_PID" 2>/dev/null | tail -1; }
+client_shot() { # name
+  import -window root "$SHOTS/$1.png" && echo "screenshot: $SHOTS/$1.png"
+}
+client_key() { # xdotool key name, sent to the client window
+  local w; w=$(client_window)
+  [ -n "$w" ] && xdotool windowfocus --sync "$w" 2>/dev/null || true
+  xdotool key --clearmodifiers "$1"
+}
+
+wait_client 'game version 26.3 -> hook table client-26.3' 180
+wait_client 'client started; hello from arbor' 300
+wait_for 'ArborDev joined the game' 300
+wait_for 'Hi there, ArborDev (permission level 0' 30
+wait_client 'HUD text drawn' 120
+wait_client '\[CHAT\] Hi there, ArborDev! This server runs arbor.' 60
+sleep 3
+client_shot 01-in-world
+if [ -n "${ARBOR_CLIENT_STEPS:-}" ]; then source "$ARBOR_CLIENT_STEPS"; fi
+
+kill "$CLIENT_PID" 2>/dev/null || true
+for _ in $(seq 1 30); do kill -0 "$CLIENT_PID" 2>/dev/null || break; sleep 1; done
+kill -9 "$CLIENT_PID" 2>/dev/null || true
+CLIENT_PID=""
+wait_for 'ArborDev left the game' 30
+stop_server 'server stopping after'
+grep -E '\[arbor' "$CLIENT_LOG" | grep -v hooked | head -20
+echo "client check: PASS"

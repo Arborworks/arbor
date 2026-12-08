@@ -14,11 +14,14 @@
 #   MC_CLIENT_LIBS       $ARBOR_DL/client/libs/*.jar             (optional)
 # EULA: the server only starts if eula=true is in $ARBOR_EULA_FILE (the owner's accepted file,
 # default /root/scratch/arbor-server/eula.txt) or ARBOR_ACCEPT_EULA=true is set.
-# ARBOR_SKIP_SERVER=1 stops after the offline checks.
+# ARBOR_SKIP_SERVER=1 stops after the offline checks. Then the REAL client (scripts/run-test-client.sh,
+# Xvfb + software OpenGL, offline user ArborDev) runs if its natives and assets were fetched
+# (scripts/fetch-client-files.py); ARBOR_SKIP_CLIENT=1 skips it.
 set -euo pipefail
 cd "$(dirname "$0")"
 : "${JAVA_HOME:?set JAVA_HOME to a JDK 25}"
 DL="${ARBOR_DL:-/root/scratch/arbor-dl}"
+export ARBOR_DL="$DL"
 VERSION="${ARBOR_GAME_VERSION:-26.3}"
 export MC_SERVER_JAR="${MC_SERVER_JAR:-$DL/jar/server.jar}"
 export MC_SERVER_INNER_JAR="${MC_SERVER_INNER_JAR:-$DL/inner/META-INF/versions/$VERSION/server-$VERSION.jar}"
@@ -49,5 +52,12 @@ trap 'rm -rf "$WORK"' EXIT
 EULA_FILE="${ARBOR_EULA_FILE:-/root/scratch/arbor-server/eula.txt}"
 if grep -qs '^eula=true' "$EULA_FILE"; then cp "$EULA_FILE" "$WORK/eula.txt"; fi
 ARBOR_SERVER_DIR="$WORK" ARBOR_JOIN_BOT=1 scripts/run-test-server.sh
+
+if [ "${ARBOR_SKIP_CLIENT:-}" != 1 ] && ls "$DL"/client/libs/*natives-linux*.jar >/dev/null 2>&1 && [ -d "$DL/assets/indexes" ]; then
+  step "real $VERSION client on a virtual display, joined to a fresh test server"
+  scripts/run-test-client.sh
+else
+  step "real client skipped (ARBOR_SKIP_CLIENT=1, or no natives/assets: python3 -I scripts/fetch-client-files.py)"
+fi
 
 step "check.sh: PASS"
