@@ -183,6 +183,10 @@ next to `mods/`, written through a temporary file and an atomic rename.
 | `client_tick` | `net.minecraft.client.Minecraft` | `tick()V` | method entry | `this` |
 | `client_stopping` | `net.minecraft.client.Minecraft` | `stop()V` | method entry | `this` |
 | `hud_text` | `net.minecraft.client.gui.Hud` | `extractRenderState(GuiGraphicsExtractor, DeltaTracker)V` | before its `invokevirtual extractChat` | `this` and local 1 (`GuiGraphicsExtractor`) |
+| `title_screen_built` (internal) | `net.minecraft.client.gui.screens.TitleScreen` | `init()V` | before every `return` (a second hook on the method that has `title_screen`) | `this` |
+| `pause_screen_built` (internal) | `net.minecraft.client.gui.screens.PauseScreen` | `init()V` (protected) | before every `return` | `this` |
+| `join_world` | `net.minecraft.client.multiplayer.ClientPacketListener` | `handleLogin(ClientboundLoginPacket)V` | before its `return` | `this` (the agent passes the `Minecraft` it already knows) |
+| `leave_world` | `net.minecraft.client.Minecraft` | `disconnect(Screen, boolean, boolean)V` | method entry | `this` |
 | `client_options` (internal) | `net.minecraft.client.Options` | `<init>(Minecraft, File)V` | before its one `invokevirtual load()V` (the last call of the constructor) | `this` (the `Options` being built) |
 | `client_language` (internal) | `net.minecraft.client.resources.language.ClientLanguage` | `<init>(Map, boolean)V` (private) | before its `return` | `this` |
 
@@ -210,6 +214,16 @@ client's libraries (e.g. authlib) for hierarchy lookups: pass them as `MC_CLIENT
 `DedicatedServer` overrides `tickServer` and `stopServer` and calls `super` unconditionally near the
 start of each, so the entry hooks fire once. `DedicatedPlayerList` extends `PlayerList` and does not
 override `placeNewPlayer`.
+
+#### HUD drawing beyond text (`HudCanvas`)
+
+`GuiGraphicsExtractor` (javap, 26.3): `fill(int x0, int y0, int x1, int y1, int color)` (ARGB; the
+`RenderPipeline` overloads are not used), `pose()` returning the JOML `Matrix3x2fStack`
+(`pushMatrix()`, `popMatrix()` declared on the stack class, `scale(float, float)` inherited from
+`Matrix3x2f`) and `Font.width(String)`. Scaled text pushes the pose, scales by `s`, draws at `x/s, y/s`
+and pops, the way the game's own scaled text does. `HudCanvas.Anchor` placement (top-left/right,
+bottom-left/right, center, with margins) is pure arithmetic on `guiWidth()`/`guiHeight()` and the text
+size, in the API (default methods), so it needs no further game names.
 
 ### Client keys (`ClientEvents.registerKey`)
 
@@ -261,7 +275,48 @@ then restores a rebound key from options.txt, and `save()` writes it back, with 
   `java.lang.reflect.Proxy` (a single method `onPress(Button)`), through the protected
   `Screen.addRenderableWidget`. Escape closes it (the game's own `Screen.keyPressed`). All of these names
   are checked by `TransformCheck client` ("client API reflection names").
-- Offline proof: `TransformCheck client` runs the real transformer on `Options.<init>` and
+
+### Mods screen, Mods button, config screens, join/leave (lane I)
+
+- The Mods button: `TitleScreen.init()V` and `PauseScreen.init()V` (protected, called by the final
+  `Screen.init(int, int)` after `clearWidgets()` on every open and resize) build the vanilla widgets; a hook
+  before each method's `return` runs after they exist, and the agent adds one plain `Button`
+  (`Button.builder(Component, OnPress).bounds(x, y, w, h).build()` through `Screen.addRenderableWidget`, the
+  same path as mod screen buttons) at GUI (4, 4), 60x20, top-left. Neither screen has a widget there at the
+  harness size (854x480, GUI scale 2): the title screen's menu starts at `height / 4 + 48`, the pause menu's
+  title is centered; checked by screenshot (`scripts/client-steps-mods-screen.sh`). The pause screen only
+  builds its menu when `PauseScreen.showsPauseMenu()` is true; the button is skipped otherwise.
+- The Mods screen is an ordinary `ModScreen` built on each open: client mods (id, version, name; the version
+  is `ArborMod.version()` or the jar manifest's `Implementation-Version`), the server's mods (the list of its
+  `arbor/hello` payload, see Network; "not connected to an Arbor server" otherwise) and a "Configure" button
+  per mod that called `ClientEvents.registerConfigScreen`.
+- Closing a mod screen returns to the screen that was open when it was opened (`Gui.screen()` before
+  `Gui.setScreen`), so Done goes back to the pause menu or title screen, Close on a config screen back to the
+  Mods list; Escape still closes to the game (the game's own `Screen.keyPressed`).
+- `join_world`: `ClientPacketListener.handleLogin(ClientboundLoginPacket)V` builds the `ClientLevel`, calls
+  `Minecraft.setLevel`, creates the `LocalPlayer` and at its end finishes the join; the hook is before its
+  `return`. It also runs when the server restarts the session (`handleConfigurationStart` ->
+  configuration -> login again), without a leave in between; dimension changes go through `handleRespawn`
+  and do not fire it.
+- `leave_world`: `Minecraft.disconnect(Screen, boolean, boolean)V` is the teardown every disconnect ends in
+  (`disconnectFromWorld` from the pause menu's Disconnect, `disconnectWithSavingScreen` from the death screen,
+  `ClientCommonPacketListenerImpl.onDisconnect` for kicks and lost connections, via the two-argument
+  overload). `Minecraft.clearClientLevel(Screen)` was tried first and is NOT it: javap shows its only caller
+  is `ClientPacketListener.handleConfigurationStart`, and a real run did not fire it on Disconnect. Since
+  `disconnect` also runs with no world (the connect screen's cancel), the agent fires the event only after a
+  `join_world`.
+- Offline proof: `TransformCheck client` runs the real transformer on every hook above and the verifier on
+  the result; its reflected-name list gained `PauseScreen.showsPauseMenu`, `GuiGraphicsExtractor.fill/pose/
+  guiWidth/guiHeight`, `Matrix3x2fStack.pushMatrix/popMatrix` and `Matrix3x2f.scale`. `DispatchSmokeTest`
+  checks the anchor arithmetic, the scaled-text call sequence, join/leave, the mod info lines and the
+  example config screen against stand-ins.
+- Real-client proof: `scripts/client-steps-mods-screen.sh` (run by check.sh after the keys steps through
+  `scripts/client-steps-all.sh`): HUD anchors screenshot, pause menu with the Mods button, the Mods screen with
+  the server's mod, Configure -> the example config screen -> Close -> Done -> pause menu, Disconnect ->
+  `left the world or server` -> multiplayer list -> Back -> title screen with its Mods button -> Mods screen
+  without a server. Screenshots `20-` to `27-`.
+
+- Offline proof (keys): `TransformCheck client` runs the real transformer on `Options.<init>` and
   `ClientLanguage.<init>`, runs the JDK verifier on the generated `ArborModScreen` against the real client jar,
   and checks every reflected name exists with the expected descriptor. `DispatchSmokeTest` runs the key,
   language, chat and action-bar paths against stand-in classes with the game's names (`test/src-fakes`).

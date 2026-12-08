@@ -22,7 +22,8 @@ agent reads the game version and only hooks versions it knows (26.4 gets its own
   output and simple mod screens, proven offline against the real 26.3 client jar (transform +
   verifier, and dispatch) **and on the real 26.3 client**: `./check.sh` launches it on a virtual
   display (Xvfb, Mesa software OpenGL), joins it to the test server and waits for the proof lines;
-  `scripts/client-steps-keys-screens.sh` drives keys, the mod screen and rebinding with xdotool.
+  `scripts/client-steps-keys-screens.sh` drives keys, the mod screen and rebinding with xdotool, and
+  `scripts/client-steps-mods-screen.sh` the Mods button and screen, config screens, HUD anchors and join/leave events.
 - Virtual items (design A0, [docs/design-registries.md](docs/design-registries.md)): a mod defines an item backed by a vanilla stand-in item (name, lore, `item_model`, stack size) and gives it to players; nothing is registered, a vanilla client holds it, and a world stays valid without the mod. Proven on a real server including mod removal ([phase 0 findings](docs/registries-phase0.md)). Virtual blocks are next.
 
 - Showcase, all of it at once on the real client and server (`scripts/client-steps-keys-screens.sh`):
@@ -54,7 +55,7 @@ flowchart LR
 | Side | Events (`context.events()` / `context.clientEvents()`) |
 |------|--------|
 | Server | `onServerStarted`, `onTick`, `onPlayerJoin`, `onPlayerLeave`, `onServerStopping`, `onBlockUse`, `onBlockBreak`, `onChat`; cancellable: `onBeforeBlockBreak`, `onBeforeBlockPlace`, `onBeforeChat` |
-| Client | `onClientStarted`, `onTitleScreen`, `onClientTick`, `onClientStopping`, `onHudText`, `registerKey` (plus `Client.showMessage/showActionBar/openScreen/closeScreen`) |
+| Client | `onClientStarted`, `onTitleScreen`, `onClientTick`, `onClientStopping`, `onHudText`, `onJoinWorld`, `onLeaveWorld`, `registerKey`, `registerConfigScreen` (plus `Client.showMessage/showActionBar/openScreen/openModsScreen/closeScreen`) |
 
 Cancelling (`event.cancel()`) makes the game take its own refusal path: a kept block is resent to
 the client, a refused placement keeps the item, a dropped chat message reaches nobody
@@ -106,6 +107,21 @@ String mark = mine.get("mark", "none");
 HUD: `context.clientEvents().onHudText(hud -> hud.text("hello", 4, 4, 0xFFFFFF))` draws a line every
 frame while the HUD is visible (below chat and the player list).
 
+HUD anchors, panels and scale: `hud.anchoredLabel("PING 20", Anchor.TOP_RIGHT, 4, 4, 0xFFFF55, true, 1f, 0xA0000000, 2)`
+draws text on a translucent panel pinned to a corner (offsets are margins from the edge; `CENTER` is
+offset from the middle), `anchoredText`, `fill(x, y, w, h, color)`, `text(..., shadow, scale)`, `textWidth`
+and `anchorX/anchorY` are there for custom layouts. All in GUI pixels, no game types.
+
+The Mods screen: a **Mods** button (top-left of the title screen and of the pause menu) opens a screen listing
+the client mods (id, version, name; `ArborMod.name()`/`version()` or the jar manifest's version) and, when
+connected to an Arbor server, the server's mods, with a **Configure** button for every mod that called
+`events.registerConfigScreen(() -> ModScreen...)`. `onJoinWorld` / `onLeaveWorld` fire when the client enters
+or leaves a world or server, so a mod can reset its state.
+
+![The Mods screen opened from the pause menu](docs/media/client-mods-screen.png)
+
+![HUD anchors: panels in the corners and a scaled label in the middle](docs/media/client-hud-anchors.png)
+
 Keys, chat and screens (client):
 
 ```java
@@ -149,7 +165,7 @@ bot: back at the saved spot at 3.5, -60.0, -6.5
 | `agent/src` | Agent entry (side and version detection), mod loader, config, data, scheduler, commands, event bus, hook tables, game access (Java 21+) |
 | `agent/src25` | `HookTransformer` (`java.lang.classfile`, Java 25) |
 | `example-mod/` | `hello-arbor` (server): uses every server feature: logs every event, `/hello [name]`, operator-only `/poke <player> [times]`, `/mark` + `/back` (per-player data, teleport across dimensions, refuses a blocked spot), keeps blocks at or below `protect-at-or-below-y`, refuses placements at or above `deny-place-at-or-above-y`, drops chat containing `blocked-word`, a start counter in server data, scheduled welcome message + action bar + title, a self-cancelling repeating task |
-| `example-client-mod/` | `hello-arbor-client`: logs client started, title screen, every 200 client ticks, stop; HUD text top-left; keys J (chat + action bar) and K (a mod screen with text and buttons) |
+| `example-client-mod/` | `hello-arbor-client`: logs client started, title screen, every 200 client ticks, stop; HUD text top-left plus anchored labels in the other corners and the middle, a config screen reachable from the Mods screen, join/leave log lines; keys J (chat + action bar) and K (a mod screen with text and buttons) |
 | `mods/playtest-probe/` | `playtest-probe`: a [playtester](https://github.com/Preponderous-Software/playtester) probe (API only); off unless `-Darbor.playtest.out=DIR` |
 | `tests/playtest/` | playtester profile (`profile.json`, `profile.md`) and `launch.sh` that starts the server with its own window and the bot |
 | `tests/mods/` | six tiny test mods (a service provider and consumer, one that throws in `onLoad`, one that throws in a listener/command/task, one with a missing dependency, one that needs a newer Arbor); `check.sh` loads them next to `hello-arbor` in the real server run |
