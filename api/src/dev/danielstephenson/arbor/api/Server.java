@@ -35,6 +35,14 @@ public interface Server {
     /** The scoreboard sidebar every player sees. */
     Sidebar sidebar();
 
+    /** How many players are online now. */
+    default int playersOnline() {
+        return players().size();
+    }
+
+    /** Ticks per second, tick time, player counts and uptime (see {@link ServerStats}). */
+    ServerStats stats();
+
     /** The game object, for mods that accept a dependency on one game version. */
     Object handle();
 }

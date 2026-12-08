@@ -23,6 +23,9 @@ import dev.danielstephenson.arbor.api.ItemUseEvent;
 import dev.danielstephenson.arbor.api.PlayerDeath;
 import dev.danielstephenson.arbor.api.Player;
 import dev.danielstephenson.arbor.api.Server;
+import dev.danielstephenson.arbor.api.AdvancementEarned;
+import dev.danielstephenson.arbor.api.ServerStats;
+import dev.danielstephenson.arbor.api.WorldSaved;
 import dev.danielstephenson.arbor.bridge.ArborBridge;
 import java.util.List;
 import java.util.Map;
@@ -55,6 +58,8 @@ final class EventBus implements ArborBridge.Sink {
     private final PlayerMoves moves = new PlayerMoves();
     private boolean moveCheckFailed;
     private volatile long serverTicks;
+    private volatile boolean stopping;
+    private volatile long startedNanos;
     private volatile long clientTicks;
     private volatile boolean inWorld;
     private final ClientKeys keys = new ClientKeys();
@@ -87,6 +92,9 @@ final class EventBus implements ArborBridge.Sink {
         converters.put(HookPoint.PLAYER_MOVED, (a, b) -> b);
         converters.put(HookPoint.BEFORE_CONTAINER_OPEN, Facades::beforeContainerOpen);
         converters.put(HookPoint.CONTAINER_OPEN, Facades::containerOpen);
+        converters.put(HookPoint.WORLD_SAVED, (a, b) -> new WorldSaved(stopping));
+        converters.put(HookPoint.ADVANCEMENT, ServerReach::advancement);
+        converters.put(HookPoint.SERVER_EMPTY, (a, b) -> server);
         converters.put(HookPoint.HUD_TEXT, Facades::hud);
         converters.put(HookPoint.CLIENT_STARTED, (a, b) -> client.client(a));
         converters.put(HookPoint.TITLE_SCREEN, (a, b) -> client.client(a));
@@ -137,6 +145,9 @@ final class EventBus implements ArborBridge.Sink {
                 add(HookPoint.BEFORE_CONTAINER_OPEN, modId, l);
             }
             @Override public void onContainerOpen(Consumer<ContainerOpen> l) { add(HookPoint.CONTAINER_OPEN, modId, l); }
+            @Override public void onWorldSaved(Consumer<WorldSaved> l) { add(HookPoint.WORLD_SAVED, modId, l); }
+            @Override public void onAdvancement(Consumer<AdvancementEarned> l) { add(HookPoint.ADVANCEMENT, modId, l); }
+            @Override public void onServerEmpty(Consumer<Server> l) { add(HookPoint.SERVER_EMPTY, modId, l); }
         };
     }
 
@@ -184,9 +195,14 @@ final class EventBus implements ArborBridge.Sink {
     /** Runs the listeners; returns the facade they saw, or null if nobody listened. */
     private Object dispatch(String event, Object a, Object b) {
         switch (event) {
-            case HookPoint.SERVER_STARTED -> gameServer = a;
+            case HookPoint.SERVER_STARTED -> {
+                gameServer = a;
+                startedNanos = System.nanoTime();
+            }
+            case HookPoint.WORLD_SAVED -> gameServer = a;
             case HookPoint.SERVER_STOPPING -> {
                 gameServer = a;
+                stopping = true;
                 clearSidebar();
             }
             case HookPoint.SERVER_TICK -> {
@@ -235,6 +251,7 @@ final class EventBus implements ArborBridge.Sink {
             case HookPoint.PLAYER_LEFT -> {
                 network.playerLeft(a);
                 playerGone(a);
+                checkEmpty();
             }
             case HookPoint.PLAYER_RESPAWN -> respawned(a, b);
             case HookPoint.BEFORE_CONTAINER_OPEN -> Facades.OPENING.set(b);
@@ -288,6 +305,27 @@ final class EventBus implements ArborBridge.Sink {
             }
         }
         return value;
+    }
+
+    /** The player leaving is still in the list now; one tick later the list says whether anybody is left. */
+    private void checkEmpty() {
+        List<Listener> ls = listeners.get(HookPoint.SERVER_EMPTY);
+        Object s = gameServer;
+        if (ls == null || ls.isEmpty() || s == null || stopping) {
+            return;
+        }
+        try {
+            if (GameAccess.players(s).size() > 1) {
+                return;
+            }
+            scheduler.forMod("arbor").runLater(1, () -> {
+                if (!stopping && GameAccess.players(s).isEmpty()) {
+                    dispatch(HookPoint.SERVER_EMPTY, s, null);
+                }
+            });
+        } catch (RuntimeException e) {
+            System.err.println("[arbor] empty-server check failed: " + e);
+        }
     }
 
     /** The sidebar objective must not be saved with the world. */
@@ -403,6 +441,7 @@ final class EventBus implements ArborBridge.Sink {
             GameAccess.broadcast(s, message);
         }
 
+        @Override public ServerStats stats() { return ServerReach.stats(gameServer, startedNanos); }
         @Override public BossBar bossBar(String id) { return bossBars.bar(id); }
         @Override public Sidebar sidebar() { return sidebar; }
 

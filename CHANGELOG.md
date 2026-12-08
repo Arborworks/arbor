@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Server hooks for dsh-link:** `events.onWorldSaved` (once per full save: autosave, `/save-all`, the save on stop
+  with `shutdown() == true`), `events.onAdvancement` (player, advancement id, title; once when it becomes done),
+  `events.onServerEmpty` (the last player left; not during shutdown), `server.stats()` (`ServerStats`: tps over 20
+  ticks, mspt, players online/max, uptime seconds) and `server.playersOnline()`. The example mod logs each;
+  `check.sh` proves them on a real server. `check.sh` also adds gson and DataFixerUpper to the verifier libs.
 - Ready for a public repo: CONTRIBUTING.md (clean room, running `check.sh` with your own game files and EULA
   file, save safety), the Arborworks logo (CC0) in the README, and no links to private tooling.
 - **Registered items are experimental:** a mod opts in with `experimental=registries` in
