@@ -123,11 +123,14 @@ cd "$GAME"
 # bare value: the shell passes it as one argument, like the launcher does). Paths with spaces are fine.
 AGENT_ARG=$(python3 -I "$REPO/dist/arbor-launcher-args.py" --raw "$REPO/build/jars" --game-dir "$GAME" 2>/dev/null)
 [ "$AGENT_ARG" = "-javaagent:$ARBOR_AGENT=$GAME/mods" ] || { echo "unexpected agent argument: $AGENT_ARG" >&2; exit 1; }
+# ARBOR_CLIENT_VANILLA=1: the plain game, no agent (what a vanilla client does with registered content).
+AGENT_ARGS=("$AGENT_ARG")
+[ "${ARBOR_CLIENT_VANILLA:-}" != 1 ] || AGENT_ARGS=()
 "$JAVA_HOME/bin/java" -Xmx3G -XX:StackShadowPages=32 --enable-native-access=ALL-UNNAMED \
   --add-exports java.base/jdk.internal.misc=ALL-UNNAMED \
   -Dorg.lwjgl.system.SharedLibraryExtractPath="$GAME/natives" -Djna.tmpdir="$GAME/natives/jna" \
   -Dio.netty.native.workdir="$GAME/natives/netty" \
-  "$AGENT_ARG" -cp "$CP" net.minecraft.client.main.Main \
+  "${AGENT_ARGS[@]}" -cp "$CP" net.minecraft.client.main.Main \
   --username ArborDev --uuid "$UUID" --accessToken 0 --version 26.3 --versionType release \
   --gameDir "$GAME" --assetsDir "$DL/assets" --assetIndex "$ASSET_INDEX" \
   --width 854 --height 480 --quickPlayMultiplayer "127.0.0.1:$PORT" > "$GAME/client.log" 2>&1 &
@@ -152,6 +155,17 @@ client_key() { # xdotool key name, sent to the client window
   xdotool key --clearmodifiers "$1"
 }
 
+if [ "${ARBOR_CLIENT_VANILLA:-}" = 1 ]; then
+  # No agent on the client: only the server side can be waited for. The steps script decides what to expect.
+  if [ -n "${ARBOR_CLIENT_STEPS:-}" ]; then source "$ARBOR_CLIENT_STEPS"; fi
+  kill "$CLIENT_PID" 2>/dev/null || true
+  for _ in $(seq 1 30); do kill -0 "$CLIENT_PID" 2>/dev/null || break; sleep 1; done
+  kill -9 "$CLIENT_PID" 2>/dev/null || true
+  CLIENT_PID=""
+  stop_server 'server stopping after'
+  echo "client check (vanilla client): done"
+  exit 0
+fi
 wait_client 'game version 26.3 -> hook table client-26.3' 180
 wait_client 'client started; hello from arbor' 300
 wait_for 'ArborDev joined the game' 300
