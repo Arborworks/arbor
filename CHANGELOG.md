@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Registered blocks (EXPERIMENTAL, phase 0 measured):** `content().registerBlock(id, BlockSpec)` (needs
+  `experimental=registries`) adds a real block with one state, appended after the 35723 vanilla states, plus a
+  block item, in the same `registries_open` window as registered items, on server and Arbor client. Measured on the
+  real 26.3 server: with the mod removed the plain game loads the world, logs one `Recoverable errors when loading
+  section` ERROR per affected section and turns **only the unknown block into air** (neighbours, containers and
+  terrain kept); the next save makes that permanent. A vanilla client is disconnected (decode error on the block
+  update). `docs/registries-phase0.md`, "Phase 0 for blocks". No block entities, shapes or sounds; no loot table.
 - **Registered items are experimental:** a mod opts in with `experimental=registries` in
   `arbor-mod.properties` (otherwise `registerItem` throws), and every registration logs that removing the mod
   later deletes those items from worlds.

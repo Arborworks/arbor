@@ -1,6 +1,8 @@
 package dev.danielstephenson.arbor.agent;
 
 import dev.danielstephenson.arbor.api.Content;
+import dev.danielstephenson.arbor.api.BlockHandle;
+import dev.danielstephenson.arbor.api.BlockSpec;
 import dev.danielstephenson.arbor.api.ItemHandle;
 import dev.danielstephenson.arbor.api.ItemSpec;
 import dev.danielstephenson.arbor.api.ModLogger;
@@ -28,6 +30,7 @@ final class VirtualItems implements Content {
     private final ModLogger log;
     private final RegisteredItems registered;
     private final boolean registriesAllowed;
+    private final RegisteredBlocks registeredBlocks;
 
     /** The descriptor opt-in ({@code experimental=registries}) that registerItem needs. */
     static final String EXPERIMENTAL_REGISTRIES = "registries";
@@ -37,6 +40,12 @@ final class VirtualItems implements Content {
     }
 
     VirtualItems(String modId, Registry registry, ModLogger log, RegisteredItems registered, boolean registriesAllowed) {
+        this(modId, registry, log, registered, new RegisteredBlocks(), registriesAllowed);
+    }
+
+    VirtualItems(String modId, Registry registry, ModLogger log, RegisteredItems registered,
+                 RegisteredBlocks registeredBlocks, boolean registriesAllowed) {
+        this.registeredBlocks = registeredBlocks;
         this.modId = modId;
         this.registry = registry;
         this.log = log;
@@ -85,6 +94,36 @@ final class VirtualItems implements Content {
         };
         registered.add(id, spec, handle);
         return handle;
+    }
+
+    @Override
+    public BlockHandle registerBlock(String id, BlockSpec spec) {
+        int colon = id == null ? -1 : id.indexOf(':');
+        if (colon < 0 || !id.substring(0, colon).equals(modId) || !NAME.matcher(id.substring(colon + 1)).matches()) {
+            throw new IllegalArgumentException("block id must be \"" + modId + ":<name>\" (lowercase a-z 0-9 _ - . /): " + id);
+        }
+        if (spec == null) {
+            throw new IllegalArgumentException("block spec is null");
+        }
+        if (!registriesAllowed) {
+            throw new IllegalStateException("registerBlock is experimental: add experimental=" + EXPERIMENTAL_REGISTRIES
+                    + " to " + ModDescriptor.FILE + " (and read docs/hooks.md, \"Registered blocks\": removing the mod later"
+                    + " replaces these blocks in worlds)");
+        }
+        log.warn("EXPERIMENTAL registered block " + id + ": if mod " + modId + " is removed later, the plain game"
+                + " cannot read " + id + " and replaces it (see docs/registries-phase0.md, \"Phase 0 for blocks\")");
+        BlockHandle handle = new BlockHandle() {
+            @Override public String id() { return id; }
+            @Override public BlockSpec spec() { return spec; }
+            @Override public String toString() { return id; }
+        };
+        registeredBlocks.add(id, spec, handle);
+        return handle;
+    }
+
+    @Override
+    public List<String> registeredBlockIds() {
+        return registeredBlocks.ids();
     }
 
     @Override

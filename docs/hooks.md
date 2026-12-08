@@ -457,3 +457,18 @@ ResourceKey, Object)`, `MappedRegistry.getId`, `ClientLanguage.storage` (item na
 remove a player who lacks the same items; `-Darbor.registry.grace-ticks=N` sets the wait (default 100, `<= 0` off),
 removal is `ServerGamePacketListenerImpl.disconnect(Component)` (public, inherited from
 `ServerCommonPacketListenerImpl`). Findings and runs: `docs/registries-phase0.md`, "Phase 2-4".
+
+## Registered blocks (EXPERIMENTAL)
+
+Same opt-in (`experimental=registries`) and window as registered items. `context.content().registerBlock(id, BlockSpec)`
+in `onLoad`; at `registries_open`, after the items and in sorted id order, the agent: builds `BlockBehaviour$Properties.of()`
+then `setId(ResourceKey)` and `strength(float, float)`; `new Block(Properties)` (its constructor needs the unfrozen
+registry, like `Item`); `Registry.register(BuiltInRegistries.BLOCK, key, block)`; then repeats the last step of the
+`Blocks` static initializer for its own block, `Block.BLOCK_STATE_REGISTRY.add(state)` and `BlockState.initCache()` for
+each of `block.getStateDefinition().getPossibleStates()` (first mod state id = 35723, the vanilla state count); then
+registers `new BlockItem(block, new Item$Properties().setId(itemKey).useBlockDescriptionPrefix())` under the same id
+and calls `registerBlocks(Item.BY_BLOCK, item)` as the game does for its own block items. The `arbor/registry` list
+gains a `block <id>` entry per block. All names from `javap` on the 26.3 server jar (the client has the same classes).
+**Removing the mod:** the plain game loads the world and replaces only the unknown block with air; see
+`docs/registries-phase0.md`, "Phase 0 for blocks". Not supported: block entities, custom shapes or sounds, loot
+tables (the block drops nothing), tags, recipes.

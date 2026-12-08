@@ -1,6 +1,6 @@
 # Design: registries, blocks and items (Minecraft Java Edition 26.3)
 
-Status: design; **phase 0 for items done, phase 1a (A0 virtual items) implemented, and registered items (A1, items only, server and client) implemented and proven in lane R** (`docs/registries-phase0.md`, "Phase 2-4"; blocks analysis only) (`docs/registries-phase0.md`; blocks, 1b onward and the rest of phase 0 are not started). Target: the official, unmodified 26.3 jars loaded
+Status: design; **phase 0 for items done, phase 1a (A0 virtual items) implemented, and registered items (A1, items only, server and client) implemented and proven in lane R** (`docs/registries-phase0.md`, "Phase 2-4"; blocks: experimental prototype, phase 0 measured) (`docs/registries-phase0.md`; blocks, 1b onward and the rest of phase 0 are not started). Target: the official, unmodified 26.3 jars loaded
 through the Arbor agent (`docs/hooks.md`). Game claims were checked with `javap` on the 26.3 jars
 unless marked **UNVERIFIED**. Class and method names only; no game code. Section 10 lists sources.
 
@@ -213,7 +213,7 @@ from a mod jar: needs a pack source added at load time; the hook (`PackRepositor
   through `BuiltInRegistries.BLOCK` `byNameCodec` (`referenceHolderWithLifecycle`), which reports an
   unknown key as an **error**; the `air` default applies to `getValue`, not to that codec. So an
   unknown block name is a decode failure for the section. `block_ticks` / `fluid_ticks` use
-  `byNameCodec` too. **UNVERIFIED:** what the chunk loader then does (skip, regenerate, crash).
+  `byNameCodec` too. **Measured (lane C, `docs/registries-phase0.md` "Phase 0 for blocks"):** the section is still read; the unknown entry becomes the default block (air), one ERROR line per section, nothing regenerated, other blocks and block entities kept; the next save makes the loss permanent.
 - Items: `Item.CODEC` is `holderByNameCodec()` plus `validate`; an unknown name fails the stack
   codec. **UNVERIFIED:** how containers and player data treat one failed stack.
 - Saves are by name, not numeric id. Numeric ids exist only on the wire.
