@@ -73,7 +73,7 @@ wait_for 'Gave 3 \[item.hello-registry.gem\] to ArborBot' 30
 echo 'give ArborBot hello-registry:gem[custom_name="Named",custom_data={mine:1b}] 2' >&3
 echo 'item replace entity ArborBot enderchest.0 with hello-registry:gem 4' >&3
 echo 'setblock 0 -60 16 minecraft:shulker_box{Items:[{Slot:0,id:"hello-registry:gem",count:6}]}' >&3
-echo 'summon minecraft:item_frame 10 -60 10 {Item:{id:"hello-registry:gem",count:1},Tags:["gemframe"],Facing:1b,block_pos:[I;10,-60,10]}' >&3
+echo 'summon minecraft:item_frame 12 -60 12 {Item:{id:"hello-registry:gem",count:1},Tags:["gemframe"],Facing:1b,block_pos:[I;12,-60,12]}' >&3
 echo "give ArborBot minecraft:stone 7" >&3
 echo 'setblock 0 -60 0 minecraft:chest{Items:[{Slot:0,id:"hello-registry:gem",count:2},{Slot:1,id:"minecraft:gold_ingot",count:4},{Slot:2,id:"minecraft:shulker_box",count:1,components:{"minecraft:container":[{slot:0,item:{id:"hello-registry:gem",count:5}}]}}]}' >&3
 echo 'setblock 8 -60 8 minecraft:barrel{Items:[{Slot:0,id:"hello-registry:gem",count:1}]}' >&3
