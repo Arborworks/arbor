@@ -369,7 +369,7 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   echo "advancement grant ArborBot only minecraft:story/mine_stone" >&3
   for _ in $(seq 1 30); do [ "$(grep -c 'earned advancement minecraft:story/mine_stone' "$LOG")" = 2 ] && break; sleep 1; done
   [ "$(grep -c 'earned advancement minecraft:story/mine_stone' "$LOG")" = 2 ] || { echo "the re-earned advancement did not fire once more" >&2; exit 1; }
-  echo "proof: advancement event with id and title, once per completion: $(grep -m1 'earned advancement' "$LOG" | sed 's/^.*\] //')"
+  echo "proof: advancement event with id and title, once per completion: $(grep -m1 'earned advancement minecraft:story' "$LOG" | sed 's/^.*\] //')"
   echo "save-all flush" >&3
   wait_for 'world saved (shutdown: false)' 60
   echo "proof: world saved event after /save-all flush: $(grep -m1 'world saved' "$LOG" | sed 's/^.*\] //')"
