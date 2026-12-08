@@ -62,6 +62,7 @@ final class EventBus implements ArborBridge.Sink {
     private final ClientScreens screens = client.screens();
     private final ModRegistry modRegistry = new ModRegistry();
     private final RegisteredItems registeredItems = new RegisteredItems();
+    private final ItemStandIns standIns = new ItemStandIns(registeredItems);
     private final ModsMenu modsMenu = new ModsMenu(modRegistry, client, network::serverMods, network::serverHasArbor);
 
     EventBus(CommandRegistry commands) {
@@ -173,6 +174,27 @@ final class EventBus implements ArborBridge.Sink {
     @Override
     public void accept(String event, Object a, Object b) {
         dispatch(event, a, b);
+    }
+
+    /** Value events: stack codec wrappers and the stand-in constructor rewrite (see {@link ItemStandIns}). */
+    @Override
+    @SuppressWarnings("unchecked")
+    public Object transform(String event, Object a, Object b) {
+        switch (event) {
+            case HookPoint.ITEM_CODEC_HOLDER -> {
+                return standIns.wrapHolder((java.util.function.Function<Object, Object>) a);
+            }
+            case HookPoint.ITEM_CODEC_PATCH -> {
+                return standIns.wrapPatch((java.util.function.Function<Object, Object>) a);
+            }
+            case HookPoint.ITEM_CODEC_DECODE -> {
+                standIns.decode((Object[]) a);
+                return null;
+            }
+            default -> {
+                return null;
+            }
+        }
     }
 
     /** Cancellable events: every listener runs; true if any of them cancelled (even one that then threw). */

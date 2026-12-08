@@ -17,6 +17,7 @@ import java.lang.classfile.Label;
 import java.lang.classfile.MethodModel;
 import java.lang.classfile.MethodTransform;
 import java.lang.classfile.Opcode;
+import java.lang.classfile.instruction.InvokeDynamicInstruction;
 import java.lang.classfile.instruction.InvokeInstruction;
 import java.lang.classfile.instruction.ReturnInstruction;
 import java.lang.constant.ClassDesc;
@@ -45,6 +46,9 @@ public final class HookTransformer implements ClassFileTransformer {
     private static final MethodTypeDesc CANCEL_AMOUNT =
             MethodTypeDesc.of(CD_boolean, CD_String, CD_Object, CD_Object, CD_float);
     private static final MethodTypeDesc FIRE_RESULT = MethodTypeDesc.of(CD_void, CD_Object, CD_String, CD_Object);
+    private static final ClassDesc FUNCTION = ClassDesc.of("java.util.function.Function");
+    private static final MethodTypeDesc WRAP = MethodTypeDesc.of(FUNCTION, FUNCTION, CD_String);
+    private static final MethodTypeDesc REWRITE = MethodTypeDesc.of(CD_Object.arrayType(), CD_String, CD_Object.arrayType());
     private static final MethodTypeDesc CANCEL = MethodTypeDesc.of(CD_boolean, CD_String, CD_Object, CD_Object);
 
     private final Map<String, List<HookPoint>> byOwner;
@@ -107,8 +111,16 @@ public final class HookTransformer implements ClassFileTransformer {
     private static CodeTransform codeFor(String className, List<HookPoint> hooks, ClassDesc returns,
                                          List<HookPoint> applied) {
         return new CodeTransform() {
+            private int indys;
+
             @Override
             public void atStart(CodeBuilder b) {
+                for (HookPoint hook : hooks) {
+                    if (hook.at() == HookPoint.At.REWRITE_ARGS) {
+                        rewriteArgs(b, hook);
+                        applied.add(hook);
+                    }
+                }
                 for (HookPoint hook : hooks) {
                     if (hook.at() == HookPoint.At.CANCEL_ENTRY || hook.at() == HookPoint.At.CANCEL_ENTRY_FLOAT
                             || hook.at() == HookPoint.At.CANCEL_ENTRY_SLOTS) {
@@ -156,8 +168,42 @@ public final class HookTransformer implements ClassFileTransformer {
                     }
                 }
                 b.with(e);
+                if (e instanceof InvokeDynamicInstruction) {
+                    int n = indys++;
+                    for (HookPoint hook : hooks) {
+                        if (hook.at() == HookPoint.At.WRAP_INDY && Integer.parseInt(hook.call().trim()) == n) {
+                            // the Function the invokedynamic pushed is on the stack: hand it over, keep the answer
+                            b.ldc(hook.event());
+                            b.invokestatic(BRIDGE, "wrapFunction", WRAP);
+                            applied.add(hook);
+                        }
+                    }
+                }
             }
         };
+    }
+
+    /** {@code args = ArborBridge.rewriteArgs(event, {slot values}); slot = (Type) args[i]; ...} */
+    private static void rewriteArgs(CodeBuilder b, HookPoint hook) {
+        String[] parts = hook.call().split(",");
+        b.ldc(hook.event());
+        b.loadConstant(parts.length);
+        b.anewarray(CD_Object);
+        for (int i = 0; i < parts.length; i++) {
+            b.dup();
+            b.loadConstant(i);
+            b.aload(Integer.parseInt(parts[i].substring(0, parts[i].indexOf(':')).trim()));
+            b.aastore();
+        }
+        b.invokestatic(BRIDGE, "rewriteArgs", REWRITE);
+        for (int i = 0; i < parts.length; i++) {
+            b.dup();
+            b.loadConstant(i);
+            b.aaload();
+            b.checkcast(ClassDesc.ofInternalName(parts[i].substring(parts[i].indexOf(':') + 1).trim()));
+            b.astore(Integer.parseInt(parts[i].substring(0, parts[i].indexOf(':')).trim()));
+        }
+        b.pop();
     }
 
     /** {@code call} is a method name on the hooked class, or {@code owner/internal/Name.method} for another class. */

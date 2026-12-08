@@ -23,6 +23,11 @@ final class RegisteredItems {
     private final Map<String, ItemSpec> pending = new TreeMap<>();
     private final Map<String, ItemHandle> handles = new TreeMap<>();
     private final Map<String, Object> items = new TreeMap<>();
+    // Stand-in saving (ItemStandIns): holder identity <-> id, filled in open()
+    private final Map<String, Object> holders = new TreeMap<>();
+    private final Map<String, Object> standHolders = new TreeMap<>();
+    private final Map<Object, String> idByHolder = new java.util.IdentityHashMap<>();
+    private final Map<Object, String> idByStandHolder = new java.util.IdentityHashMap<>();
     private volatile boolean open;
     private volatile boolean done;
 
@@ -62,7 +67,22 @@ final class RegisteredItems {
             Class<?> itemClass = Class.forName(P + "world.item.Item", false, game);
             Object itemRegistry = builtInRegistries.getField("ITEM").get(null);
             Object itemsKey = Class.forName(P + "core.registries.Registries", false, game).getField("ITEM").get(null);
+            // stand-ins are checked before anything is added: each must be a vanilla item
+            Map<String, Object> standInItems = new TreeMap<>();
             for (Map.Entry<String, ItemSpec> e : pending.entrySet()) {
+                Object standId = Reflect.call(identifier, "tryParse", e.getValue().standIn());
+                if (standId == null || !(Boolean) Reflect.call(itemRegistry, "containsKey", standId)
+                        || pending.containsKey(e.getValue().standIn())) {
+                    ModLoader.log("REFUSED registered item " + e.getKey() + ": standIn \"" + e.getValue().standIn()
+                            + "\" is not a vanilla item (it is what the item is saved as; not registered)");
+                    continue;
+                }
+                standInItems.put(e.getKey(), Reflect.call(itemRegistry, "getValue", standId));
+            }
+            for (Map.Entry<String, ItemSpec> e : pending.entrySet()) {
+                if (!standInItems.containsKey(e.getKey())) {
+                    continue;
+                }
                 Object id = Reflect.call(identifier, "tryParse", e.getKey());
                 Object key = Reflect.call(resourceKey, "create", itemsKey, id);
                 Object props = Reflect.create(properties);
@@ -73,12 +93,22 @@ final class RegisteredItems {
                 Object item = Reflect.create(itemClass, props);
                 Reflect.call(registryClass, "register", itemRegistry, key, item);
                 items.put(e.getKey(), item);
+                Object holder = Reflect.call(item, "builtInRegistryHolder");
+                holders.put(e.getKey(), holder);
+                idByHolder.put(holder, e.getKey());
+                Object standHolder = Reflect.call(standInItems.get(e.getKey()), "builtInRegistryHolder");
+                standHolders.put(e.getKey(), standHolder);
+                idByStandHolder.put(standHolder, e.getKey());
                 ModLoader.log("registered item " + e.getKey() + " (id "
                         + Reflect.call(itemRegistry, "getId", item) + ")");
             }
         } catch (ReflectiveOperationException | RuntimeException e) {
             // Fail open: no mod item, the game still starts; give() reports it.
             items.clear();
+            holders.clear();
+            standHolders.clear();
+            idByHolder.clear();
+            idByStandHolder.clear();
             ModLoader.log("could not register items (" + e + "); the game runs without them");
         } finally {
             done = true;
@@ -110,6 +140,37 @@ final class RegisteredItems {
         } catch (ReflectiveOperationException | RuntimeException e) {
             ModLoader.log("could not add item names to the language (the client shows raw keys): " + e);
         }
+    }
+
+    /** True once at least one item is really registered in this run. */
+    boolean hasItems() {
+        return !items.isEmpty();
+    }
+
+    /** The stand-in's holder if {@code holder} is a registered item's holder, else null. */
+    Object standInHolderFor(Object holder) {
+        String id = idByHolder.get(holder);
+        return id == null ? null : standHolders.get(id);
+    }
+
+    /** The registered id whose item has this holder, or null. */
+    String idOfHolder(Object holder) {
+        return idByHolder.get(holder);
+    }
+
+    /** Is this holder the stand-in of some registered item? */
+    boolean isStandInHolder(Object holder) {
+        return holder != null && idByStandHolder.containsKey(holder);
+    }
+
+    /** Is {@code holder} the stand-in that registered item {@code id} is saved as? */
+    boolean standsInFor(String id, Object holder) {
+        return standHolders.get(id) == holder;
+    }
+
+    /** The registered item's own holder, or null. */
+    Object holderOf(String id) {
+        return holders.get(id);
     }
 
     /** The registered {@code Item} object, or null (not registered, or the game refused it). */
