@@ -308,10 +308,11 @@ public final class DispatchSmokeTest {
         check(out.contains("client stopping after 200 ticks"), "client stopping");
         check(count(out, "[arbor/hello-arbor-client] joined a world or server") == 1, "join world event");
         check(count(out, "[arbor/hello-arbor-client] left the world or server") == 1, "leave world event");
-        check(modInfos.size() == 2 && modInfos.get(0).equals(new ModRegistry.Info("hello-arbor-client", "Hello Arbor (client)", "0.1"))
-                        && modInfos.get(1).line().equals("hello-arbor"),
+        // Load order is by dependency, then id; name and version come from each jar's arbor-mod.properties.
+        check(modInfos.size() == 2 && modInfos.get(0).equals(new ModRegistry.Info("hello-arbor", "Hello Arbor", "0.1.0"))
+                        && modInfos.get(1).equals(new ModRegistry.Info("hello-arbor-client", "Hello Arbor (client)", "0.1.0")),
                 "mod infos for the Mods screen: " + modInfos);
-        check(modInfos.get(0).line().equals("hello-arbor-client  v0.1  Hello Arbor (client)"), "mods screen line");
+        check(modInfos.get(1).line().equals("hello-arbor-client  v0.1.0  Hello Arbor (client)"), "mods screen line");
         check(configScreen != null && configScreen.get().title().equals("Hello Arbor settings")
                 && configScreen.get().buttons().size() == 2, "example config screen registered");
         check(Files.readString(clientConfig).contains("report-every-ticks=200"), "default config written");
