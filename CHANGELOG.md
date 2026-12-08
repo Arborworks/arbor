@@ -12,6 +12,10 @@
   only (new hook kinds `WRAP_INDY`, `REWRITE_ARGS`; `ArborBridge.wrapFunction`/`rewriteArgs`); the network
   codecs are untouched. Not covered: per-player statistics and advancement data keyed by item id. See
   docs/hooks.md "Lossless registered items".
+- **Login-phase registry gate:** a client that lacks the server's registered items is refused during the
+  configuration phase (new hooks `config_started`, `before_config_finish`) with a readable message, before the
+  player is placed in the world and before any inventory or item is sent; the Arbor client answers the query
+  there. The in-game gate stays as a second line.
 - **Install and distribution:** `./gradlew dist` builds `build/dist/arbor-<version>.zip` (agent, bridge,
   example mods, `start-server.sh`/`.bat` with a Java 25 check and no EULA handling, `arbor-launcher-args.py`/`.ps1`
   that print the JVM argument for the official launcher, `README-INSTALL.md`, licence; reproducible, no game

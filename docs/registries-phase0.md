@@ -105,9 +105,9 @@ join it sends `arbor/registry` (the sorted id list); an Arbor client answers wit
 is missing or different is removed with a readable message after 100 ticks (`-Darbor.registry.grace-ticks=N`;
 `N <= 0` turns the gate off, used by the bot stages). *Run* (stage 4): `removing ArborBot: This server needs the
 Arbor client with its registered items (hello-registry:gem)` and the client's `lost connection` carries that
-text. Limit: the saved inventory is sent before the check, so a vanilla client whose saved inventory already
-holds a registered item hits the decoder (R6) first; same result (disconnected, nothing saved wrongly). A
-login-phase handshake would fix it; not built. Servers that must stay open to vanilla clients should use
+text. Limit (round 3): the saved inventory is sent before the check, so a vanilla client whose saved inventory already
+holds a registered item hit the decoder (R6) first. **Round 4 fixed it:** the query and the refusal now happen in the
+configuration phase (docs/hooks.md, "Login-phase registry gate"), before the player is placed and before any item is sent. Servers that must stay open to vanilla clients should use
 virtual items (A0).
 
 ## Phase 3: client side

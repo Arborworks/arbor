@@ -156,6 +156,10 @@ public record HookPoint(String owner, String method, String descriptor, At at, S
      * the agent may register items; the subject is the {@code BuiltInRegistries} class (docs/registries-phase0.md).
      */
     public static final String REGISTRIES_OPEN = "registries_open";
+    /** Server, entry of {@code ServerConfigurationPacketListenerImpl.startConfiguration}: the login's configuration phase starts. */
+    public static final String CONFIG_STARTED = "config_started";
+    /** Cancellable, server: the client asks to leave the configuration phase ({@code handleConfigurationFinished}). */
+    public static final String BEFORE_CONFIG_FINISH = "before_config_finish";
     /** WRAP_INDY on the item stack codecs' "id" getter: a registered item is written as its stand-in. */
     public static final String ITEM_CODEC_HOLDER = "item_codec_holder";
     /** WRAP_INDY on the item stack codecs' "components" getter: the identity goes into custom_data. */
@@ -180,6 +184,15 @@ public record HookPoint(String owner, String method, String descriptor, At at, S
 
     /** The hook table for Minecraft Java Edition 26.3, dedicated server. */
     public static final List<HookPoint> SERVER_26_3 = concat(NETWORK_26_3, List.of(
+            // Login-phase registry gate: startConfiguration() sends the brand payload first, so a custom payload
+            // can go out at its entry; handleConfigurationFinished(ServerboundFinishConfigurationPacket) is where the
+            // client leaves configuration, before the player is placed and any inventory is sent.
+            new HookPoint("net/minecraft/server/network/ServerConfigurationPacketListenerImpl", "startConfiguration",
+                    "()V", At.ENTRY, CONFIG_STARTED, 0),
+            new HookPoint("net/minecraft/server/network/ServerConfigurationPacketListenerImpl",
+                    "handleConfigurationFinished",
+                    "(Lnet/minecraft/network/protocol/configuration/ServerboundFinishConfigurationPacket;)V",
+                    At.CANCEL_ENTRY, BEFORE_CONFIG_FINISH, 0, 1),
             // BuiltInRegistries.freeze()V (private static, no arguments): runs once, after createContents()
             // filled every registry and before they are frozen. The subject is the class constant (slot NONE).
             new HookPoint("net/minecraft/core/registries/BuiltInRegistries", "freeze", "()V",

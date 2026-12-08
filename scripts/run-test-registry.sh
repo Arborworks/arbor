@@ -11,7 +11,8 @@
 #      stack is a stand-in (amethyst shard named "Hello gem"), nothing dropped
 #   4. (same plain run) what the plain game saved is read by:
 #   5. the mod added again: the stand-ins are registered items again
-#   6. mod loaded, default join gate: a client without the mod is removed with a readable message
+#   6. mod loaded, default gate: a client without the mod is refused at login (configuration phase) with a
+#      readable message, before the player is placed in the world or any inventory is sent
 # Usage: JAVA_HOME=<jdk 25> ARBOR_PORT=<port> ARBOR_SERVER_DIR=<empty folder with eula.txt> scripts/run-test-registry.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -168,16 +169,20 @@ stop_server
 unset JAVA_TOOL_OPTIONS
 echo "proof: mod added again, the plain game's stand-ins are REGISTERED items again (inventory, components, ender chest, chest, nested shulker, barrel, shulker box, dropped item, item frame)"
 
-# ---- 6. a client without the mod is removed with a readable message (default grace) ----
-start_server console4.log
+# ---- 6. a client without the mod is refused at LOGIN (configuration phase), default grace ----
+start_server console6.log
 wait_for 'Done (' 240
-python3 -I "$BOT" "$PORT" ArborBot 12 > bot4.log 2>&1 &
+python3 -I "$BOT" "$PORT" ArborBot 12 --items > bot6.log 2>&1 &
 BOT_PID=$!
-wait_for 'ArborBot joined the game' 30
-wait_for 'removing ArborBot: This server needs the Arbor client with its registered items (hello-registry:gem)' 30
-wait_for 'ArborBot lost connection: This server needs the Arbor client' 10
+wait_for 'refusing ArborBot at login, before any item is sent: This server needs the Arbor client with its registered items (hello-registry:gem)' 30
+wait_for 'ArborBot (.*) lost connection: This server needs the Arbor client' 10
 wait "$BOT_PID" || true
+cat bot6.log
+! grep -q 'ArborBot joined the game' console6.log || { echo "the refused client joined the game" >&2; exit 1; }
+! grep -q 'logged in with entity id' console6.log || { echo "the refused client was placed in the world" >&2; exit 1; }
+! grep -q 'container 0 slot' bot6.log || { echo "the refused client was sent inventory items" >&2; exit 1; }
+! grep -q 'removing ArborBot' console6.log || { echo "the late in-game gate fired: the login gate should have been first" >&2; exit 1; }
 stop_server
-echo "proof: a client without the registered items is removed with a readable message"
+echo "proof: a client without the registered items is refused at login (configuration phase) with a readable message, before it is placed in the world or sent a single item"
 trap - EXIT
 echo "registry check: PASS"

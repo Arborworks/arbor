@@ -200,6 +200,9 @@ final class EventBus implements ArborBridge.Sink {
     /** Cancellable events: every listener runs; true if any of them cancelled (even one that then threw). */
     @Override
     public boolean cancelled(String event, Object a, Object b) {
+        if (event.equals(HookPoint.BEFORE_CONFIG_FINISH)) {
+            return network.refuseAtLogin(a);
+        }
         return dispatch(event, a, b) instanceof Cancellable c && c.isCancelled();
     }
 
@@ -254,6 +257,10 @@ final class EventBus implements ArborBridge.Sink {
                 network.clientDisconnected();
             }
             case HookPoint.PLAYER_JOINED -> network.playerJoined(a);
+            case HookPoint.CONFIG_STARTED -> {
+                network.configStarted(a);
+                return null;
+            }
             case HookPoint.PLAYER_LEFT -> {
                 network.playerLeft(a);
                 playerGone(a);

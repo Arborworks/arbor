@@ -512,3 +512,30 @@ rewritten (not measured on the plain game); data packs that mention a registered
 name the registered id; mobs' equipment and villager inventories use the same codecs but were not run; a stack
 written by *another* mod's own serializer (not the item codecs) is outside this.
 
+### Login-phase registry gate
+
+A server with registered items asks every connecting client for its list **during the configuration phase**, and
+refuses a client whose answer is missing or different before the player is placed in the world, so before any
+inventory, item entity or container is sent (the in-game gate of `arbor/registry` after join stays as a second
+line for clients that got through). Names (javap, server jar): `ServerConfigurationPacketListenerImpl.startConfiguration()V`
+(its first statement sends the brand `ClientboundCustomPayloadPacket`, so a custom payload may go out at its entry),
+`handleConfigurationFinished(ServerboundFinishConfigurationPacket)V` (the client leaving configuration; it is
+followed by `PlayerList.canPlayerLogin` and the placement that sends the inventory), inherited
+`ServerCommonPacketListenerImpl.send(Packet)` and `disconnect(Component)`; client: `ClientConfigurationPacketListenerImpl`
+extends `ClientCommonPacketListenerImpl`, whose `handleCustomPayload(ClientboundCustomPayloadPacket)` is already hooked
+(`payload_to_client`) and public `send(Packet)`.
+
+| Hook | Class / method | Where | What |
+|------|----------------|-------|------|
+| `config_started` | `ServerConfigurationPacketListenerImpl.startConfiguration()V` | `ENTRY` | send `arbor/registry` (sorted ids) on the listener |
+| `before_config_finish` | `ServerConfigurationPacketListenerImpl.handleConfigurationFinished(...)V` | `CANCEL_ENTRY` | if the listener has not answered the same list: `disconnect(Component)` and skip the method |
+
+The answer is read by the existing `payload_to_server` hook (a configuration listener has no `player`, so it is
+kept per listener), and the Arbor client answers from `payload_to_client` on the configuration listener at once
+(its game-thread machinery does not exist yet). Same switches as the in-game gate: nothing happens when no item
+is registered, `-Darbor.registry.grace-ticks <= 0` turns it off. A vanilla client never answers, so it is refused
+at the end of configuration with "This server needs the Arbor client with its registered items (...)".
+*Proven* (`scripts/run-test-registry.sh` stage 6, vanilla-protocol bot): the server logs `refusing ArborBot at login,
+before any item is sent`, the bot receives the message, no `logged in`/`joined the game` line, no inventory packet; the
+real Arbor client run (`client-steps-registry.sh`) still joins.
+
