@@ -9,6 +9,8 @@
   section` ERROR per affected section and turns **only the unknown block into air** (neighbours, containers and
   terrain kept); the next save makes that permanent. A vanilla client is disconnected (decode error on the block
   update). `docs/registries-phase0.md`, "Phase 0 for blocks". No block entities, shapes or sounds; no loot table.
+- Ready for a public repo: CONTRIBUTING.md (clean room, running `check.sh` with your own game files and EULA
+  file, save safety), the Arborworks logo (CC0) in the README, and no links to private tooling.
 - **Registered items are experimental:** a mod opts in with `experimental=registries` in
   `arbor-mod.properties` (otherwise `registerItem` throws), and every registration logs that removing the mod
   later deletes those items from worlds.

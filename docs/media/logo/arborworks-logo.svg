@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+<title>Arborworks</title>
+<rect width="512" height="512" rx="96" fill="#1b2a22"/>
+<path d="M256 96 L416 184 L256 272 L96 184 Z" fill="#d4ae74"/>
+<path d="M96 184 L256 272 L256 444 L96 356 Z" fill="#7a5230"/>
+<path d="M416 184 L256 272 L256 444 L416 356 Z" fill="#5a3b21"/>
+<g fill="none" stroke="#9c7643" stroke-width="9">
+<ellipse cx="256" cy="184" rx="112" ry="61"/><ellipse cx="256" cy="184" rx="76" ry="41"/><ellipse cx="256" cy="184" rx="40" ry="22"/>
+</g>
+<g fill="none" stroke="#6b4527" stroke-width="7" stroke-linecap="round" opacity=".55">
+<path d="M136 236 V330"/><path d="M176 258 V372"/><path d="M216 280 V404"/>
+<path d="M296 280 V404"/><path d="M336 258 V372"/><path d="M376 236 V330"/>
+</g>
+<path d="M96 184 L256 272 L416 184" fill="none" stroke="#e8c690" stroke-width="6" stroke-linejoin="round"/>
+<path d="M256 184 C 256 150 262 126 272 108" fill="none" stroke="#4e9a5c" stroke-width="10" stroke-linecap="round"/>
+<path d="M270 112 C 286 72 330 60 366 66 C 352 100 312 120 270 112 Z" fill="#6cc27a"/>
+<path d="M262 132 C 240 108 206 106 180 116 C 198 140 232 146 262 132 Z" fill="#58ad67"/>
+<ellipse cx="256" cy="184" rx="11" ry="6" fill="#9c7643"/>
+</svg>
