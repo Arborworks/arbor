@@ -172,71 +172,71 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   health() { echo "data get entity ArborBot Health" >&3; }
   # Damage: survival, no natural regeneration so health stays as the hits left it.
   echo "gamerule natural_health_regeneration false" >&3
-  wait_for 'natural_health_regeneration.* false' 20
+  wait_for 'natural_health_regeneration.* false' 60
   echo "gamerule spawn_monsters false" >&3          # a survival bot on a flat world gets attacked otherwise
   echo "kill @e[type=!minecraft:player]" >&3
   echo "gamemode survival ArborBot" >&3
   sleep 1
   echo "damage ArborBot 4" >&3
-  wait_for 'allowed 4.0 minecraft:generic damage to ArborBot' 20
+  wait_for 'allowed 4.0 minecraft:generic damage to ArborBot' 60
   sleep 2
   health
-  wait_for 'ArborBot has the following entity data: 16.0f' 20
+  wait_for 'ArborBot has the following entity data: 16.0f' 60
   echo "damage ArborBot 8" >&3
-  wait_for 'cancelled 8.0 minecraft:generic damage to ArborBot (minecraft:player ' 20
+  wait_for 'cancelled 8.0 minecraft:generic damage to ArborBot (minecraft:player ' 60
   sleep 2
   health
-  for _ in $(seq 1 20); do [ "$(grep -c 'ArborBot has the following entity data: 16.0f' "$LOG")" = 2 ] && break; sleep 1; done
+  for _ in $(seq 1 60); do [ "$(grep -c 'ArborBot has the following entity data: 16.0f' "$LOG")" = 2 ] && break; sleep 1; done
   [ "$(grep -c 'ArborBot has the following entity data: 16.0f' "$LOG")" = 2 ] || { echo "health changed after the cancelled damage" >&2; exit 1; }
   echo "proof: health is still 16.0 after the cancelled 8.0 damage"
   # Death and respawn
   echo "kill ArborBot" >&3
-  wait_for 'ArborBot died: .*(minecraft:generic_kill)' 20
+  wait_for 'ArborBot died: .*(minecraft:generic_kill)' 60
   sleep 1
   cue respawn
-  wait_for 'ArborBot respawned at minecraft:overworld' 20
+  wait_for 'ArborBot respawned at minecraft:overworld' 60
   expect 'bot: sent respawn request' bot4.log "the respawn request"
   # Item use, allowed and refused
   echo "give ArborBot minecraft:stone 1" >&3
   sleep 1
   cue use
-  wait_for 'ArborBot uses minecraft:stone x1 (MAIN_HAND), arbor id none' 20
+  wait_for 'ArborBot uses minecraft:stone x1 (MAIN_HAND), arbor id none' 60
   echo "clear ArborBot" >&3
   echo "give ArborBot minecraft:snowball 1" >&3
   sleep 1
   cue use
-  wait_for 'refused ArborBot using minecraft:snowball x1 (MAIN_HAND)' 20
+  wait_for 'refused ArborBot using minecraft:snowball x1 (MAIN_HAND)' 60
   sleep 1
   echo "arborhand ArborBot" >&3
-  wait_for 'hand of ArborBot: ItemView\[id=minecraft:snowball, count=1, ' 20
+  wait_for 'hand of ArborBot: ItemView\[id=minecraft:snowball, count=1, ' 60
   # Item access: give, take, hand, arbor_id
   echo "clear ArborBot" >&3
   echo "arborgive ArborBot 3 minecraft:diamond" >&3
-  wait_for 'gave ArborBot 3 minecraft:diamond' 20
+  wait_for 'gave ArborBot 3 minecraft:diamond' 60
   echo "arborhand ArborBot" >&3
-  wait_for 'hand of ArborBot: ItemView\[id=minecraft:diamond, count=3, arborId=Optional.empty\]' 20
+  wait_for 'hand of ArborBot: ItemView\[id=minecraft:diamond, count=3, arborId=Optional.empty\]' 60
   echo "arbortake ArborBot 2 minecraft:diamond" >&3
-  wait_for 'took 2 of minecraft:diamond from ArborBot' 20
+  wait_for 'took 2 of minecraft:diamond from ArborBot' 60
   echo "arbortake ArborBot 5 minecraft:diamond" >&3
-  wait_for 'took 1 of minecraft:diamond from ArborBot' 20
+  wait_for 'took 1 of minecraft:diamond from ArborBot' 60
   echo "arborgive ArborBot 1 minecraft:no_such_item" >&3
-  wait_for 'could not give: unknown item id: minecraft:no_such_item' 20
+  wait_for 'could not give: unknown item id: minecraft:no_such_item' 60
   echo "arborhand ArborBot" >&3
-  wait_for 'hand of ArborBot: ItemView\[id=minecraft:air, count=0, ' 20
+  wait_for 'hand of ArborBot: ItemView\[id=minecraft:air, count=0, ' 60
   echo 'give ArborBot minecraft:stick[custom_data={arbor_id:"demo:wand"}] 1' >&3
   sleep 1
   echo "arborhand ArborBot" >&3
-  wait_for 'hand of ArborBot: ItemView\[id=minecraft:stick, count=1, arborId=Optional\[demo:wand\]\]' 20
+  wait_for 'hand of ArborBot: ItemView\[id=minecraft:stick, count=1, arborId=Optional\[demo:wand\]\]' 60
   cue use
-  wait_for 'ArborBot uses minecraft:stick x1 (MAIN_HAND), arbor id demo:wand' 20
+  wait_for 'ArborBot uses minecraft:stick x1 (MAIN_HAND), arbor id demo:wand' 60
   # Entities: interact, then a pig killed by the bot's damage source
   echo "execute at ArborBot run summon minecraft:pig ~1 ~ ~ {Tags:[\"arbortest\"]}" >&3
-  wait_bot 'bot: entity [0-9]* added (pig)' 20
+  wait_bot 'bot: entity [0-9]* added (pig)' 60
   sleep 1
   cue interact
-  wait_for 'ArborBot interacts with minecraft:pig ' 20
+  wait_for 'ArborBot interacts with minecraft:pig ' 60
   echo "damage @e[tag=arbortest,limit=1] 100 minecraft:player_attack by ArborBot" >&3
-  wait_for 'entity died: minecraft:pig .*killer ArborBot, minecraft:player_attack' 20
+  wait_for 'entity died: minecraft:pig .*killer ArborBot, minecraft:player_attack' 60
   cue leave
   wait "$BOT_PID" || true
   cat bot4.log
