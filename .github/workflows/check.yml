@@ -1,4 +1,4 @@
-# The arbor gate, run by localci on the owner's machine (the game jars, a JDK 25 and the
+# The arbor gate, run by the maintainer's own runner (the game jars, a JDK 25 and an
 # EULA-accepted test server folder are there, never on GitHub). On GitHub the job is skipped by its
 # `if` (no hosted runner is started, no minutes are used): localci runs it as actor `localci` and
 # posts the result as the `localci` check on the PR.

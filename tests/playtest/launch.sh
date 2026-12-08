@@ -8,7 +8,7 @@
 #   launch.sh --data-dir DIR [--playtest-out DIR]
 #
 # Environment: MC_SERVER_JAR (default /root/scratch/arbor-dl/jar/server.jar), JAVA_HOME (a JDK 25),
-# ARBOR_PORT (default 25591; refused if in use), ARBOR_EULA_FILE (the owner's accepted eula.txt),
+# ARBOR_PORT (default 25591; refused if in use), ARBOR_EULA_FILE (an eula.txt you accepted),
 # ARBOR_BOT_SECONDS (how long the bot stays, default 150). The game jar is never copied into the repo.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"

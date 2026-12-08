@@ -1,4 +1,6 @@
-# Arbor (repo: mc-arbor)
+<img src="docs/media/logo/arborworks-logo.svg" alt="Arborworks logo" width="96" align="right">
+
+# Arbor
 
 A clean-room modding framework for Minecraft: Java Edition. A Java agent (`java.lang.instrument`)
 loads mods from a `mods/` folder and injects a few event hooks into the official, unmodified
@@ -209,9 +211,10 @@ JAVA_HOME=/path/to/jdk-25 ./gradlew check     # + smoke test (+ TransformCheck w
 JAVA_HOME=/path/to/jdk-25 ./check.sh          # everything below, pass or fail
 ```
 
-`./check.sh` is the one gate. On pull requests it runs through
-[localci](https://github.com/dmccoystephenson/localci) on the owner's machine
-(`.github/workflows/check.yml`; on GitHub that job is skipped, so no hosted runner starts). It does: build (`-Xlint:all -Werror`), smoke test, TransformCheck on the
+`./check.sh` is the one gate. It needs the official game jars and a JDK 25 on the machine that runs it,
+so on pull requests it is run by the maintainer's own runner and posted as the `localci` check
+(`.github/workflows/check.yml`; on GitHub that job is skipped, so no hosted runner starts). Contributors
+run it locally; see [CONTRIBUTING.md](CONTRIBUTING.md). It does: build (`-Xlint:all -Werror`), smoke test, TransformCheck on the
 server and client jars, then a real server on a fresh flat world in a temporary folder, deleted
 afterwards. Game files are read from `ARBOR_DL` (default `/root/scratch/arbor-dl`) or the
 variables at the top of `check.sh`; they never go in this repo. The server only starts if the
