@@ -31,7 +31,8 @@ rootProject.name = "greeter"
 
 `build.gradle.kts` compiles against the **api jar of an Arbor release**. The build downloads it once and
 refuses it if its sha256 differs from the one you pinned. Open the release page of the Arbor version you
-want, copy the line for `arbor-api-<version>.jar` from `SHA256SUMS`, and put the version and the hash at the top:
+want, copy the line for `arbor-api-<version>.jar` from `SHA256SUMS`, and put the version and the hash at the top
+(below they are those of 0.3.0, the first release):
 
 ```kotlin file=examples/getting-started/standalone/build.gradle.kts
 import java.net.URI
@@ -43,7 +44,7 @@ plugins { java }
 
 // Take the version and the sha256 from the release page (the SHA256SUMS file lists arbor-api-<version>.jar).
 val arborVersion = "0.3.0"
-val arborApiSha256 = "REPLACE_WITH_SHA256_FROM_SHA256SUMS"
+val arborApiSha256 = "0ad4c42624c3e3ad126896e9bf17da1ca4c6f879e20469cd4f1eba63cd1f35b1"
 ```
 
 The rest of that file (the download task, `compileOnly`, `--release 21` with `-Xlint:all -Werror`) is in the
@@ -152,8 +153,7 @@ items, per-player data, protection rules, key bindings, HUD anchors and screens.
 ./gradlew jar
 ```
 
-`build/libs/greeter.jar` is the mod. If the build says the sha256 placeholder is still there, put the real
-hash in `build.gradle.kts`; if it says the hash differs, the file you downloaded is not the release you pinned.
+`build/libs/greeter.jar` is the mod. If it says the hash differs, the file you downloaded is not the release you pinned.
 
 ## 5. Test on a local server
 

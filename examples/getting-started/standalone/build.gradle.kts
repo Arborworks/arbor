@@ -7,7 +7,7 @@ plugins { java }
 
 // Take the version and the sha256 from the release page (the SHA256SUMS file lists arbor-api-<version>.jar).
 val arborVersion = "0.3.0"
-val arborApiSha256 = "REPLACE_WITH_SHA256_FROM_SHA256SUMS"
+val arborApiSha256 = "0ad4c42624c3e3ad126896e9bf17da1ca4c6f879e20469cd4f1eba63cd1f35b1"
 // -Parbor.apiUrl=file:///path/arbor-api-x.jar points the build at a local jar (a build of the Arbor repository).
 val arborApiUrl = providers.gradleProperty("arbor.apiUrl").orElse(
     "https://github.com/Arborworks/arbor/releases/download/v$arborVersion/arbor-api-$arborVersion.jar").get()
