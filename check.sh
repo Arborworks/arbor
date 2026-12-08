@@ -55,7 +55,8 @@ ARBOR_SERVER_DIR="$WORK" ARBOR_JOIN_BOT=1 scripts/run-test-server.sh
 
 if [ "${ARBOR_SKIP_CLIENT:-}" != 1 ] && ls "$DL"/client/libs/*natives-linux*.jar >/dev/null 2>&1 && [ -d "$DL/assets/indexes" ]; then
   step "real $VERSION client on a virtual display, joined to a fresh test server"
-  scripts/run-test-client.sh
+  # Keys, chat, action bar, mod screen and rebinding in Controls, driven with xdotool (ARBOR_CLIENT_STEPS= to skip).
+  ARBOR_CLIENT_STEPS="${ARBOR_CLIENT_STEPS-scripts/client-steps-keys-screens.sh}" scripts/run-test-client.sh
 else
   step "real client skipped (ARBOR_SKIP_CLIENT=1, or no natives/assets: python3 -I scripts/fetch-client-files.py)"
 fi

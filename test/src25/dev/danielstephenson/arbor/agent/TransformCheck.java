@@ -75,11 +75,101 @@ public final class TransformCheck {
                     failures++;
                 }
             }
+            if (side == Side.CLIENT) {
+                failures += checkGeneratedScreen(jar);
+            }
         }
         System.out.println("TransformCheck " + args[0] + ": " + (failures == 0 ? "PASS" : failures + " FAILED"));
         if (failures > 0) {
             System.exit(1);
         }
+    }
+
+    /** Game members the client API reaches by reflection (class, method or field name, descriptor or null). */
+    private static final String[][] CLIENT_NAMES = {
+        {"net/minecraft/client/Options", "keyMappings", "[Lnet/minecraft/client/KeyMapping;"},
+        {"net/minecraft/client/KeyMapping", "<init>",
+            "(Ljava/lang/String;Lcom/mojang/blaze3d/platform/InputConstants$Type;ILnet/minecraft/client/KeyMapping$Category;)V"},
+        {"net/minecraft/client/KeyMapping", "consumeClick", "()Z"},
+        {"net/minecraft/client/KeyMapping", "isDown", "()Z"},
+        {"net/minecraft/client/KeyMapping$Category", "register",
+            "(Lnet/minecraft/resources/Identifier;)Lnet/minecraft/client/KeyMapping$Category;"},
+        {"net/minecraft/resources/Identifier", "fromNamespaceAndPath", null},
+        {"net/minecraft/resources/Identifier", "toLanguageKey", "(Ljava/lang/String;)Ljava/lang/String;"},
+        {"com/mojang/blaze3d/platform/InputConstants", "getKey", "(Ljava/lang/String;)Lcom/mojang/blaze3d/platform/InputConstants$Key;"},
+        {"com/mojang/blaze3d/platform/InputConstants", "UNKNOWN", null},
+        {"com/mojang/blaze3d/platform/InputConstants$Key", "getType", null},
+        {"com/mojang/blaze3d/platform/InputConstants$Key", "getValue", "()I"},
+        {"com/mojang/blaze3d/platform/InputConstants$Type", "KEYBOARD", null},
+        {"net/minecraft/client/resources/language/ClientLanguage", "storage", "Ljava/util/Map;"},
+        {"net/minecraft/client/Minecraft", "gui", "Lnet/minecraft/client/gui/Gui;"},
+        {"net/minecraft/util/thread/BlockableEventLoop", "execute", "(Ljava/lang/Runnable;)V"},
+        {"net/minecraft/client/gui/Hud", "getChat", "()Lnet/minecraft/client/gui/components/ChatComponent;"},
+        {"net/minecraft/client/gui/Gui", "hud", "Lnet/minecraft/client/gui/Hud;"},
+        {"net/minecraft/client/gui/Gui", "setScreen", "(Lnet/minecraft/client/gui/screens/Screen;)V"},
+        {"net/minecraft/client/gui/Gui", "screen", "()Lnet/minecraft/client/gui/screens/Screen;"},
+        {"net/minecraft/client/gui/components/ChatComponent", "addClientSystemMessage",
+            "(Lnet/minecraft/network/chat/Component;)V"},
+        {"net/minecraft/client/gui/Hud", "setOverlayMessage", "(Lnet/minecraft/network/chat/Component;Z)V"},
+        {"net/minecraft/client/gui/screens/Screen", "init", "()V"},
+        {"net/minecraft/client/gui/screens/Screen", "addRenderableWidget", null},
+        {"net/minecraft/client/gui/screens/Screen", "<init>", "(Lnet/minecraft/network/chat/Component;)V"},
+        {"net/minecraft/client/gui/screens/Screen", "font", "Lnet/minecraft/client/gui/Font;"},
+        {"net/minecraft/client/gui/screens/Screen", "width", "I"},
+        {"net/minecraft/client/gui/screens/Screen", "height", "I"},
+        {"net/minecraft/client/gui/Font", "lineHeight", "I"},
+        {"net/minecraft/client/gui/Font", "width", "(Ljava/lang/String;)I"},
+        {"net/minecraft/client/gui/components/StringWidget", "<init>",
+            "(IIIILnet/minecraft/network/chat/Component;Lnet/minecraft/client/gui/Font;)V"},
+        {"net/minecraft/client/gui/components/Button", "builder", null},
+        {"net/minecraft/client/gui/components/Button$Builder", "bounds", null},
+        {"net/minecraft/client/gui/components/Button$Builder", "build", null},
+        {"net/minecraft/client/gui/components/Button$OnPress", "onPress",
+            "(Lnet/minecraft/client/gui/components/Button;)V"},
+        {"net/minecraft/network/chat/Component", "literal", "(Ljava/lang/String;)Lnet/minecraft/network/chat/MutableComponent;"},
+    };
+
+    /**
+     * The generated mod-screen class: verified by the JDK verifier against the real client jar (a hierarchy
+     * lookup of {@code Screen}), plus every game name the client API calls by reflection must exist.
+     * Returns the number of failures.
+     */
+    private static int checkGeneratedScreen(URLClassLoader jar) throws Exception {
+        int failures = 0;
+        byte[] bytes = ScreenClassGenerator.bytes();
+        ClassHierarchyResolver resolver = ClassHierarchyResolver.defaultResolver()
+                .orElse(ClassHierarchyResolver.ofResourceParsing(jar));
+        ClassFile cf = ClassFile.of(ClassFile.ClassHierarchyResolverOption.of(resolver));
+        List<VerifyError> errors = cf.verify(bytes);
+        ClassModel model = cf.parse(bytes);
+        boolean shape = model.superclass().orElseThrow().asInternalName().equals("net/minecraft/client/gui/screens/Screen")
+                && model.methods().stream().anyMatch(m -> m.methodName().equalsString("init") && m.methodType().equalsString("()V"))
+                && model.methods().stream().anyMatch(m -> m.methodName().equalsString("<init>")
+                        && m.methodType().equalsString("(Lnet/minecraft/network/chat/Component;)V"));
+        System.out.println((errors.isEmpty() && shape ? "ok   " : "FAIL ") + "generated " + ScreenClassGenerator.NAME
+                + " extends Screen, init() -> ArborBridge (" + errors.size() + " verify error(s))");
+        errors.stream().limit(3).forEach(e -> System.out.println("     " + e.getMessage()));
+        if (!errors.isEmpty() || !shape) {
+            failures++;
+        }
+        int missing = 0;
+        for (String[] n : CLIENT_NAMES) {
+            ClassModel owner;
+            try (var s = jar.getResourceAsStream(n[0] + ".class")) {
+                owner = s == null ? null : ClassFile.of().parse(s.readAllBytes());
+            }
+            boolean found = owner != null && (owner.methods().stream().anyMatch(m -> m.methodName().equalsString(n[1])
+                            && (n[2] == null || m.methodType().equalsString(n[2])))
+                    || owner.fields().stream().anyMatch(f -> f.fieldName().equalsString(n[1])
+                            && (n[2] == null || f.fieldType().equalsString(n[2]))));
+            if (!found) {
+                System.out.println("FAIL game name missing: " + n[0] + "." + n[1] + (n[2] == null ? "" : " " + n[2]));
+                missing++;
+            }
+        }
+        System.out.println((missing == 0 ? "ok   " : "FAIL ") + "client API reflection names: " + CLIENT_NAMES.length
+                + " checked, " + missing + " missing");
+        return failures + (missing == 0 ? 0 : 1);
     }
 
     /** The bridge method each kind of hook calls, so two hooks in one method are counted apart. */

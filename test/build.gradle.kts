@@ -3,6 +3,16 @@
 plugins { java }
 
 val agent = project(":agent")
+// Stand-ins for the game classes the client API reflects on (names only; not game code). Kept out of
+// the TransformCheck class path: the verifier must see the real game classes, not these.
+val fakes: SourceSet = sourceSets.create("fakes") {
+    java.setSrcDirs(listOf("src-fakes"))
+    resources.setSrcDirs(emptyList<String>())
+}
+sourceSets.main {
+    compileClasspath += fakes.output
+    runtimeClasspath += fakes.output
+}
 val java25: SourceSet = sourceSets.create("java25") {
     java.setSrcDirs(listOf("src25"))
     resources.setSrcDirs(emptyList<String>())

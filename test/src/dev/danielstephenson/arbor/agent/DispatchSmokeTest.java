@@ -107,6 +107,17 @@ public final class DispatchSmokeTest {
         public String getTextName() { return "Steve"; }
     }
 
+    private static net.minecraft.client.Options keysOf;
+
+    private static net.minecraft.client.KeyMapping sayHello() {
+        for (var m : keysOf.keyMappings) {
+            if (m != null && m.getName().equals("key.arbor.hello-arbor-client.say-hello")) {
+                return m;
+            }
+        }
+        throw new AssertionError("say-hello key mapping not installed");
+    }
+
     public static void main(String[] args) throws Exception {
         Path root = Path.of(args[0]);
         Path clientConfig = root.resolve("config/hello-arbor-client.properties");
@@ -116,6 +127,10 @@ public final class DispatchSmokeTest {
         System.setOut(new PrintStream(captured, true));
         List<String> mods;
         FakeExtractor hudFrame = null;
+        net.minecraft.client.Options options = new net.minecraft.client.Options();
+        net.minecraft.client.resources.language.ClientLanguage language = new net.minecraft.client.resources.language.ClientLanguage();
+        net.minecraft.client.Minecraft minecraft = new net.minecraft.client.Minecraft();
+        keysOf = options;
         CommandRegistry commands = new CommandRegistry();
         try {
             EventBus bus = new EventBus(commands);
@@ -165,6 +180,13 @@ public final class DispatchSmokeTest {
             ArborBridge.fire(HookPoint.HUD_TEXT, new FakeHud(), hudFrame);
             ArborBridge.fire(HookPoint.HUD_TEXT, new FakeHud(), hudFrame);
             ArborBridge.fire(HookPoint.CLIENT_STOPPING, client);
+            // Client keys, chat and action bar against stand-ins for the game classes the agent reflects on
+            ArborBridge.fire(HookPoint.CLIENT_OPTIONS, options);
+            ArborBridge.fire(HookPoint.CLIENT_LANGUAGE, language);
+            ArborBridge.fire(HookPoint.CLIENT_TICK, minecraft); // nothing pressed yet
+            sayHello().press();
+            ArborBridge.fire(HookPoint.CLIENT_TICK, minecraft);
+            ArborBridge.fire(HookPoint.CLIENT_TICK, minecraft); // the press was consumed: no second callback
         } finally {
             System.setOut(realOut);
         }
@@ -201,6 +223,17 @@ public final class DispatchSmokeTest {
         check(out.contains("[arbor/hello-arbor-client] client tick 200"), "client tick");
         check(out.contains("client stopping after 200 ticks"), "client stopping");
         check(Files.readString(clientConfig).contains("report-every-ticks=200"), "default config written");
+        check(options.keyMappings.length == 4, "two mod keys added to the game's key array: " + options.keyMappings.length);
+        check(sayHello().keyValue() == 106, "say-hello defaults to J (game key key.keyboard.j)");
+        check(sayHello().category().id().toLanguageKey("key.category").equals("key.category.arbor.hello-arbor-client.hello_arbor"),
+                "mod key category registered with the game");
+        check(language.getOrDefault("key.arbor.hello-arbor-client.say-hello").equals("Say hello"), "key label added to the language");
+        check(language.getOrDefault("key.category.arbor.hello-arbor-client.hello_arbor").equals("Hello Arbor"), "category label added to the language");
+        check(language.getOrDefault("gui.done").equals("Done"), "game translations kept");
+        check(count(out, "key say-hello pressed") == 1, "key callback ran once per press");
+        check(minecraft.gui.hud.shown.toString().equals(
+                "chat:hello from the arbor example mod;overlay:hello (action bar);"),
+                "chat message and action bar: " + minecraft.gui.hud.shown);
         coreChecks(root);
         System.out.println("DispatchSmokeTest: PASS");
     }

@@ -84,6 +84,12 @@ public record HookPoint(String owner, String method, String descriptor, At at, S
     public static final String CLIENT_TICK = "client_tick";
     public static final String CLIENT_STOPPING = "client_stopping";
     public static final String HUD_TEXT = "hud_text";
+    /** Internal: the client's {@code Options} is being built; the agent adds mod key mappings. */
+    public static final String CLIENT_OPTIONS = "client_options";
+    /** Internal: a {@code ClientLanguage} was built; the agent adds mod translations (key names). */
+    public static final String CLIENT_LANGUAGE = "client_language";
+    /** Internal, fired by the generated mod-screen class (not a hook table entry): its {@code init()} ran. */
+    public static final String SCREEN_INIT = "screen_init";
 
     private static final String GAME_MODE = "net/minecraft/server/level/ServerPlayerGameMode";
 
@@ -175,7 +181,16 @@ public record HookPoint(String owner, String method, String descriptor, At at, S
             // DiscardedPayload (before it moves to the client thread), so the hook is at entry.
             new HookPoint("net/minecraft/client/multiplayer/ClientCommonPacketListenerImpl", "handleCustomPayload",
                     "(Lnet/minecraft/network/protocol/common/ClientboundCustomPayloadPacket;)V",
-                    At.ENTRY, PAYLOAD_TO_CLIENT, 0, 1)));
+                    At.ENTRY, PAYLOAD_TO_CLIENT, 0, 1),
+            // Options.<init>(Minecraft, File): before its one call to load() (which reads options.txt into
+            // the keyMappings array); the agent swaps in an array that also holds the mod keys.
+            new HookPoint("net/minecraft/client/Options", "<init>",
+                    "(Lnet/minecraft/client/Minecraft;Ljava/io/File;)V", At.BEFORE_CALL, CLIENT_OPTIONS, 0,
+                    NONE, "load"),
+            // ClientLanguage.<init>(Map, boolean): the translation table is final; the agent replaces it
+            // with a copy that also holds the mod key names.
+            new HookPoint("net/minecraft/client/resources/language/ClientLanguage", "<init>",
+                    "(Ljava/util/Map;Z)V", At.VOID_RETURN, CLIENT_LANGUAGE, 0)));
 
     private static List<HookPoint> concat(List<HookPoint> a, List<HookPoint> b) {
         java.util.ArrayList<HookPoint> all = new java.util.ArrayList<>(a);

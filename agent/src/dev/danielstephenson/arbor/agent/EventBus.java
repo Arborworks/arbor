@@ -9,6 +9,7 @@ import dev.danielstephenson.arbor.api.Client;
 import dev.danielstephenson.arbor.api.ClientEvents;
 import dev.danielstephenson.arbor.api.Events;
 import dev.danielstephenson.arbor.api.HudCanvas;
+import dev.danielstephenson.arbor.api.KeyBinding;
 import dev.danielstephenson.arbor.api.Player;
 import dev.danielstephenson.arbor.api.Server;
 import dev.danielstephenson.arbor.bridge.ArborBridge;
@@ -40,6 +41,9 @@ final class EventBus implements ArborBridge.Sink {
     private final Server server = new LiveServer();
     private volatile long serverTicks;
     private volatile long clientTicks;
+    private final ClientKeys keys = new ClientKeys();
+    private final ClientAccess client = new ClientAccess(() -> clientTicks, new ClientScreens());
+    private final ClientScreens screens = client.screens();
 
     EventBus(CommandRegistry commands) {
         this.commands = commands;
@@ -55,10 +59,10 @@ final class EventBus implements ArborBridge.Sink {
         converters.put(HookPoint.BEFORE_BLOCK_BREAK, Facades::beforeBlockBreak);
         converters.put(HookPoint.BEFORE_CHAT, Facades::beforeChat);
         converters.put(HookPoint.HUD_TEXT, Facades::hud);
-        converters.put(HookPoint.CLIENT_STARTED, (a, b) -> client(a));
-        converters.put(HookPoint.TITLE_SCREEN, (a, b) -> client(a));
-        converters.put(HookPoint.CLIENT_TICK, (a, b) -> client(a));
-        converters.put(HookPoint.CLIENT_STOPPING, (a, b) -> client(a));
+        converters.put(HookPoint.CLIENT_STARTED, (a, b) -> client.client(a));
+        converters.put(HookPoint.TITLE_SCREEN, (a, b) -> client.client(a));
+        converters.put(HookPoint.CLIENT_TICK, (a, b) -> client.client(a));
+        converters.put(HookPoint.CLIENT_STOPPING, (a, b) -> client.client(a));
     }
 
     /** The server {@link Events} view a single mod registers through. */
@@ -90,6 +94,14 @@ final class EventBus implements ArborBridge.Sink {
             @Override public void onClientTick(Consumer<Client> l) { add(HookPoint.CLIENT_TICK, modId, l); }
             @Override public void onClientStopping(Consumer<Client> l) { add(HookPoint.CLIENT_STOPPING, modId, l); }
             @Override public void onHudText(Consumer<HudCanvas> l) { add(HookPoint.HUD_TEXT, modId, l); }
+            @Override public KeyBinding registerKey(String id, String label, String defaultKey, String category,
+                                                    Consumer<Client> onPressed) {
+                return keys.register(modId, id, label, defaultKey, 0, category, onPressed);
+            }
+            @Override public KeyBinding registerKey(String id, String label, int keyCode, String category,
+                                                    Consumer<Client> onPressed) {
+                return keys.register(modId, id, label, null, keyCode, category, onPressed);
+            }
         };
     }
 
@@ -119,16 +131,35 @@ final class EventBus implements ArborBridge.Sink {
                 serverTicks++;
                 scheduler.tick();
             }
+            case HookPoint.CLIENT_STARTED, HookPoint.CLIENT_STOPPING -> {
+                gameClient = a;
+                client.capture(a, false);
+            }
             case HookPoint.CLIENT_TICK -> {
                 gameClient = a;
                 clientTicks++;
+                client.capture(a, true);
+                if (keys.any()) {
+                    keys.poll(client.client(a));
+                }
             }
-            case HookPoint.CLIENT_STARTED -> gameClient = a;
             case HookPoint.TITLE_SCREEN -> network.clientDisconnected();
             case HookPoint.PLAYER_JOINED -> network.playerJoined(a);
             case HookPoint.PLAYER_LEFT -> network.playerLeft(a);
             case HookPoint.PAYLOAD_DECODED, HookPoint.PAYLOAD_ENCODE, HookPoint.PAYLOAD_TO_SERVER, HookPoint.PAYLOAD_TO_CLIENT -> {
                 network(event, a, b);
+                return null;
+            }
+            case HookPoint.CLIENT_OPTIONS -> {
+                keys.install(a);
+                return null;
+            }
+            case HookPoint.CLIENT_LANGUAGE -> {
+                keys.patchLanguage(a);
+                return null;
+            }
+            case HookPoint.SCREEN_INIT -> {
+                screens.init(a);
                 return null;
             }
             case HookPoint.COMMANDS_CREATED -> {
@@ -228,13 +259,5 @@ final class EventBus implements ArborBridge.Sink {
         }
 
         @Override public String toString() { return "Server(tick " + serverTicks + ")"; }
-    }
-
-    private Client client(Object handle) {
-        long count = clientTicks;
-        return new Client() {
-            @Override public long tickCount() { return count; }
-            @Override public Object handle() { return handle; }
-        };
     }
 }
