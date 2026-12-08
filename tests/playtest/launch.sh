@@ -32,14 +32,14 @@ if ss -ltn | awk '{print $4}' | grep -q ":$PORT\$"; then
   echo "port $PORT is in use; set MC_LATHE_PORT" >&2; exit 1
 fi
 grep -qs '^eula=true' "$EULA_FILE" || { echo "EULA not accepted in $EULA_FILE; owner decision (see README)" >&2; exit 2; }
-for j in mc-lathe-agent hello-lathe homes playtest-probe; do
+for j in mc-lathe-agent hello-lathe playtest-probe; do
   [ -f "$ROOT/build/jars/$j.jar" ] || { echo "missing build/jars/$j.jar; run ./gradlew jars" >&2; exit 1; }
 done
 
 SERVER="$DATA/server"
 rm -rf "$SERVER"
 mkdir -p "$SERVER/mods" "$SERVER/config"
-cp "$ROOT/build/jars/hello-lathe.jar" "$ROOT/build/jars/homes.jar" "$ROOT/build/jars/playtest-probe.jar" "$SERVER/mods/"
+cp "$ROOT/build/jars/hello-lathe.jar" "$ROOT/build/jars/playtest-probe.jar" "$SERVER/mods/"
 cp "$EULA_FILE" "$SERVER/eula.txt"
 # Same config and server.properties as scripts/run-test-server.sh in bot mode.
 printf 'greeting=Hi there\nreport-every-seconds=30\nprotect-at-or-below-y=-62\ndeny-place-at-or-above-y=-60\n' > "$SERVER/config/hello-lathe.properties"
@@ -106,8 +106,8 @@ if [ -n "${DISPLAY:-}" ] && command -v xev >/dev/null && command -v xdotool >/de
     KEEPER_PID=$!
   fi
 fi
-# The bot waits a second before its /home, so the probe (sampling once a tick) always sees it in the Nether.
+# The bot waits a second before its /back, so the probe (sampling once a tick) always sees it in the Nether.
 # It places its block 15 s after joining: the smoke gives it stone before that.
-LATHE_BOT_PLACE_AFTER="${LATHE_BOT_PLACE_AFTER:-15}" LATHE_BOT_HOME_DELAY="${LATHE_BOT_HOME_DELAY:-1}" python3 -I "$ROOT/scripts/join_bot.py" "$PORT" LatheBot "$BOT_SECONDS" --act --place --sethome --homes > bot.log 2>&1 &
+LATHE_BOT_PLACE_AFTER="${LATHE_BOT_PLACE_AFTER:-15}" LATHE_BOT_HOME_DELAY="${LATHE_BOT_HOME_DELAY:-1}" python3 -I "$ROOT/scripts/join_bot.py" "$PORT" LatheBot "$BOT_SECONDS" --act --place --mark --back > bot.log 2>&1 &
 BOT_PID=$!
 wait "$SERVER_PID"
