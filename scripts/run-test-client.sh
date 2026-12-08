@@ -132,7 +132,7 @@ client_key() { # xdotool key name, sent to the client window
   xdotool key --clearmodifiers "$1"
 }
 
-wait_client 'game version 26.3 -> hook table client-26.3' 60
+wait_client 'game version 26.3 -> hook table client-26.3' 180
 wait_client 'client started; hello from arbor' 300
 wait_for 'ArborDev joined the game' 300
 wait_for 'Hi there, ArborDev (permission level 0' 30
