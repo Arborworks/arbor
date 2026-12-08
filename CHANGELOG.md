@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.3.0 (2026-12-08)
+
 - **Registered blocks (EXPERIMENTAL, phase 0 measured):** `content().registerBlock(id, BlockSpec)` (needs
   `experimental=registries`) adds a real block with one state, appended after the 35723 vanilla states, plus a
   block item, in the same `registries_open` window as registered items, on server and Arbor client. Measured on the
