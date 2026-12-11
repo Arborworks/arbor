@@ -33,6 +33,7 @@ public final class ModRobustnessTest {
         deleteTree(work);
         Files.createDirectories(work);
         versions();
+        bridgeJarCheck();
         descriptors();
         resolver();
         services();
@@ -48,6 +49,15 @@ public final class ModRobustnessTest {
         check(Versions.compare("1.0", "1.0.0") == 0, "missing parts are 0");
         check(Versions.compare("2.0.0-beta", "1.9.9") > 0, "suffix ignored");
         check(Versions.valid("0.1.0") && !Versions.valid("abc") && !Versions.valid("1..2"), "version syntax");
+    }
+
+    private static void bridgeJarCheck() throws Exception {
+        Path dir = work.resolve("bridge-check");
+        Files.createDirectories(dir);
+        Path agent = dir.resolve("arbor-agent.jar");
+        check(ArborAgent.missingBridge(agent).equals(dir.resolve("arbor-bridge.jar")), "missing bridge is reported by path");
+        Files.writeString(dir.resolve("arbor-bridge.jar"), "x");
+        check(ArborAgent.missingBridge(agent) == null, "bridge beside the agent passes");
     }
 
     private static void descriptors() {

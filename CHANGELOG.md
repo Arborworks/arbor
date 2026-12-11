@@ -5,6 +5,7 @@
 - **Docs:** README, getting-started, mod-metadata and registries-phase0 now reflect lossless registered items and `registerBlock` (0.3.0).
 - **Test client script:** `run-test-client.sh` no longer depends on the order of the server mod list in the network hello check.
 - **HUD stacking:** HUD text and fills that several mods draw at the same spot are stacked per frame (`HudStack`, `StackedHud`) instead of overlapping; bottom anchors stack upward.
+- **Missing bridge jar:** a missing `arbor-bridge.jar` next to `arbor-agent.jar` now stops startup with a readable message instead of a bare `NoClassDefFoundError` (startup moved to `ArborBoot`).
 
 ## 0.3.0 (2026-12-08)
 
