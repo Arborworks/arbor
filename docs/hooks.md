@@ -563,3 +563,59 @@ gains a `block <id>` entry per block. All names from `javap` on the 26.3 server 
 **Removing the mod:** the plain game loads the world and replaces only the unknown block with air; see
 `docs/registries-phase0.md`, "Phase 0 for blocks". Not supported: block entities, custom shapes or sounds, loot
 tables (the block drops nothing), tags, recipes.
+
+## Phase 0 for blocks: javap scans and probes (26.3, A-1)
+
+Gate for phase 1b (A0 virtual blocks). Method: `javap -c -p` on the classes of
+`META-INF/versions/26.3/server-26.3.jar` (the Mojang 26.3 server jar), grepping constant pools for the symbol and
+reading the calling method. Companion to `docs/registries-phase0.md` (measured behaviour B1-B9).
+
+**Where a block-state id is written or read (`Block.BLOCK_STATE_REGISTRY` and `Block.getId` / `Block.stateById`).**
+
+| Symbol | Users (class: method) | What it means for A0 |
+|--------|-----------------------|----------------------|
+| `BLOCK_STATE_REGISTRY` | `PalettedContainerFactory.create`, `ClientboundBlockUpdatePacket` (handle), `ClientboundSectionBlocksUpdatePacket` (read), `ClientboundAddTransientBlockPacket` (read, write), `BlockParticleOption.streamCodec`, `EntityDataSerializers` (block-state serializers), `Blocks.<clinit>` (fills it) | These are the only direct readers of the id map. The chunk palette (`PalettedContainerFactory`) and every block-update packet go through it. A stand-in is a vanilla state, so every id written is an id the vanilla client knows. |
+| `Block.getId(BlockState)` | `ClientboundSectionBlocksUpdatePacket.write`, `EntityDataSerializers$2.encode` (optional block state), `FallingBlockEntity.getAddEntityPacket`, and these callers (by their names, break and destroy effects that pass a state id as event or entity data): `AbstractBedBlock.playerWillDestroy`, `DoublePlantBlock.preventDropFromBottomPart`, `PowderSnowBlock.pickupBlock`, `TurtleEggBlock` (2 callers), `BrushableBlock.onBrokenAfterFall`, `BrushableBlockEntity.brushingCompleted`, `CarvedPumpkinBlock.clearPatternBlocks`, `BreakDoorGoal.tick`, `EatBlockGoal.tick`, `Fox.tick`, `Rabbit$RaidGardenGoal.tick`, `Turtle.aiStep`, plus the data report `BlockListReport` | About fifteen call sites send a state id outside chunk data (break effects, falling blocks, entity data); the exact packet each uses was not traced here. All use the state the world holds, which for A0 is the stand-in. Nothing here needs to change for A0. For A1 (a state with a mod-only id) every row above would leak an id the client cannot decode. |
+| `Block.stateById(int)` | `FallingBlockEntity.recreateFromPacket`, `EntityDataSerializers$2.decode` | Client side decoding; irrelevant to the server. |
+
+Conclusion: A0 is safe against all of these because the stand-in is always a real vanilla state. The scan also shows
+why A1 stays experimental: its mod ids would have to be substituted at each of the rows above, not only in chunk data.
+
+**`PalettedContainer.write`.** `PalettedContainer.write(FriendlyByteBuf)` acquires the container lock, then calls
+`PalettedContainer$Data.write(buf, Strategy.globalMap())`. `globalMap()` is the id map (`BLOCK_STATE_REGISTRY` for
+blocks). The data is written through whichever palette is in use (`SingleValuePalette`, `LinearPalette`,
+`HashMapPalette`, `GlobalPalette`); the `Palette` classes were listed, their bodies were not read. The scan shows
+only that the write goes through `globalMap()` (the id map). The chunk save path uses `pack` /
+`unpack` with a state codec (names and properties), not ids, which is why a lost mod block in a saved chunk loads
+as air (B1-B9) and not as a crash.
+
+**Vanilla client on an out-of-range block-state id.** Recorded in `registries-phase0.md` (the vanilla client
+disconnects). Not re-measured here: the scan confirms the only senders (table above) all use ids of the stand-in.
+
+**Chunk loading after an unknown key.** Measured earlier (B1-B9): the section loads with air for the unknown state,
+one ERROR line per section, nothing is regenerated.
+
+**`Bootstrap.validate` and missing translations.** `Bootstrap.validate()` calls `getMissingTranslations(Language)` and
+passes each name to a lambda that only logs `Missing translations: {}` at ERROR (`Logger.error`). It does not throw.
+`Commands.validate()` and `DefaultAttributes.validate()` are unrelated to mod entries. Conclusion: a registered mod
+entry without a lang key costs one ERROR log line, not a boot failure. (`Bootstrap.checkBootstrapCalled` throws
+`IllegalStateException` only if bootstrap has not run.)
+
+**Unanswered login query.** `ServerLoginPacketListenerImpl.handleCustomQueryPacket(ServerboundCustomQueryAnswerPacket)`
+calls `disconnect(Component)` for an answer it did not ask for. The vanilla client's answer to a query it does not know
+(an empty answer) was not re-measured in this pass; the existing login-phase gate documents the observed behaviour. This matches the existing "Login-phase registry gate" design
+(the gate lives in the configuration phase, not the login query).
+
+**Where a server resource pack is pushed (for phase 1c).** `ServerResourcePackConfigurationTask.start` sends one
+`ClientboundResourcePackPushPacket(id, url, hash, required, Optional<prompt>)` built from
+`MinecraftServer$ServerResourcePackInfo` (`id()`, `url()`, `hash()`, `isRequired()`, `prompt()`). That is the single
+seam for an owner-hosted pack URL: Arbor can supply a `ServerResourcePackInfo` (URL, SHA-1, id derived from the
+hash) without a new pack protocol. The *data pack* side is `PackRepository`: it holds a `Set<RepositorySource>` passed
+to its constructor, built in `ServerPacksSource.createPackRepository(LevelStorageAccess)`, called from
+`net.minecraft.server.Main`. A mod data pack source therefore hooks `ServerPacksSource.createPackRepository` (add one
+`RepositorySource`), not `PackRepository` itself, which has no add-source method and no public callers outside
+`repository/`.
+
+**Still to be measured (phase 1b tests, not blockers for writing code):** an extra `arbor/<mod>/` folder beside the
+world (not scanned; the 1b removal test on a scratch world will show whether the game ignores it); and the `pack.mcmeta`
+layout for a pushed pack (1c).
