@@ -32,7 +32,7 @@ rootProject.name = "greeter"
 `build.gradle.kts` compiles against the **api jar of an Arbor release**. The build downloads it once and
 refuses it if its sha256 differs from the one you pinned. Open the release page of the Arbor version you
 want, copy the line for `arbor-api-<version>.jar` from `SHA256SUMS`, and put the version and the hash at the top
-(below they are those of 0.3.0, the first release):
+(below they are those of 0.3.0, the first release with a published api jar):
 
 ```kotlin file=examples/getting-started/standalone/build.gradle.kts
 import java.net.URI

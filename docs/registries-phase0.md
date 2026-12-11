@@ -166,10 +166,11 @@ saved, then the **plain game (no agent, no mod)** loads the same world. Hand-run
 
 **Decision.** The gate passed: removing the mod loses **the block itself and nothing else** (it becomes air), the
 world loads, other blocks, containers and terrain are preserved, and nothing is regenerated. So a prototype was built
-(`content().registerBlock`, experimental, `docs/hooks.md` "Registered blocks"). It is as lossy as registered items
-(R8): the registered thing is deleted, not replaced by a stand-in. A stand-in written on save (so the block
-survives removal as, say, stone) would need `PalettedContainer` writing to substitute names; not built, same
-reasoning as for items. Limits of the prototype: one state per block, no block entities (a chest-like block needs a
+(`content().registerBlock`, experimental, `docs/hooks.md` "Registered blocks"). It is lossy, as registered items
+were before 0.3.0 (R8): the registered block is deleted, not replaced by a stand-in. Registered items are now
+saved as stand-ins (`docs/hooks.md`, "Lossless registered items"); blocks are not. A stand-in written on save (so
+the block survives removal as, say, stone) would need `PalettedContainer` writing to substitute names; not built.
+Limits of the prototype: one state per block, no block entities (a chest-like block needs a
 `BlockEntityType`, whose id is on the wire and in chunk data), no custom shape, sound or light, no loot table (so
 nothing drops in survival), no tags or recipes. Prefer virtual items/blocks (A0) when the content must survive removal.
 
