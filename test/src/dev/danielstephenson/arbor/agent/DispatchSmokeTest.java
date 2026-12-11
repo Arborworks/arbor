@@ -330,6 +330,7 @@ public final class DispatchSmokeTest {
         coreChecks(root);
         screenModelChecks(root);
         ReachChecks.run();
+        HudStackChecks.run();
         System.out.println("DispatchSmokeTest: PASS");
     }
 
