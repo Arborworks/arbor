@@ -1,9 +1,10 @@
 package dev.danielstephenson.arbor.agent;
 
 import dev.danielstephenson.arbor.api.Side;
-import dev.danielstephenson.arbor.bridge.ArborBridge;
 import java.lang.instrument.ClassFileTransformer;
 import java.lang.instrument.Instrumentation;
+import java.net.URISyntaxException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
@@ -17,7 +18,7 @@ import java.util.List;
  * is not); {@code -Darbor.side=client|server} overrides it.
  *
  * <p>The manifest's {@code Boot-Class-Path} puts arbor-bridge.jar on the bootstrap class path
- * before this runs, so game classes can resolve {@link ArborBridge}.
+ * before this runs, so game classes can resolve {@code ArborBridge}.
  */
 public final class ArborAgent {
     static final String TRANSFORMER = "dev.danielstephenson.arbor.agent.HookTransformer";
@@ -25,29 +26,36 @@ public final class ArborAgent {
 
     private ArborAgent() {}
 
+    // Everything that touches a bridge class lives in ArborBoot: the JVM verifies this class when it
+    // calls premain, and verification would load the bridge's types before the check below could run.
     public static void premain(String args, Instrumentation inst) throws Exception {
-        Path modsDir = Path.of(args == null || args.isBlank() ? "mods" : args);
-        Side side = detectSide();
-        ModLoader.log("arbor agent starting on Java " + Runtime.version() + " (" + side + ")");
+        // First, before anything touches a bridge class: a missing bridge jar otherwise dies as a bare
+        // NoClassDefFoundError.
+        Path agentJar = agentJarPath();
+        Path missing = agentJar == null ? null : missingBridge(agentJar);
+        if (missing != null) {
+            String message = missing + " not found. arbor-agent.jar loads the bridge through Boot-Class-Path,"
+                    + " so put arbor-bridge.jar next to arbor-agent.jar (both come from the same release).";
+            System.err.println("[arbor] " + message);
+            throw new IllegalStateException(message);
+        }
+        ArborBoot.start(args, inst);
+    }
 
-        // Known before mods load, so onLoad can read context.gameVersion().
-        GameVersion.read(null).ifPresent(GAME_VERSION::set);
-        CommandRegistry commands = new CommandRegistry();
-        EventBus bus = new EventBus(commands);
-        ModLoader loader = new ModLoader(modsDir, side, bus, commands);
-        List<String> mods = loader.loadAll();
-        registerBuiltins(commands, mods);
-        ArborBridge.install(bus);
+    /** The bridge jar the manifest's Boot-Class-Path expects beside {@code agentJar}, or null if it is there. */
+    static Path missingBridge(Path agentJar) {
+        Path bridge = agentJar.resolveSibling("arbor-bridge.jar");
+        return Files.isRegularFile(bridge) ? null : bridge;
+    }
 
-        // The hook table depends on the game version (version.json in the game jar). The system loader
-        // sees it on both sides today (the server bundler jar and the client jar carry one); if it
-        // does not, the transformer reads it through the game's own loader on the first game class.
-        VersionedTransformer transformer = new VersionedTransformer(side, ArborAgent::hookTransformer,
-                GAME_VERSION::set);
-        GameVersion.read(null).ifPresent(transformer::resolve);
-        inst.addTransformer(transformer);
-        ModLoader.log(mods.size() + " mod(s) loaded"
-                + (transformer.resolved() ? "" : "; game version not known yet, hook table picked on first game class"));
+    /** The jar this agent was loaded from, or null when that is not a file (then the check is skipped). */
+    private static Path agentJarPath() {
+        try {
+            var source = ArborAgent.class.getProtectionDomain().getCodeSource();
+            return source == null ? null : Path.of(source.getLocation().toURI()).toAbsolutePath();
+        } catch (URISyntaxException | RuntimeException e) {
+            return null;
+        }
     }
 
     /** The detected game version ("26.3"), or null until it is known. */
