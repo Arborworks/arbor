@@ -3,6 +3,7 @@
 ## Unreleased
 
 - **Docs:** README, getting-started, mod-metadata and registries-phase0 now reflect lossless registered items and `registerBlock` (0.3.0).
+- **Test client script:** `run-test-client.sh` no longer depends on the order of the server mod list in the network hello check.
 
 ## 0.3.0 (2026-12-08)
 
