@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Docs:** README, getting-started, mod-metadata and registries-phase0 now reflect lossless registered items and `registerBlock` (0.3.0).
+
 ## 0.3.0 (2026-12-08)
 
 - **Registered blocks (EXPERIMENTAL, phase 0 measured):** `content().registerBlock(id, BlockSpec)` (needs

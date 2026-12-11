@@ -13,10 +13,10 @@ optional: a jar without one loads as before (its `ArborMod.id()`, version `unkno
 | `version` | Dotted numbers, optional `-suffix` (`1.2.0`, `2.0-beta`). Default `unknown`. |
 | `name`, `description` | Free text. Name defaults to the id. |
 | `authors` | Comma-separated. |
-| `requires-arbor` | Lowest Arbor API version the mod needs (this agent is `0.1.0`). Too new: the mod is skipped. |
+| `requires-arbor` | Lowest Arbor API version the mod needs (a mod can read the running one from `context.arborVersion()`). Too new: the mod is skipped. |
 | `depends` | Comma-separated mod ids, each optionally `id>=1.2`. All must be loaded (and new enough). |
 | `optional-depends` | Same syntax. Loaded before this mod when present; absence is fine. |
-| `experimental` | Comma-separated experimental features the mod opts into. Today only `registries` (needed by `content().registerItem`; removing such a mod later leaves vanilla stand-in items, see docs/hooks.md "Lossless registered items"). |
+| `experimental` | Comma-separated experimental features the mod opts into. Today only `registries` (needed by `content().registerItem` and `registerBlock`; removing such a mod later leaves vanilla stand-in items, see docs/hooks.md "Lossless registered items"). |
 
 ```properties
 id=svc-consumer
