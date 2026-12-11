@@ -575,7 +575,7 @@ reading the calling method. Companion to `docs/registries-phase0.md` (measured b
 | Symbol | Users (class: method) | What it means for A0 |
 |--------|-----------------------|----------------------|
 | `BLOCK_STATE_REGISTRY` | `PalettedContainerFactory.create`, `ClientboundBlockUpdatePacket` (handle), `ClientboundSectionBlocksUpdatePacket` (read), `ClientboundAddTransientBlockPacket` (read, write), `BlockParticleOption.streamCodec`, `EntityDataSerializers` (block-state serializers), `Blocks.<clinit>` (fills it) | These are the only direct readers of the id map. The chunk palette (`PalettedContainerFactory`) and every block-update packet go through it. A stand-in is a vanilla state, so every id written is an id the vanilla client knows. |
-| `Block.getId(BlockState)` | `ClientboundSectionBlocksUpdatePacket.write`, `EntityDataSerializers$2.encode` (optional block state), `FallingBlockEntity.getAddEntityPacket`, and the level-event (2001, block destroyed) callers: `AbstractBedBlock.playerWillDestroy`, `DoublePlantBlock.preventDropFromBottomPart`, `PowderSnowBlock.pickupBlock`, `TurtleEggBlock` (2 callers), `BrushableBlock.onBrokenAfterFall`, `BrushableBlockEntity.brushingCompleted`, `CarvedPumpkinBlock.clearPatternBlocks`, `BreakDoorGoal.tick`, `EatBlockGoal.tick`, `Fox.tick`, `Rabbit$RaidGardenGoal.tick`, `Turtle.aiStep`, plus the data report `BlockListReport` | Eight to ten places send a state id outside chunk data (break particles, falling blocks, entity data). All use the state the world holds, which for A0 is the stand-in. Nothing here needs to change for A0. For A1 (a state with a mod-only id) every row above would leak an id the client cannot decode. |
+| `Block.getId(BlockState)` | `ClientboundSectionBlocksUpdatePacket.write`, `EntityDataSerializers$2.encode` (optional block state), `FallingBlockEntity.getAddEntityPacket`, and these callers (by their names, break and destroy effects that pass a state id as event or entity data): `AbstractBedBlock.playerWillDestroy`, `DoublePlantBlock.preventDropFromBottomPart`, `PowderSnowBlock.pickupBlock`, `TurtleEggBlock` (2 callers), `BrushableBlock.onBrokenAfterFall`, `BrushableBlockEntity.brushingCompleted`, `CarvedPumpkinBlock.clearPatternBlocks`, `BreakDoorGoal.tick`, `EatBlockGoal.tick`, `Fox.tick`, `Rabbit$RaidGardenGoal.tick`, `Turtle.aiStep`, plus the data report `BlockListReport` | About fifteen call sites send a state id outside chunk data (break effects, falling blocks, entity data); the exact packet each uses was not traced here. All use the state the world holds, which for A0 is the stand-in. Nothing here needs to change for A0. For A1 (a state with a mod-only id) every row above would leak an id the client cannot decode. |
 | `Block.stateById(int)` | `FallingBlockEntity.recreateFromPacket`, `EntityDataSerializers$2.decode` | Client side decoding; irrelevant to the server. |
 
 Conclusion: A0 is safe against all of these because the stand-in is always a real vanilla state. The scan also shows
@@ -584,13 +584,13 @@ why A1 stays experimental: its mod ids would have to be substituted at each of t
 **`PalettedContainer.write`.** `PalettedContainer.write(FriendlyByteBuf)` acquires the container lock, then calls
 `PalettedContainer$Data.write(buf, Strategy.globalMap())`. `globalMap()` is the id map (`BLOCK_STATE_REGISTRY` for
 blocks). The data is written through whichever palette is in use (`SingleValuePalette`, `LinearPalette`,
-`HashMapPalette`, `GlobalPalette`); only `GlobalPalette` writes raw global ids, the others write the palette
-entries as ids too, so every id on the wire passes through `globalMap().getId`. The chunk save path uses `pack` /
+`HashMapPalette`, `GlobalPalette`); the `Palette` classes were listed, their bodies were not read. The scan shows
+only that the write goes through `globalMap()` (the id map). The chunk save path uses `pack` /
 `unpack` with a state codec (names and properties), not ids, which is why a lost mod block in a saved chunk loads
 as air (B1-B9) and not as a crash.
 
-**Vanilla client on an out-of-range block-state id.** Measured earlier (`registries-phase0.md`): the vanilla client
-disconnects. Not re-measured here: the scan confirms the only senders (table above) all use ids of the stand-in.
+**Vanilla client on an out-of-range block-state id.** Recorded in `registries-phase0.md` (the vanilla client
+disconnects). Not re-measured here: the scan confirms the only senders (table above) all use ids of the stand-in.
 
 **Chunk loading after an unknown key.** Measured earlier (B1-B9): the section loads with air for the unknown state,
 one ERROR line per section, nothing is regenerated.
@@ -602,9 +602,8 @@ entry without a lang key costs one ERROR log line, not a boot failure. (`Bootstr
 `IllegalStateException` only if bootstrap has not run.)
 
 **Unanswered login query.** `ServerLoginPacketListenerImpl.handleCustomQueryPacket(ServerboundCustomQueryAnswerPacket)`
-calls `disconnect(Component)` for an answer it did not ask for. The vanilla client answers every login query with an
-empty payload; a query nobody handles is therefore answered with `null`, and the server side of Arbor must treat
-that as "vanilla client" and not as a protocol error. This matches the existing "Login-phase registry gate" design
+calls `disconnect(Component)` for an answer it did not ask for. The vanilla client's answer to a query it does not know
+(an empty answer) was not re-measured in this pass; the existing login-phase gate documents the observed behaviour. This matches the existing "Login-phase registry gate" design
 (the gate lives in the configuration phase, not the login query).
 
 **Where a server resource pack is pushed (for phase 1c).** `ServerResourcePackConfigurationTask.start` sends one
@@ -618,6 +617,5 @@ to its constructor, built in `ServerPacksSource.createPackRepository(LevelStorag
 `repository/`.
 
 **Still to be measured (phase 1b tests, not blockers for writing code):** an extra `arbor/<mod>/` folder beside the
-world (the game's world reader opens only the fixed names `level.dat`, `region`, `entities`, `poi`, `data`, `playerdata`,
-`DIM-1`, `DIM1`, `datapacks`, `session.lock`; the 1b removal test will show it in `check.sh`); and the `pack.mcmeta`
+world (not scanned; the 1b removal test on a scratch world will show whether the game ignores it); and the `pack.mcmeta`
 layout for a pushed pack (1c).
