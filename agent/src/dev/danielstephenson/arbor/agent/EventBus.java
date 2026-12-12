@@ -477,6 +477,11 @@ final class EventBus implements ArborBridge.Sink {
                     : java.util.Optional.ofNullable(Facades.player(GameAccess.player(s, uuid)));
         }
 
+        @Override public java.util.Optional<java.util.UUID> playerId(String name) {
+            Object s = gameServer;
+            return s == null ? java.util.Optional.empty() : GameAccess.knownPlayerId(s, name);
+        }
+
         @Override public void broadcast(String message) {
             Object s = gameServer;
             if (s == null) {

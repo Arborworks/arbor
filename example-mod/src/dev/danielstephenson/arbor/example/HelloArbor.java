@@ -99,7 +99,8 @@ public final class HelloArbor implements ArborMod {
                 log.info(e.player().name() + " places a block at " + e.pos());
             }
         });
-        events.onPlayerDeath(d -> log.info(d.player().name() + " died: " + d.message() + " (" + d.damageType() + ")"));
+        events.onPlayerDeath(d -> log.info(d.player().name() + " died: " + d.message() + " (" + d.damageType() + "), killer "
+                + d.killer().map(Player::name).orElse("none")));
         events.onPlayerRespawn(p -> log.info(p.name() + " respawned at " + p.location()));
         events.onBeforeEntityDamage(e -> {
             if (!e.entity().isPlayer()) {
@@ -221,6 +222,21 @@ public final class HelloArbor implements ArborMod {
                     int taken = target.take(sender.args().string("item"), sender.args().integer("count"));
                     log.info("took " + taken + " of " + sender.args().string("item") + " from " + target.name());
                 });
+        // Arbor-id item access: /arbortakeid, /arborcountid, /arborshrink, and the offline name lookup /arborknown
+        commands.command("arbortakeid").permission(2).argument("target", ArgType.PLAYER)
+                .argument("count", ArgType.INTEGER).argument("item", ArgType.TEXT).executes(sender -> {
+                    int taken = sender.args().player("target").takeArbor(sender.args().string("item"), sender.args().integer("count"));
+                    log.info("took " + taken + " of arbor id " + sender.args().string("item"));
+                });
+        commands.command("arborcountid").permission(2).argument("target", ArgType.PLAYER)
+                .argument("item", ArgType.TEXT).executes(sender -> log.info("counted "
+                        + sender.args().player("target").countArbor(sender.args().string("item")) + " of arbor id "
+                        + sender.args().string("item")));
+        commands.command("arborshrink").permission(2).argument("target", ArgType.PLAYER)
+                .argument("count", ArgType.INTEGER).executes(sender -> log.info("shrank held by "
+                        + sender.args().player("target").shrinkHeld(sender.args().integer("count"))));
+        commands.command("arborknown").permission(2).argument("name", ArgType.TEXT).executes(sender -> log.info(
+                "known player " + sender.args().string("name") + ": " + context.server().playerId(sender.args().string("name"))));
         serverReach(context);
         // /mark and /back: per-player data, teleport, block lookup
         commands.command("mark").executes(sender -> {

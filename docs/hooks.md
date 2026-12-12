@@ -192,6 +192,10 @@ from the 26.3 server jar.
 | `Player.heldItem/ItemView` | `LivingEntity.getMainHandItem()`, `getItemInHand(InteractionHand)`, `ItemStack.isEmpty/getItem/getCount`, `BuiltInRegistries.ITEM`, `Registry.getKey(Item)`, `DataComponentHolder.get(DataComponentType)` with `DataComponents.CUSTOM_DATA`, `CustomData.copyTag()`, `CompoundTag.getString(String)` -> `Optional<String>` (key `arbor_id`) |
 | `Player.give` | `Identifier.tryParse`, `Registry.containsKey(Identifier)` / `getValue(Identifier)`, `new ItemStack(ItemLike, int)` (one, then `getMaxStackSize()` / `setCount` per stack), `Player.getInventory()`, `Inventory.add(ItemStack)`, leftovers `Entity.spawnAtLocation(ServerLevel, ItemStack)` |
 | `Player.take` | `Inventory.getNonEquipmentItems()` (the 36 main slots), `ItemStack.shrink(int)`, `Inventory.setChanged()` |
+| `Player.takeArbor`, `Player.countArbor` | as `Player.take`, matching the stack's `minecraft:custom_data` string `arbor_id` (Arbor's own key) instead of the item id |
+| `Player.shrinkHeld` | `Player.getMainHandItem()`, `ItemStack.shrink(int)`, `Inventory.setChanged()` |
+| `PlayerDeath.killer` | `DamageSource.getEntity()` (the causing entity, so a projectile gives its owner), a `ServerPlayer` check as for `EntityDeath.killer` |
+| `Server.playerId` | `PlayerList.getPlayerByName`, then `MinecraftServer.services()`, `Services.nameToIdCache()`, the resolver's private `profilesByName` map, `GameProfileInfo.nameAndId()`, `NameAndId.id()` (the `usercache.json` store; `UserNameToIdResolver.get(String)` is not used because it asks Mojang on a miss) |
 | `BlockInteractEvent.blockId/dimension/hand` | `Level.getBlockState(BlockPos)`, `BlockState.getBlock()`, `BuiltInRegistries.BLOCK.getKey`, `Level.dimension()`, `InteractionHand.name()` |
 | `ContainerOpenEvent`, `ContainerOpen` | `MenuProvider.getDisplayName()`, `Component.getString()`, `BlockEntity.getBlockPos()`, `AbstractContainerMenu.getType()`, `BuiltInRegistries.MENU`, `Registry.getKey` |
 | `Server.bossBar` | `ServerBossEvent` and `BossEvent$BossBarColor` / `BossEvent$BossBarOverlay` as above |

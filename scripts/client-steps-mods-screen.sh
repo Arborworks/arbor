@@ -36,9 +36,17 @@ client_shot 25-back-on-pause-menu
 # multiplayer list; Back goes to the title screen, which has its own Mods button)
 client_click 510 427
 wait_client 'left the world or server' 30
-sleep 4
-client_click 745 523
-sleep 4
+# Leaving unloads the server's resource pack: the game reloads its resources, and clicks during the reload
+# are lost (slow on a busy machine). Click Back until the title screen is shown again (the example mod logs
+# each time); nothing on the title screen sits at that spot, so a repeated click does no harm.
+titles=$(count_client 'title screen shown')
+for _ in $(seq 1 12); do
+  sleep 5
+  [ "$(count_client 'title screen shown')" -gt "$titles" ] && break
+  client_click 745 523
+done
+[ "$(count_client 'title screen shown')" -gt "$titles" ] || { echo "timed out waiting for the title screen" >&2; exit 1; }
+sleep 2
 client_shot 26-title-screen-mods-button
 client_click 153 108
 wait_client 'mods screen: 1 client mod(s), no Arbor server' 20
