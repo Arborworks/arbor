@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.6.0 (2026-12-12)
+
 - **Recipes (A7): crafting recipes, with virtual results.** `Content.shaped(id, result, count, pattern, key)`,
   `shapeless(id, result, count, ingredients...)` and `recipe(id, RecipeSpec)` add crafting recipes; call them in
   `onLoad`. Each mod's recipes are written as vanilla recipe JSON into a data pack `arbor/<mod>` (under `arbor-packs/`
