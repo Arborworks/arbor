@@ -75,6 +75,7 @@ final class EventBus implements ArborBridge.Sink {
 
     EventBus(CommandRegistry commands) {
         this.commands = commands;
+        network.onServerHello(modsMenu::serverJoined);
         converters.put(HookPoint.SERVER_STARTED, (a, b) -> server);
         converters.put(HookPoint.SERVER_TICK, (a, b) -> server);
         converters.put(HookPoint.SERVER_STOPPING, (a, b) -> server);

@@ -59,6 +59,18 @@ final class ModLoader {
         bus.modList(this::loadedMods);
         bus.recipePacks().configure(modsDir.toAbsolutePath().normalize().resolveSibling("arbor-packs"),
                 id -> java.util.Optional.ofNullable(items.byId(id)));
+        bus.modRegistry().modsDir(modsDir);
+    }
+
+    private static final Pattern NOT_LOADED = Pattern.compile("mod (\\S+)(?: \\([^)]*\\))? not loaded: (.*)");
+
+    /** Logs {@code message}; a "mod X not loaded: why" line is also listed on the Mods screen. */
+    private void report(String message) {
+        log(message);
+        java.util.regex.Matcher m = NOT_LOADED.matcher(message);
+        if (m.matches()) {
+            bus.modRegistry().notLoaded(m.group(1), m.group(2));
+        }
     }
 
     /** The data folder's name before the project was renamed to Arbor (12-2026). */
@@ -119,17 +131,17 @@ final class ModLoader {
                 ModFailures.report("unknown", "mod discovery", e);
                 continue;
             }
-            candidate(provider, descriptors, experimental).ifPresent(candidates::add);
+            candidate(provider, descriptors, experimental, this::report).ifPresent(candidates::add);
         }
         Set<String> failed = new HashSet<>();
-        for (ModResolver.Candidate c : ModResolver.resolve(candidates, Versions.ARBOR, ModLoader::log)) {
+        for (ModResolver.Candidate c : ModResolver.resolve(candidates, Versions.ARBOR, this::report)) {
             ModInfo info = c.info();
             String id = info.id();
             ArborMod mod = (ArborMod) c.source();
             String type = mod.getClass().getName();
             Optional<ModDependency> lost = info.depends().stream().filter(d -> failed.contains(d.id())).findFirst();
             if (lost.isPresent()) {
-                log("mod " + id + " not loaded: dependency " + lost.get().id() + " failed to load");
+                report("mod " + id + " not loaded: dependency " + lost.get().id() + " failed to load");
                 failed.add(id);
                 continue;
             }
@@ -150,6 +162,7 @@ final class ModLoader {
                 services.removeAll(id);
                 failed.add(id);
                 ModFailures.report(id, "onLoad", t);
+                bus.modRegistry().notLoaded(id, "failed while loading: " + t);
             }
         }
         return loadedMods();
@@ -166,7 +179,8 @@ final class ModLoader {
     /** One discovered mod: instantiated, id checked, descriptor matched; empty (and logged) if unusable. */
     private static Optional<ModResolver.Candidate> candidate(ServiceLoader.Provider<ArborMod> provider,
                                                             Map<Path, ModDescriptors> descriptors,
-                                                            Map<String, java.util.Set<String>> experimental) {
+                                                            Map<String, java.util.Set<String>> experimental,
+                                                            java.util.function.Consumer<String> report) {
         String type = provider.type().getName();
         ArborMod mod;
         String id;
@@ -175,10 +189,11 @@ final class ModLoader {
             id = mod.id();
         } catch (Throwable t) {
             ModFailures.report(type, "entry point", t);
+            report.accept("mod " + type + " not loaded: failed to start: " + t);
             return Optional.empty();
         }
         if (id == null || !ID.matcher(id).matches()) {
-            log("mod " + type + " not loaded: invalid id " + id);
+            report.accept("mod " + type + " not loaded: invalid id " + id);
             return Optional.empty();
         }
         ModDescriptors d = descriptors.get(jarOf(provider.type()));
@@ -188,13 +203,13 @@ final class ModLoader {
         try {
             ModInfo info = ModDescriptor.parse(d.text);
             if (!info.id().equals(id)) {
-                log("mod " + type + " not loaded: " + ModDescriptor.FILE + " says id " + info.id() + " but the mod says " + id);
+                report.accept("mod " + type + " not loaded: " + ModDescriptor.FILE + " says id " + info.id() + " but the mod says " + id);
                 return Optional.empty();
             }
             experimental.put(id, ModDescriptor.experimental(d.text));
             return Optional.of(new ModResolver.Candidate(info, mod));
         } catch (IllegalArgumentException e) {
-            log("mod " + id + " (" + type + ") not loaded: " + e.getMessage());
+            report.accept("mod " + id + " (" + type + ") not loaded: " + e.getMessage());
             return Optional.empty();
         }
     }

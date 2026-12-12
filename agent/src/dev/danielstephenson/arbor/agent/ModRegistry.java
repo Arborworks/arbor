@@ -24,7 +24,12 @@ final class ModRegistry {
         }
     }
 
+    /** A mod that was found but not loaded, and why (shown on the Mods screen). */
+    record NotLoaded(String id, String reason) {}
+
     private final List<Info> mods = new CopyOnWriteArrayList<>();
+    private final List<NotLoaded> notLoaded = new CopyOnWriteArrayList<>();
+    private volatile java.nio.file.Path modsDir;
     private final Map<String, Supplier<ModScreen>> configScreens = new ConcurrentHashMap<>();
 
     void add(Info info) {
@@ -38,6 +43,24 @@ final class ModRegistry {
 
     List<Info> mods() {
         return mods;
+    }
+
+    void notLoaded(String id, String reason) {
+        notLoaded.removeIf(n -> n.id().equals(id));
+        notLoaded.add(new NotLoaded(id, reason));
+    }
+
+    List<NotLoaded> notLoaded() {
+        return notLoaded;
+    }
+
+    /** The folder the mods were loaded from (absolute), or null before the loader ran. */
+    java.nio.file.Path modsDir() {
+        return modsDir;
+    }
+
+    void modsDir(java.nio.file.Path dir) {
+        modsDir = dir.toAbsolutePath().normalize();
     }
 
     void setConfigScreen(String modId, Supplier<ModScreen> screen) {

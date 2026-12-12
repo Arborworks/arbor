@@ -432,8 +432,11 @@ then restores a rebound key from options.txt, and `save()` writes it back, with 
   harness size (854x480, GUI scale 2): the title screen's menu starts at `height / 4 + 48`, the pause menu's
   title is centered; checked by screenshot (`scripts/client-steps-mods-screen.sh`). The pause screen only
   builds its menu when `PauseScreen.showsPauseMenu()` is true; the button is skipped otherwise.
-- The Mods screen is an ordinary `ModScreen` built on each open: client mods (id, version, name; the version
-  is `ArborMod.version()` or the jar manifest's `Implementation-Version`), the server's mods (the list of its
+- The Mods screen is an ordinary `ModScreen` built on each open: client mods (name, version, id; the version
+  is `ArborMod.version()` or the jar manifest's `Implementation-Version`), the mods that were found but not
+  loaded (`ModRegistry.notLoaded`, fed from the loader's "mod X not loaded: why" lines and onLoad crashes), an
+  "Open mods folder" button (`com.mojang.blaze3d.Blaze3D.openPath(Path)`, the call the resource pack screen
+  uses in 26.3), the server's mods (the list of its
   `arbor/hello` payload, see Network; "not connected to an Arbor server" otherwise) and a "Configure" button
   per mod that called `ClientEvents.registerConfigScreen`, or that has a config file and no screen (see below).
 - Scrolling (round 3): a `ModScreen` whose rows (text, fields, buttons) do not fit the window is laid out with

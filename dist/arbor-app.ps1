@@ -109,6 +109,25 @@ function Set-ArborProfile($data, [string]$appDir) {
     }
 }
 
+function Ask([string]$text) {
+    Write-Host $text
+    if ($Quiet) { return $false }
+    Add-Type -AssemblyName System.Windows.Forms
+    return [System.Windows.Forms.MessageBox]::Show($text, 'Arbor', 'YesNo', 'Question') -eq 'Yes'
+}
+
+# Asks the launcher to close the way its own window's X does (it saves its files first), then waits.
+function Close-Launcher([int]$timeoutSeconds = 20) {
+    $procs = @(Get-Process -Name 'MinecraftLauncher' -ErrorAction SilentlyContinue)
+    foreach ($p in $procs) { [void]$p.CloseMainWindow() }
+    $deadline = (Get-Date).AddSeconds($timeoutSeconds)
+    while ((Get-Date) -lt $deadline) {
+        if (-not (Get-Process -Name 'MinecraftLauncher' -ErrorAction SilentlyContinue)) { return $true }
+        Start-Sleep -Milliseconds 500
+    }
+    return $false
+}
+
 function Test-LauncherRunning {
     if ($AssumeLauncherClosed) { return $false }
     return [bool](Get-Process -Name 'MinecraftLauncher' -ErrorAction SilentlyContinue)
@@ -148,10 +167,20 @@ function Invoke-Launch([string]$appDir) {
     $running = Test-LauncherRunning
     if ($running) {
         if (-not (Test-ProfileCurrent $data $appDir)) {
-            Say "Close the Minecraft Launcher, then click Arbor again. (The launcher overwrites its installation list while it is open, so Arbor waits until it is closed to add '$ProfileName'.)" 'Warning'
-            exit 3
+            $why = "The Minecraft Launcher is open. Arbor has to add '$ProfileName' while it is closed (the launcher overwrites its installation list while it runs)."
+            if (-not (Ask "$why`n`nClose the Minecraft Launcher now and open it again with Arbor?")) {
+                Say "Close the Minecraft Launcher, then click Arbor again." 'Warning'
+                exit 3
+            }
+            if (-not (Close-Launcher)) {
+                Say "The Minecraft Launcher did not close. Close it yourself, then click Arbor again." 'Warning'
+                exit 3
+            }
+            $running = $false
+            $data = Read-Profiles $ProfilesPath # the launcher saved its list on the way out
         }
-    } else {
+    }
+    if (-not $running) {
         Set-ArborProfile $data $appDir
         Write-Profiles $ProfilesPath $data
     }

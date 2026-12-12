@@ -2,6 +2,9 @@ package dev.danielstephenson.arbor.agent;
 
 import dev.danielstephenson.arbor.api.Client;
 import dev.danielstephenson.arbor.api.ModScreen;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.function.Supplier;
 
@@ -13,7 +16,7 @@ import java.util.function.Supplier;
  */
 final class ModsMenu {
     static final String LABEL = "Mods";
-    private static final int BUTTON_WIDTH = 60;
+    private static final int BUTTON_WIDTH = 76;
     private static final int BUTTON_HEIGHT = 20;
     private static final int MARGIN = 4;
 
@@ -37,28 +40,59 @@ final class ModsMenu {
                 return; // the pause screen without its menu: no widgets to sit beside
             }
             Object mc = client.minecraft();
-            client.screens().addButton(screen, LABEL, MARGIN, MARGIN, BUTTON_WIDTH, BUTTON_HEIGHT,
+            client.screens().addButton(screen, label(), MARGIN, MARGIN, BUTTON_WIDTH, BUTTON_HEIGHT,
                     () -> client.client(mc).openModsScreen());
         } catch (ReflectiveOperationException | RuntimeException e) {
             ModLoader.log("could not add the Mods button: " + e);
         }
     }
 
-    /** The screen: client mods, the server's mods when connected to an Arbor server, a Configure button per config screen. The column scrolls when it is taller than the window; Done stays in view. */
+    /** The server's hello arrived: a toast says this is an Arbor server and which mods it runs. */
+    void serverJoined(List<String> server) {
+        String body = server.isEmpty() ? "No server mods" : shorten(server.size() + " mod(s): " + String.join(", ", server));
+        ModLoader.log("joined an Arbor server: toast \"" + body + "\"");
+        try {
+            client.toast("Arbor server", body);
+        } catch (RuntimeException e) {
+            ModLoader.log("could not show the Arbor server toast: " + e);
+        }
+    }
+
+    /** The button's label: "Mods (N)", with a red "!" when a mod was found but not loaded. */
+    String label() {
+        String label = LABEL + " (" + registry.mods().size() + ")";
+        return registry.notLoaded().isEmpty() ? label : label + " \u00a7c!";
+    }
+
+    /**
+     * The screen: client mods (name, version, id), the mods that were found but not loaded and why, the
+     * server's mods when connected to an Arbor server, a Configure button per config screen and a button
+     * that opens the mods folder. The column scrolls when it is taller than the window; Done stays in view.
+     */
     ModScreen screen() {
         ModScreen.Builder b = ModScreen.builder("Arbor mods");
+        b.line(GRAY + "Arbor " + Versions.ARBOR);
         List<ModRegistry.Info> mods = registry.mods();
-        b.line("Client mods (" + mods.size() + ")");
-        listed(b, mods.stream().map(ModRegistry.Info::line).toList());
+        b.line(YELLOW + "Client mods (" + mods.size() + ")");
+        if (mods.isEmpty()) {
+            b.line(GRAY + "None yet. Put mod jars in the mods folder and restart.");
+        }
+        listed(b, mods.stream().map(ModsMenu::entry).toList());
+        List<ModRegistry.NotLoaded> problems = registry.notLoaded();
+        if (!problems.isEmpty()) {
+            b.line(RED + "Not loaded (" + problems.size() + ")");
+            listed(b, problems.stream().map(p -> p.id() + GRAY + "  " + shorten(p.reason())).toList());
+        }
         boolean connected = Boolean.TRUE.equals(serverHasArbor.get());
         ModLoader.log("mods screen: " + mods.size() + " client mod(s), "
-                + (connected ? serverMods.get().size() + " server mod(s)" : "no Arbor server"));
+                + (connected ? serverMods.get().size() + " server mod(s)" : "no Arbor server")
+                + (problems.isEmpty() ? "" : ", " + problems.size() + " not loaded"));
         if (connected) {
             List<String> server = serverMods.get();
-            b.line("Server mods (" + server.size() + ")");
+            b.line(YELLOW + "On this server (" + server.size() + ")");
             listed(b, server);
         } else {
-            b.line("Server mods: not connected to an Arbor server");
+            b.line(GRAY + "Not connected to an Arbor server");
         }
         for (ModRegistry.Info m : mods) {
             Supplier<ModScreen> config = registry.configScreen(m.id());
@@ -69,8 +103,48 @@ final class ModsMenu {
                 });
             }
         }
+        Path dir = registry.modsDir();
+        if (dir != null) {
+            b.button("Open mods folder", c -> openFolder(dir));
+        }
         b.footerButton("Done", Client::closeScreen);
         return b.build();
+    }
+
+    private static final String GRAY = "\u00a77";
+    private static final String YELLOW = "\u00a7e";
+    private static final String RED = "\u00a7c";
+    private static final String RESET = "\u00a7r";
+    private static final int REASON_MAX = 70;
+
+    /** "Name v1.2 (id)": the version and the id are grey and left out when unknown or equal to the name. */
+    static String entry(ModRegistry.Info m) {
+        StringBuilder b = new StringBuilder(m.name()).append(GRAY);
+        if (!m.version().isEmpty()) {
+            b.append("  v").append(m.version());
+        }
+        if (!m.name().equals(m.id())) {
+            b.append("  ").append(m.id());
+        }
+        return b.append(RESET).toString();
+    }
+
+    static String shorten(String reason) {
+        String r = reason == null ? "" : reason.strip();
+        return r.length() <= REASON_MAX ? r : r.substring(0, REASON_MAX - 3) + "...";
+    }
+
+    /** Opens {@code dir} in the system file browser the way the game's resource pack screen does. */
+    private void openFolder(Path dir) {
+        try {
+            Files.createDirectories(dir);
+            ClassLoader game = client.minecraft().getClass().getClassLoader();
+            Class<?> blaze = Class.forName("com.mojang.blaze3d.Blaze3D", true, game);
+            blaze.getMethod("openPath", Path.class).invoke(null, dir);
+            ModLoader.log("mods screen: opened the mods folder " + dir);
+        } catch (IOException | ReflectiveOperationException | RuntimeException e) {
+            ModLoader.log("mods screen: could not open the mods folder " + dir + ": " + e);
+        }
     }
 
     /** Every mod gets a line; a long list scrolls (the column scrolls with the mouse wheel). */

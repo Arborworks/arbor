@@ -246,6 +246,17 @@ public final class ModRobustnessTest {
         check(out.contains("[arbor] mod needs-newer not loaded: needs Arbor 9.0.0 or newer, this is " + Versions.ARBOR), "too-new line\n" + out);
         check(!out.contains("THIS MUST NOT RUN"), "rejected mods never ran");
         check(out.indexOf("loaded mod svc-provider") < out.indexOf("loaded mod svc-consumer"), "provider loads before consumer");
+        // the Mods screen lists every mod that was found but not loaded, with the reason
+        Map<String, String> notLoaded = new java.util.HashMap<>();
+        bus.modRegistry().notLoaded().forEach(n -> notLoaded.put(n.id(), n.reason()));
+        check(notLoaded.get("missing-dep").equals("missing dependency no-such-mod"), "not-loaded missing-dep " + notLoaded);
+        check(notLoaded.get("needs-newer").startsWith("needs Arbor 9.0.0"), "not-loaded needs-newer " + notLoaded);
+        check(notLoaded.get("broken-load").startsWith("failed while loading: java.lang.IllegalStateException"), "not-loaded broken-load " + notLoaded);
+        check(notLoaded.size() == 3, "only the three rejected mods: " + notLoaded);
+        check(bus.modRegistry().modsDir().equals(dir.resolve("mods").toAbsolutePath().normalize()), "mods dir recorded");
+        check(ModsMenu.entry(new ModRegistry.Info("kdr", "Kills and Deaths", "0.1.0")).equals("Kills and Deaths\u00a77  v0.1.0  kdr\u00a7r"), "entry line");
+        check(ModsMenu.entry(new ModRegistry.Info("x", "x", "")).equals("x\u00a77\u00a7r"), "bare entry line");
+        check(ModsMenu.shorten("a".repeat(100)).length() == 70 && ModsMenu.shorten(" short ").equals("short"), "reason shortened");
 
         // isolation: a listener that throws every tick, a task and a later listener that must still run
         ArborBridge.install(bus);

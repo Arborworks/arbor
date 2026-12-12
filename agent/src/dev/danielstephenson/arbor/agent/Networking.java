@@ -279,6 +279,11 @@ final class Networking {
         serverMods = List.of();
     }
 
+    /** Arbor's own listener for the server's hello (client side): {@code listener} gets the server's mod ids. */
+    void onServerHello(Consumer<List<String>> listener) {
+        serverReady.add(listener);
+    }
+
     /** Whether the server we are connected to answered with its hello (client side). */
     boolean serverHasArbor() {
         return serverHasArbor;
