@@ -57,7 +57,8 @@ sleep 2
 client_shot 62-ui-images-tooltip
 # count the pixels that changed (by more than about 40 of 255) where the tooltip box is drawn, right of and below the pointer
 BOX=380x80+520+325
-CHANGED=$(compare -metric AE -fuzz 15.7% "$SHOTS/61-ui-images-plain.png[$BOX]" "$SHOTS/62-ui-images-tooltip.png[$BOX]" null: 2>&1 | awk '{ print int($1) }')
+# compare exits 1 when the images differ (the expected case), so its status is ignored and only the count is read
+CHANGED=$( { compare -metric AE -fuzz 15.7% "$SHOTS/61-ui-images-plain.png[$BOX]" "$SHOTS/62-ui-images-tooltip.png[$BOX]" null: 2>&1 || true; } | awk '{ print int($1) }')
 if [ "${CHANGED:-0}" -lt 3000 ]; then echo "no tooltip appeared on hover: only ${CHANGED:-0} pixels changed where the tooltip should be" >&2; exit 1; fi
 echo "tooltip drawn: $CHANGED pixels changed"
 echo "PASS ui-images: the tooltip appears when the mouse rests on the image"
