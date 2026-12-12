@@ -14,6 +14,8 @@ public final class UiLimits {
     public static final int MAX_FIELD_VALUE = 256;
     /** Most columns of a grid. */
     public static final int MAX_GRID_COLUMNS = 16;
+    /** Largest side of a canvas, in GUI pixels. */
+    public static final int MAX_CANVAS = 2048;
     /** Longest widget id. */
     public static final int MAX_ID = 64;
     /** What a widget id looks like. */

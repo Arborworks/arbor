@@ -2,6 +2,7 @@ package dev.danielstephenson.arbor.agent;
 
 import dev.danielstephenson.arbor.api.Client;
 import dev.danielstephenson.arbor.api.Node;
+import dev.danielstephenson.arbor.api.UiCanvas;
 import dev.danielstephenson.arbor.api.UiHandle;
 import dev.danielstephenson.arbor.api.UiLimits;
 import dev.danielstephenson.arbor.api.UiScreen;
@@ -84,6 +85,10 @@ final class UiScreens {
         final Map<String, Object> boxes = new LinkedHashMap<>();
         /** Every id-carrying node of the current tree, by id (tab content included). */
         final Map<String, Node> nodes = new LinkedHashMap<>();
+        final List<CanvasSlot> canvases = new ArrayList<>();
+        final CanvasBudget budget;
+        final java.util.Set<String> reported = GameCanvas.newReported();
+        boolean quiet;
 
         Session(UiScreen spec, Object minecraft, Function<Object, Client> clients, Consumer<Runnable> onClientThread) {
             this.spec = spec;
@@ -91,6 +96,7 @@ final class UiScreens {
             this.minecraft = minecraft;
             this.clients = clients;
             this.onClientThread = onClientThread;
+            this.budget = new CanvasBudget(UiCanvas.MAX_PRIMITIVES, "UI screen " + spec.title(), ModLoader::log);
             fill(root);
         }
 
@@ -331,6 +337,7 @@ final class UiScreens {
             s.visibleConds.clear();
         }
         s.imageWidgets.clear();
+        s.canvases.clear();
         int width = (Integer) Facades.field(screen, "width");
         int height = (Integer) Facades.field(screen, "height");
         Object outer = Reflect.call(c.linear, "vertical");
@@ -650,6 +657,12 @@ final class UiScreens {
                 return Reflect.create(c.itemDisplay, Facades.field(c.screen, "minecraft"), 0, 0, 16, 16, c.literal(n.text()), stack,
                         true, true);
             }
+            case CANVAS -> {
+                // an empty spacer reserves the layout space; draw() paints the painter there, after the widgets
+                Object spacer = Reflect.create(c.spacer, n.width(), n.height());
+                c.session.canvases.add(new CanvasSlot(spacer, n.width(), n.height(), n.painter()));
+                return spacer;
+            }
             default -> throw new IllegalStateException("unknown node kind " + n.kind());
         }
     }
@@ -744,6 +757,43 @@ final class UiScreens {
             return null;
         };
         return Proxy.newProxyInstance(loader, new Class<?>[] {iface}, h);
+    }
+
+    /** A canvas node's reserved layout element, size and painter. */
+    private record CanvasSlot(Object element, int width, int height, java.util.function.Consumer<UiCanvas> painter) {}
+
+    /** Hook {@code screen_draw}: paints the canvases of a UI screen (after its widgets). */
+    void draw(Object screen, Object extractor) {
+        Session s = sessions.get(screen);
+        if (s == null || s.canvases.isEmpty()) {
+            return;
+        }
+        s.budget.newFrame();
+        Object font = Facades.field(screen, "font");
+        int w = (Integer) Facades.field(screen, "width");
+        int h = (Integer) Facades.field(screen, "height");
+        for (CanvasSlot slot : s.canvases) {
+            try {
+                int x = (Integer) Reflect.call(slot.element(), "getX");
+                int y = (Integer) Reflect.call(slot.element(), "getY");
+                GameCanvas canvas = new GameCanvas(extractor, font, slot.width(), slot.height(), s.budget, s.reported);
+                canvas.translated(x, y, () -> slot.painter().accept(canvas));
+            } catch (ReflectiveOperationException | RuntimeException e) {
+                if (s.reported.add("painter " + e)) {
+                    ModLoader.log("canvas painter of UI screen " + s.spec.title() + " failed: " + e);
+                }
+            }
+        }
+    }
+
+    /** A canvas over the whole screen for {@code onScreenDraw} listeners (sharing the frame's budget), or null for a screen that is not ours. */
+    UiCanvas screenCanvas(Object screen, Object extractor) {
+        Session s = sessions.get(screen);
+        if (s == null) {
+            return null;
+        }
+        return new GameCanvas(extractor, Facades.field(screen, "font"), (Integer) Facades.field(screen, "width"),
+                (Integer) Facades.field(screen, "height"), s.budget, s.reported);
     }
 
     private static void fire(Session s, BiConsumer<Client, UiState> handler, String what) {

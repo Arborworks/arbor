@@ -103,3 +103,32 @@ button exists, is clickable and overlaps nothing.
 
 The widgets demo is the `ui-widgets` key (default `I`); `scripts/client-steps-ui-list.sh`, `-ui-slider.sh` and
 `-ui-toggle-cycle.sh` drive it on a real client and wait for the `ui-demo: ...` log lines.
+## Canvas (U2a)
+
+`Ui.canvas(width, height, painter)` is a node that reserves `width` x `height` GUI pixels in the layout. Each frame,
+after the widgets, the painter is called with a `UiCanvas` whose origin is the top-left of that rectangle:
+
+| Call | Draws |
+|---|---|
+| `fill(x, y, w, h, argb)`, `fillGradient(x, y, w, h, topArgb, bottomArgb)`, `outline(x, y, w, h, argb)` | rectangles (alpha 0 is drawn opaque) |
+| `text(text, x, y, argb, shadow, scale)`, `textWrapped(text, x, y, maxWidth, argb, shadow)`, `wrap`, `textWidth`, `lineHeight` | text; scale is above 0 and at most 16 |
+| `texture(id, x, y, w, h, u, v, regionW, regionH, texW, texH)` | a region of a texture, e.g. `minecraft:textures/block/stone.png` or `mymod:textures/gui/panel.png` (the full path, in vanilla assets or the mod jar) |
+| `item(itemId, x, y)` | a 16x16 item icon, e.g. `minecraft:diamond`; unknown ids are skipped with one log line |
+
+Mods never see game types, GL state or a `RenderPipeline`. A screen draws at most `UiCanvas.MAX_PRIMITIVES` (2000)
+primitives per frame; the rest are ignored and one line is logged. A painter that throws is logged once and skipped.
+Drawing is **not clipped** to the canvas rectangle (scissor arrives with U2b), so keep drawing inside it.
+`ClientEvents.onScreenDraw(painter)` runs a painter over the whole screen (origin at the top-left) for any screen Arbor
+made. On a version without these, both throw `UnsupportedOperationException` ("needs Arbor 0.7.0 or later").
+
+Game side (checked with `javap` on the 26.3 client jar): textured blits use `GuiGraphicsExtractor.blit(RenderPipeline,
+Identifier, x, y, u, v, w, h, regionW, regionH, texW, texH)` with `net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED`
+(a public static final `com.mojang.renderpearl.api.pipeline.RenderPipeline`); other constants there (`GUI`, `GUI_TEXT`,
+`GUI_TEXTURED_PREMULTIPLIED_ALPHA`, ...) are not used. The generated screen class overrides `extractRenderState` and fires the
+internal `screen_draw` hook after the widgets.
+
+![Canvas demo](media/ui-canvas.png)
+
+The demo is the `canvas-demo` key (default `V`) in the example client mod; `scripts/client-steps-ui-canvas.sh` opens it on a
+real client and takes the screenshot above.
+

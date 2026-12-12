@@ -112,6 +112,7 @@ final class EventBus implements ArborBridge.Sink {
         converters.put(HookPoint.ADVANCEMENT, ServerReach::advancement);
         converters.put(HookPoint.SERVER_EMPTY, (a, b) -> server);
         converters.put(HookPoint.HUD_TEXT, Facades::hud);
+        converters.put(HookPoint.SCREEN_DRAW, (a, b) -> screens.screenCanvas(a, b));
         converters.put(HookPoint.CLIENT_STARTED, (a, b) -> client.client(a));
         converters.put(HookPoint.TITLE_SCREEN, (a, b) -> client.client(a));
         converters.put(HookPoint.CLIENT_TICK, (a, b) -> client.client(a));
@@ -201,6 +202,7 @@ final class EventBus implements ArborBridge.Sink {
             @Override public void onClientTick(Consumer<Client> l) { add(HookPoint.CLIENT_TICK, modId, l); }
             @Override public void onClientStopping(Consumer<Client> l) { add(HookPoint.CLIENT_STOPPING, modId, l); }
             @Override public void onHudText(Consumer<HudCanvas> l) { add(HookPoint.HUD_TEXT, modId, l); }
+            @Override public void onScreenDraw(Consumer<dev.danielstephenson.arbor.api.UiCanvas> l) { add(HookPoint.SCREEN_DRAW, modId, l); }
             @Override public void onJoinWorld(Consumer<Client> l) { add(HookPoint.JOIN_WORLD, modId, l); }
             @Override public void onLeaveWorld(Consumer<Client> l) { add(HookPoint.LEAVE_WORLD, modId, l); }
             @Override public void onScreenBuilt(ScreenKind kind, Consumer<ScreenBuildContext> l) {
@@ -353,6 +355,7 @@ final class EventBus implements ArborBridge.Sink {
                 screens.removed(a);
                 return null;
             }
+            case HookPoint.SCREEN_DRAW -> screens.draw(a, b); // then the onScreenDraw listeners below
             case HookPoint.REGISTRIES_OPEN -> {
                 if (a instanceof Class<?> registries) {
                     registeredItems.open(registries);

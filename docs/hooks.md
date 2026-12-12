@@ -424,6 +424,11 @@ then restores a rebound key from options.txt, and `save()` writes it back, with 
   (`SliderClassGenerator`): the constructor stores two `Consumer` fields before calling `super(x, y, w, h, Component,
   double)`, `updateMessage()` and `applyValue()` call them, and `arborValue()`, `arborRaw(double)`, `arborSet(double)` give
   reflection access to `value`/`setValue`. TransformCheck verifies the class against the client jar.
+- `UiCanvas` (U2a, docs/ui.md): the generated `ArborModScreen` also overrides `Screen.extractRenderState(GuiGraphicsExtractor, int,
+  int, float)`, calls super, then fires the internal `screen_draw` hook (no hook-table entry). Drawing uses
+  `GuiGraphicsExtractor.fill/fillGradient/outline/text(Font, String, x, y, color, shadow)/item(ItemStack, x, y)/
+  blit(RenderPipeline, Identifier, x, y, u, v, w, h, regionW, regionH, texW, texH)` with
+  `RenderPipelines.GUI_TEXTURED`, `Identifier.parse`, `BuiltInRegistries.ITEM` and `pose().pushMatrix/translate/scale/popMatrix`.
 - `Client.openScreen(ModScreen)`: `Gui.setScreen(Screen)` (what `Minecraft.setScreenAndShow` calls; `null`
   closes), `Gui.screen()` to know whether the current screen is a mod screen (`closeScreen` only closes those).
   `Screen` is abstract with a protected `Screen(Component)` constructor and an empty protected `init()`;

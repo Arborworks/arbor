@@ -124,6 +124,11 @@ public final class HelloArborClient implements ArborMod {
                     log.info("key ui-images pressed");
                     client.openScreen(uiImages(context, log));
                 });
+        events.registerKey("canvas-demo", "Open the canvas demo", context.config().get("canvas-key", "V"),
+                "Hello Arbor", client -> {
+                    log.info("key canvas-demo pressed");
+                    client.openScreen(canvasDemo(log));
+                });
     }
 
     /**
@@ -164,6 +169,39 @@ public final class HelloArborClient implements ArborMod {
                 client.openScreen(uiDemo(log));
             }));
         }
+    }
+
+    /**
+     * A screen with a custom drawing canvas: a gradient, outlines, scaled text, a vanilla texture and an item. The
+     * painter runs every frame; it logs {@code canvas-demo: drawn} once (the proof script waits on that line).
+     */
+    private static UiScreen canvasDemo(ModLogger log) {
+        boolean[] logged = {false};
+        return UiScreen.builder("Canvas demo")
+                .root(Ui.column(
+                        Ui.canvas(240, 110, canvas -> {
+                            canvas.fillGradient(0, 0, 240, 110, 0xFF2040A0, 0xFF102010);
+                            canvas.outline(0, 0, 240, 110, 0xFFFFFFFF);
+                            canvas.outline(4, 4, 232, 102, 0xFFFFD040);
+                            canvas.fill(10, 10, 40, 40, 0xFFB03030);
+                            canvas.text("Arbor canvas", 56, 12, 0xFFFFFFFF, true, 2.0f);
+                            canvas.text("scaled text, shadow", 56, 34, 0xFFE0E0E0, true, 1.0f);
+                            canvas.texture("minecraft:textures/block/stone.png", 12, 56, 32, 32, 0, 0, 16, 16, 16, 16);
+                            canvas.item("minecraft:diamond", 60, 62);
+                            canvas.item("minecraft:golden_apple", 84, 62);
+                            canvas.textWrapped("Wrapped text flows within a width.", 112, 60, 118, 0xFFFFFFFF, false);
+                            if (!logged[0]) {
+                                logged[0] = true;
+                                log.info("canvas-demo: drawn " + canvas.width() + "x" + canvas.height());
+                            }
+                        }),
+                        Ui.spacer(0, 4),
+                        Ui.button("close", "Close").width(90)))
+                .onClick("close", (client, state) -> {
+                    log.info("canvas-demo: click close");
+                    client.closeScreen();
+                })
+                .build();
     }
 
     /** A mod screen: a title, two lines of text and two buttons. */

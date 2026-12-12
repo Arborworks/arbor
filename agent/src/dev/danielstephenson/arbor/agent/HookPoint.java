@@ -179,6 +179,8 @@ public record HookPoint(String owner, String method, String descriptor, At at, S
     public static final String SCREEN_INIT = "screen_init";
     /** Internal, fired by the generated mod-screen class: its {@code removed()} ran (closed or replaced). */
     public static final String SCREEN_REMOVED = "screen_removed";
+    /** Internal, fired by the generated mod-screen class: its {@code extractRenderState} ran (canvases and {@code onScreenDraw}). */
+    public static final String SCREEN_DRAW = "screen_draw";
 
     /**
      * Internal: {@code BuiltInRegistries.freeze()} is about to run (both sides): the one window in which
