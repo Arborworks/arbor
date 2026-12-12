@@ -39,6 +39,12 @@ import java.util.regex.Pattern;
 final class Networking {
     static final String NAMESPACE = "arbor";
     static final String HELLO = "arbor/hello";
+    /**
+     * Capabilities, after the hello (kept apart so an old peer, which reads the hello as a mod id list, is not
+     * confused): the client sends {@code ui=<highest version>} once the server's hello arrived, the server answers
+     * with the version both speak ({@code ui=0}: none). An old peer ignores the channel.
+     */
+    static final String CAPS = "arbor/caps";
     /** The registered item ids (sorted, comma separated), sent by the server on join and answered by the client. */
     static final String REGISTRY = "arbor/registry";
     /** Ticks a joining player gets to prove it has the server's registered items before it is removed. */
@@ -72,6 +78,10 @@ final class Networking {
     private volatile Supplier<List<String>> registered = List::of;
     private volatile dev.danielstephenson.arbor.api.Scheduler gateScheduler;
     private volatile boolean serverHasArbor;
+    /** Server side: the server screen wire version agreed with each Arbor player (absent: none). */
+    private final Map<UUID, Integer> uiVersions = new ConcurrentHashMap<>();
+    /** Client side: the server screen wire version agreed with the server (0: none). */
+    private volatile int serverUiVersion;
     private volatile List<String> serverMods = List.of();
 
     Networking(Supplier<Object> gameServer, Supplier<Object> gameClient, Supplier<List<String>> mods) {
@@ -268,6 +278,7 @@ final class Networking {
         try {
             registryOk.remove(GameAccess.uuid(player));
             arborPlayers.remove(GameAccess.uuid(player));
+            uiVersions.remove(GameAccess.uuid(player));
         } catch (RuntimeException e) {
             // not a real player (tests); nothing to forget
         }
@@ -276,6 +287,7 @@ final class Networking {
     /** Back on the title screen: no server any more. */
     void clientDisconnected() {
         serverHasArbor = false;
+        serverUiVersion = 0;
         serverMods = List.of();
     }
 
@@ -287,6 +299,16 @@ final class Networking {
     /** Whether the server we are connected to answered with its hello (client side). */
     boolean serverHasArbor() {
         return serverHasArbor;
+    }
+
+    /** Server side: the server-screen wire version agreed with this player (0: none, e.g. vanilla or old Arbor client). */
+    int uiVersion(Player player) {
+        return uiVersions.getOrDefault(player.uuid(), 0);
+    }
+
+    /** Client side: the server-screen wire version agreed with the server (0: none). */
+    int serverUiVersion() {
+        return serverUiVersion;
     }
 
     /** The mod ids the server's hello listed (empty when not connected to an Arbor server). */
@@ -316,6 +338,16 @@ final class Networking {
             }
             return;
         }
+        if (channel.equals(CAPS)) {
+            if (arborPlayers.contains(p.uuid())) { // only after the hello
+                int agreed = UiWire.negotiate(UiWireLimits.VERSION, UiWire.parseUiVersion(
+                        data.length > 256 ? "" : new String(data, StandardCharsets.UTF_8)));
+                uiVersions.put(p.uuid(), agreed);
+                send(player, CAPS, ("ui=" + agreed).getBytes(StandardCharsets.UTF_8), false);
+                ModLoader.log("network: " + p.name() + " server screens: " + (agreed == 0 ? "not supported" : "wire version " + agreed));
+            }
+            return;
+        }
         List<BiConsumer<Player, Message>> handlers = fromPlayers.get(channel);
         if (handlers == null) {
             ModLoader.log("network: nobody listens on " + channel + " (from " + p.name() + ")");
@@ -342,7 +374,16 @@ final class Networking {
             serverHasArbor = true;
             ModLoader.log("network: the server runs Arbor (server mods: " + String.join(", ", serverMods) + ")");
             sendToServer(HELLO, String.join(",", mods.get()).getBytes(StandardCharsets.UTF_8));
+            sendToServer(CAPS, UiWire.capability().getBytes(StandardCharsets.UTF_8));
             serverReady.forEach(l -> safely("server ready", () -> l.accept(serverMods)));
+            return;
+        }
+        if (channel.equals(CAPS)) {
+            if (serverHasArbor) { // only after the server's hello
+                serverUiVersion = UiWire.negotiate(UiWireLimits.VERSION,
+                        UiWire.parseUiVersion(data.length > 256 ? "" : new String(data, StandardCharsets.UTF_8)));
+                ModLoader.log("network: server screens with this server: " + (serverUiVersion == 0 ? "not supported" : "wire version " + serverUiVersion));
+            }
             return;
         }
         List<Consumer<Message>> handlers = fromServer.get(channel);
