@@ -8,7 +8,7 @@ subprojects {
     // Coordinates for mods in other repos: a composite build (includeBuild of an arbor checkout)
     // substitutes compileOnly("dev.danielstephenson.arbor:api") with this build's :api.
     group = "dev.danielstephenson.arbor"
-    version = "0.6.0"
+    version = "0.7.0-SNAPSHOT"
 
     extensions.configure<JavaPluginExtension> {
         sourceSets.named("main") {
@@ -75,7 +75,7 @@ val clientTestMods by tasks.registering(Sync::class) {
 tasks.register("check") {
     group = "verification"
     description = "Builds the jars and runs the smoke test (plus TransformCheck when the game jars are given)."
-    dependsOn(jars, testMods, clientTestMods, ":examples:getting-started:jar", ":test:smokeTest", ":test:robustnessTest", ":test:transformCheck")
+    dependsOn(jars, testMods, clientTestMods, ":examples:getting-started:jar", ":test:smokeTest", ":test:robustnessTest", ":test:uiWireTest", ":test:transformCheck")
 }
 
 /**

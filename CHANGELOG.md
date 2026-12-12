@@ -9,6 +9,13 @@
   limits: 256 options or rows, 16 tabs, icon counts 1 to 99. Compatibility: all additions are default methods that
   throw "needs Arbor 0.7.0 or later" on an older Arbor. The example client mod gains a `ui-widgets` key (I). `check.sh`
   proves slider, toggle, cycle, tabs, list and icons on a real client (`scripts/client-steps-ui-*.sh`). See docs/ui.md.
+- **Server screens, step 1 (U3a): wire codec and capability negotiation.** Internal groundwork, no screens open yet
+  and no public API change. The agent gained a bounded binary codec for the server-driven screen messages (open,
+  update, replace, close, and the click/change/submit/close events) with hard limits checked while reading (size,
+  depth, node count, string length, option counts, unknown node or message types, wrong version), so hostile or
+  broken input is refused with a reason. Arbor clients and servers now also exchange `ui=<version>` on a new
+  `arbor/caps` channel after the hello; vanilla clients, old Arbor clients and old servers ignore it and keep working
+  (the hello is unchanged). Proven by `UiWireTest` (round trips, malformed input, fuzz), `ModRobustnessTest` rows and `check.sh`.
 - **UI tree (U1a): `Client.openScreen(UiScreen)`.** Screens are described with `Ui.column/row/grid/frame/label/button/
   textField/spacer`; the agent builds real `LinearLayout`/`GridLayout`/`Button`/`EditBox` widgets from the tree, scrolls
   it when it does not fit, and checks limits (depth 12, 2000 nodes, unique ids). `UiState` reads field values;
