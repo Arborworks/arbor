@@ -304,6 +304,22 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   echo "arborknown NobodyHere" >&3
   wait_for 'known player NobodyHere: Optional.empty' 60
   echo "proof: playerId finds an online player and an offline cached one, case-insensitively, and none for a stranger"
+  # EntityHandle: one command drives spawn, name, tags, teleport, uuid lookup, entitiesNear, persistent, AI, invulnerable
+  echo "arborentity ArborBot" >&3
+  wait_for 'entity test: spawned minecraft:pig alive true at .* in minecraft:overworld' 60
+  wait_for 'entity test: name Rosie visible true' 60
+  wait_for 'entity test: tag added true again false has true tags \[arbor_pet\] removed true has false' 60
+  wait_for 'entity test: teleport true now ' 60
+  wait_for 'entity test: lookup by uuid true same true unknown false' 60
+  wait_for 'entity test: near far 1 near origin 0' 60
+  wait_for 'entity test: persistent before false set true now true cleared true now false' 60
+  wait_for 'entity test: ai before true set true now false' 60
+  wait_for 'entity test: invulnerable before false' 60
+  wait_for 'entity test: invulnerable now true' 60
+  wait_for 'entity test: player handle persistent false ai false' 60
+  wait_for 'entity test: name cleared true visible false' 60
+  wait_for 'entity test: spawn unknown type false' 60
+  echo "proof: EntityHandle spawn, custom name, tags, teleport, lookup by uuid, entitiesNear, persistent, AI and invulnerable on a real entity"
   echo "clear ArborBot" >&3
   # Entities: interact, then a pig killed by the bot's damage source
   echo "execute at ArborBot run summon minecraft:pig ~1 ~ ~ {Tags:[\"arbortest\"]}" >&3

@@ -9,6 +9,12 @@
   with `Location.chunk()` and `BlockPos.chunk(dimension)` (floor division by 16, right for negatives). `check.sh`
   proves each on a real server. Source note: `BlockEvent.dimension()` is abstract, so a mod that implements
   `BlockEvent` itself must add it (mods only receive these events).
+- **Entity handles (A2):** new `EntityHandle` (an `EntityRef` you can change): `location()`, `alive()`, `teleport(Location)`,
+  custom name (`customName()`, `setCustomName`, `clearCustomName`, name visibility), `persistent()` / `setPersistent(boolean)`
+  (mobs only, false for anything else), `aiEnabled()` / `setAiEnabled(boolean)` (`Mob.setNoAi`, mobs only), `invulnerable()` /
+  `setInvulnerable(boolean)` and scoreboard tags (`tags()`, `addTag`, `removeTag`, `hasTag`). `Server.entity(UUID)`,
+  `Server.entitiesNear(Location, radius)` and `Server.spawn(typeId, Location)` return them; all three are default methods
+  (empty), so existing `Server` implementations still compile. `check.sh` proves each on a real server.
 
 ## 0.4.0 (2026-12-11)
 

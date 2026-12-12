@@ -226,6 +226,26 @@ from the 26.3 server jar.
 | `Player.sidebar` | the four `Clientbound*Objective/Score` packets, `Objective` constructor, `Level.getScoreboard()` as above |
 | `Server.blockAt` | `new BlockPos(int, int, int)`, `Level.getBlockState(BlockPos)`, `BlockState.getBlock()`, `BuiltInRegistries.BLOCK.getKey(Block)` |
 
+### Entity handles: `Server.entity`, `entitiesNear`, `spawn` and `EntityHandle`
+
+No hook: all reflection on the entity or level object, every name read with `javap -p` on the 26.3 server jar.
+
+- **Lookup.** `Server.entity(uuid)` is `ServerLevel.getEntityInAnyDimension(UUID)` on each level in turn (`MinecraftServer.getAllLevels`);
+  `entitiesNear(center, r)` is `EntityGetter.getEntities(Entity, AABB)` (the entity argument null) on the center's level with an
+  `AABB(double x6)` box, then a sphere filter on `getX/getY/getZ`. Both include players.
+- **Spawn.** `BuiltInRegistries.ENTITY_TYPE.getOptional(Identifier)` (`Identifier.tryParse`), `EntityType.create(Level, EntitySpawnReason)`
+  with `EntitySpawnReason.COMMAND`, `Entity.snapTo(x, y, z, yaw, pitch)`, `ServerLevel.addFreshEntity(Entity)`. Empty for an unknown
+  id, a type that does not create (null) or a refused add. The spawn does not run `finalizeSpawn`, so mobs have no random variant or gear.
+- **Read.** `isAlive`, `getX/getY/getZ/getYRot/getXRot`, `level().dimension().identifier()`, `getCustomName().getString()`,
+  `isCustomNameVisible`, `isPersistenceRequired`, `isNoAi`, `isPermanentlyInvulnerable`, `entityTags()` (copied).
+- **Write.** `teleportTo(ServerLevel, x, y, z, Set<Relative>, yaw, pitch, boolean)` (the same call as `Player.teleport`; works across
+  dimensions), `setCustomName(Component)` (`Component.literal`) and `setCustomNameVisible(boolean)`, `setPermanentlyInvulnerable(boolean)`,
+  `addTag` / `removeTag`, and for mobs only `Mob.setNoAi(boolean)` and `Mob.setPersistenceRequired()`.
+- **Persistence caveats.** `Mob` has `setPersistenceRequired()` but no way back, so `setPersistent(false)` writes the private
+  `Mob.persistenceRequired` field (true is not undone by any game method). Entities that are not a `Mob` never despawn on their own
+  (and are not "persistence required" in the game's sense): `setPersistent` and `setAiEnabled` return false and do nothing.
+- Proven by `check.sh`: the example mod's `arborentity` command logs each step (`entity test: ...`).
+
 ### Virtual items (no hook; design A0)
 
 `context.content()` adds no hook and no registry entry. `ItemAccess` (agent) builds a vanilla stack by

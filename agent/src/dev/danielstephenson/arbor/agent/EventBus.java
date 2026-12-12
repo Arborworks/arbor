@@ -499,6 +499,26 @@ final class EventBus implements ArborBridge.Sink {
             return s == null || at == null ? java.util.Optional.empty() : GameAccess.blockAt(s, at);
         }
 
+        @Override public java.util.Optional<dev.danielstephenson.arbor.api.EntityHandle> entity(java.util.UUID uuid) {
+            Object s = gameServer;
+            return s == null || uuid == null ? java.util.Optional.empty()
+                    : java.util.Optional.ofNullable(GameAccess.entityByUuid(s, uuid)).map(Facades::entityHandle);
+        }
+
+        @Override public List<dev.danielstephenson.arbor.api.EntityHandle> entitiesNear(
+                dev.danielstephenson.arbor.api.Location center, double radius) {
+            Object s = gameServer;
+            return s == null || center == null ? List.of()
+                    : GameAccess.entitiesNear(s, center, radius).stream().map(Facades::entityHandle).toList();
+        }
+
+        @Override public java.util.Optional<dev.danielstephenson.arbor.api.EntityHandle> spawn(
+                String entityTypeId, dev.danielstephenson.arbor.api.Location at) {
+            Object s = gameServer;
+            return s == null || entityTypeId == null || at == null ? java.util.Optional.empty()
+                    : java.util.Optional.ofNullable(GameAccess.spawnEntity(s, entityTypeId, at)).map(Facades::entityHandle);
+        }
+
         @Override public String toString() { return "Server(tick " + serverTicks + ")"; }
     }
 }

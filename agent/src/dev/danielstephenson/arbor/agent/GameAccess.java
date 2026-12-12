@@ -83,6 +83,71 @@ final class GameAccess {
                 to.x(), to.y(), to.z(), Set.of(), to.yaw(), to.pitch(), false));
     }
 
+    // ---- entity handles (EntityHandle, Server.entity / entitiesNear / spawn) ----
+
+    /** A live entity in any dimension by uuid ({@code ServerLevel.getEntityInAnyDimension}); null if none. */
+    static Object entityByUuid(Object server, UUID uuid) {
+        return unchecked("ServerLevel.getEntityInAnyDimension", () -> {
+            for (Object level : (Iterable<?>) Reflect.call(server, "getAllLevels")) {
+                Object e = Reflect.call(level, "getEntityInAnyDimension", uuid);
+                if (e != null) {
+                    return e;
+                }
+            }
+            return null;
+        });
+    }
+
+    /** Entities inside the sphere of {@code radius} around the location ({@code EntityGetter.getEntities(Entity, AABB)}). */
+    static List<Object> entitiesNear(Object server, Location c, double radius) {
+        Optional<Object> level = level(server, c.dimension());
+        if (level.isEmpty() || radius < 0) {
+            return List.of();
+        }
+        return unchecked("EntityGetter.getEntities", () -> {
+            Object box = Reflect.create(Reflect.gameClass(server, "net.minecraft.world.phys.AABB"),
+                    c.x() - radius, c.y() - radius, c.z() - radius, c.x() + radius, c.y() + radius, c.z() + radius);
+            List<Object> found = new ArrayList<>();
+            for (Object e : (List<?>) Reflect.call(level.get(), "getEntities", (Object) null, box)) {
+                double dx = (Double) Reflect.call(e, "getX") - c.x();
+                double dy = (Double) Reflect.call(e, "getY") - c.y();
+                double dz = (Double) Reflect.call(e, "getZ") - c.z();
+                if (dx * dx + dy * dy + dz * dz <= radius * radius) {
+                    found.add(e);
+                }
+            }
+            return found;
+        });
+    }
+
+    /** Creates and adds an entity ({@code EntityType.create(Level, EntitySpawnReason)}, {@code snapTo}, {@code addFreshEntity}); null if it did not spawn. */
+    static Object spawnEntity(Object server, String typeId, Location at) {
+        Optional<Object> level = level(server, at.dimension());
+        if (level.isEmpty()) {
+            return null;
+        }
+        return unchecked("EntityType.create", () -> {
+            Object id = Reflect.call(Reflect.gameClass(server, "net.minecraft.resources.Identifier"), "tryParse", typeId);
+            if (id == null) {
+                return null;
+            }
+            Object registry = Reflect.gameClass(server, "net.minecraft.core.registries.BuiltInRegistries")
+                    .getField("ENTITY_TYPE").get(null);
+            Optional<?> type = (Optional<?>) Reflect.call(registry, "getOptional", id);
+            if (type.isEmpty()) {
+                return null;
+            }
+            Object reason = Reflect.gameClass(server, "net.minecraft.world.entity.EntitySpawnReason")
+                    .getField("COMMAND").get(null);
+            Object entity = Reflect.call(type.get(), "create", level.get(), reason);
+            if (entity == null) {
+                return null;
+            }
+            Reflect.call(entity, "snapTo", at.x(), at.y(), at.z(), at.yaw(), at.pitch());
+            return (Boolean) Reflect.call(level.get(), "addFreshEntity", entity) ? entity : null;
+        });
+    }
+
     static Object text(Object gameObject, String message) {
         return unchecked("Component.literal", () ->
                 Reflect.call(Reflect.gameClass(gameObject, "net.minecraft.network.chat.Component"), "literal", message));
