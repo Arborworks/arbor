@@ -172,6 +172,18 @@ For the client part, start the official launcher with the `-javaagent` argument 
 `arbor-launcher-args.py` (or `.ps1`) from the bundle, put `greeter.jar` in the game folder's `mods/`, and join
 the world: the HUD line appears top left and the chat shows the greeting.
 
+![Chat after joining: the client mod's line, the server mod's greeting, and the example mod's greeting; "Greeter is loaded" on the HUD, top left](media/guide-greeter-chat.png)
+
+`/greet Alex` answers in chat with the greeting and the name:
+
+![The reply to /greet Alex in the chat](media/guide-greet-command.png)
+
+The Mods button (title screen and pause menu) lists the mod with the `id`, `version` and `name` from
+`arbor-mod.properties`, under "Client mods" and, on an Arbor server, "Server mods"; a mod with a config file also
+gets a Configure button:
+
+![The Mods screen listing greeter v1.0.0 as client mod and server mod](media/guide-mods-screen-greeter.png)
+
 If a mod does not load, the log says why in one line: a missing dependency, a too-new `requires-arbor`, an `id`
 that does not match `ArborMod.id()`, a duplicate id.
 

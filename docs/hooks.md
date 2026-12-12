@@ -59,6 +59,20 @@ through the game's `data get`, `kill` -> death -> bot sends `PERFORM_RESPAWN` ->
 refused, items given/taken/read (incl. `arbor_id`), entity interact, entity death with a killer. Transformed
 classes also pass the JDK verifier (`TransformCheck`; `LivingEntity` needs fastutil in `MC_SERVER_LIBS`, which `check.sh` adds from the client libs).
 
+### What the main server hooks look like in game
+
+Real 26.3 client screenshots (retaken by `scripts/client-steps-doc-shots-guides.sh`). `player_joined`
+(`onPlayerJoin` plus `player.sendMessage`) shows as chat lines; the chat is opened here so that the whole history
+is visible. The first line comes from a client mod (`onJoinWorld` with `client.showMessage`), the other two from
+server mods:
+
+![Chat after joining: greetings sent by the client mod and by two server mods](media/guide-greeter-chat.png)
+
+A command (`commands().command(...)` with `sender.reply`) is typed with the slash and answers in chat. The
+example mod's `/hello` also lists the loaded mods:
+
+![The reply to /hello in the chat](media/guide-command-reply.png)
+
 ### Cancellable events: return paths (javap -c on the 26.3 server jar)
 
 - **Block break.** `destroyBlock(BlockPos)Z` begins with
