@@ -114,7 +114,34 @@ public final class ModRobustnessTest {
         check("policy: replace and clear keep the budget", many.snapshot().size() == FeaturePolicies.MAX_POLICIES);
         check("policy: a full encode fits in a caps message",
                 FeaturePolicies.encode(1, many.snapshot()).length() <= FeaturePolicies.MAX_CAPS_BYTES);
+        FeaturePolicies big = new FeaturePolicies();
+        for (int i = 0; i < FeaturePolicies.MAX_POLICIES; i++) {
+            big.set(("k" + "x".repeat(22) + i).substring(0, 24 - String.valueOf(i).length()) + i, "v".repeat(24));
+        }
+        String fullPolicies = FeaturePolicies.encodePolicies(big.snapshot());
+        String capsMsg = FeaturePolicies.encodeCaps(1);
+        check("policy: 16 max-length policies are over 256 bytes", fullPolicies.length() > 256
+                && fullPolicies.length() <= FeaturePolicies.MAX_CAPS_BYTES
+                && FeaturePolicies.parse(fullPolicies).equals(big.snapshot()));
+        check("policy: the caps message stays small and starts with ui=N", capsMsg.equals("ui=1") && capsMsg.length() <= 256);
+        check("policy: an old peer (256 limit) still reads ui=N", oldParseUi(capsMsg) == 1);
+        check("policy: the old single-message form would have been lost", oldParseUi(FeaturePolicies.encode(1, big.snapshot())) == 0);
+        check("policy: texture names of 'A b' and 'a_b' differ",
+                !HudTextures.textureName("A b", 0).equals(HudTextures.textureName("a_b", 0)));
         System.out.println("ModRobustnessTest: minimap core ok");
+    }
+
+    /** The 0.6.x reading of a caps message: over 256 characters is empty. */
+    private static int oldParseUi(String caps) {
+        if (caps.length() > 256) {
+            return 0;
+        }
+        for (String part : caps.split(",")) {
+            if (part.startsWith("ui=")) {
+                return Integer.parseInt(part.substring(3));
+            }
+        }
+        return 0;
     }
 
     private static void check(String what, boolean ok) {

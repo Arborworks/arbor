@@ -47,6 +47,8 @@ final class Networking {
      * the channel or the entries it does not know.
      */
     static final String CAPS = "arbor/caps";
+    /** Server to client: the feature policies ({@code p.minimap=off,...}), sent after every caps answer and on change. */
+    static final String POLICY = "arbor/policy";
     /** The registered item ids (sorted, comma separated), sent by the server on join and answered by the client. */
     static final String REGISTRY = "arbor/registry";
     /** Ticks a joining player gets to prove it has the server's registered items before it is removed. */
@@ -336,17 +338,59 @@ final class Networking {
         policiesChanged();
     }
 
+    /**
+     * Resends the policy set to every Arbor player, on the server thread, looking each player up again by uuid
+     * (the game replaces the player object on respawn).
+     */
     private void policiesChanged() {
-        arborHandles.forEach((id, handle) -> {
+        Object any = arborHandles.values().stream().findFirst().orElse(null);
+        if (any == null) {
+            return;
+        }
+        Runnable resend = () -> arborHandles.forEach((id, stale) -> {
             Integer ui = uiVersions.get(id);
             if (ui != null) { // answered the caps already; the others get the set with their answer
-                sendCaps(handle, ui);
+                sendCaps(currentHandle(id, stale), ui);
             }
         });
+        Object server = serverOrNull(any);
+        if (server == null) {
+            resend.run();
+            return;
+        }
+        try {
+            onGameThread(server, resend);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            ModLoader.log("network: could not queue the policy resend: " + e);
+        }
     }
 
+    /** The player's current game object (server thread), the stored one when the lookup is not possible. */
+    private Object currentHandle(UUID id, Object stale) {
+        try {
+            Object server = serverOrNull(stale);
+            Object fresh = server == null ? null : GameAccess.player(server, id);
+            return fresh == null ? stale : fresh;
+        } catch (RuntimeException e) {
+            return stale;
+        }
+    }
+
+    private static Object serverOrNull(Object player) {
+        try {
+            return GameAccess.serverOf(player);
+        } catch (RuntimeException e) {
+            return null; // not a real player (tests)
+        }
+    }
+
+    /**
+     * Old peers read {@code arbor/caps} only up to 256 characters, so the caps answer is just {@code ui=N}; the
+     * policies follow on their own channel, which an old peer does not listen on.
+     */
     private void sendCaps(Object player, int ui) {
-        send(player, CAPS, FeaturePolicies.encode(ui, policies.snapshot()).getBytes(StandardCharsets.UTF_8), false);
+        send(player, CAPS, FeaturePolicies.encodeCaps(ui).getBytes(StandardCharsets.UTF_8), false);
+        send(player, POLICY, FeaturePolicies.encodePolicies(policies.snapshot()).getBytes(StandardCharsets.UTF_8), false);
     }
 
     /** {@code config/arbor-policies.properties} in the server folder, read once, before the first policy is used. */
@@ -436,12 +480,18 @@ final class Networking {
             if (serverHasArbor) { // only after the server's hello
                 String caps = data.length > FeaturePolicies.MAX_CAPS_BYTES ? "" : new String(data, StandardCharsets.UTF_8);
                 serverUiVersion = UiWire.negotiate(UiWireLimits.VERSION, UiWire.parseUiVersion(caps));
-                Map<String, String> told = FeaturePolicies.parse(caps);
+                ModLoader.log("network: server screens with this server: " + (serverUiVersion == 0 ? "not supported" : "wire version " + serverUiVersion));
+            }
+            return;
+        }
+        if (channel.equals(POLICY)) {
+            if (serverHasArbor) {
+                Map<String, String> told = FeaturePolicies.parse(
+                        data.length > FeaturePolicies.MAX_CAPS_BYTES ? "" : new String(data, StandardCharsets.UTF_8));
                 if (!told.equals(serverPolicies)) {
                     ModLoader.log("network: server feature policies: " + (told.isEmpty() ? "none" : told));
                 }
                 serverPolicies = Map.copyOf(told);
-                ModLoader.log("network: server screens with this server: " + (serverUiVersion == 0 ? "not supported" : "wire version " + serverUiVersion));
             }
             return;
         }

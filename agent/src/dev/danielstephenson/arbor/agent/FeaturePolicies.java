@@ -79,11 +79,22 @@ final class FeaturePolicies {
         }
     }
 
-    /** The caps message the server sends: {@code ui=<version>} then every policy, in key order. */
-    static String encode(int uiVersion, Map<String, String> policies) {
-        StringBuilder s = new StringBuilder("ui=").append(uiVersion);
-        policies.forEach((k, v) -> s.append(',').append(PREFIX).append(k).append('=').append(v));
+    /** The caps message the server sends: only {@code ui=<version>}, so it stays far under an old peer's 256 characters. */
+    static String encodeCaps(int uiVersion) {
+        return "ui=" + uiVersion;
+    }
+
+    /** The policy message (channel {@code arbor/policy}): every policy as {@code p.<key>=<value>}, in key order. */
+    static String encodePolicies(Map<String, String> policies) {
+        StringBuilder s = new StringBuilder();
+        policies.forEach((k, v) -> s.append(s.length() == 0 ? "" : ",").append(PREFIX).append(k).append('=').append(v));
         return s.toString();
+    }
+
+    /** {@code ui=N} first, then the policies: the old single-message form (kept for tests of old peers). */
+    static String encode(int uiVersion, Map<String, String> policies) {
+        String p = encodePolicies(policies);
+        return p.isEmpty() ? encodeCaps(uiVersion) : encodeCaps(uiVersion) + "," + p;
     }
 
     /**

@@ -43,7 +43,7 @@
   256x256, 4 slots per mod, uploaded only when the pixels change). A server can set feature policies
   (`Network.setFeaturePolicy("minimap", "off")` or `config/arbor-policies.properties`), which Arbor clients read with
   `Client.serverPolicy("minimap")`; a client mod should obey the policy and tell the player why a feature is off. The
-  policies ride on the existing `arbor/caps` reply, so old clients and servers ignore them. The new interface methods are
+  policies ride on a new `arbor/policy` message sent after the `arbor/caps` reply (which stays `ui=<n>`), so old clients and servers ignore them and still agree on server screens. HUD image textures are released on the title screen, when a mod fails, and have collision-free names; `ClientWorld` reads the live level and player on each call and does not remember unloaded chunks. The new interface methods are
   defaults that throw `UnsupportedOperationException("... needs Arbor 0.7.0 or later")` on an older Arbor. The example
   client mod draws a 32x32 corner map (key `N` asks the example server mod to flip the policy). Proven by `ModRobustnessTest`
   rows and `check.sh` on a real client (`scripts/client-steps-minimap.sh`, screenshot `docs/media/ui-minimap-core.png`).

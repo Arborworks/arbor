@@ -393,9 +393,11 @@ only when they differ from the last upload. Bad sizes, a null or short array, a 
 highest block that has one), within 256 blocks of the player: no caves, no underground, no entities, so it gives no
 X-ray. Unloaded or out of range columns give 0.
 
-Policies: the server's `arbor/caps` reply is `ui=<n>,p.<key>=<value>,...` (key and value `[a-z0-9_.-]{1,24}`, at most 16,
-message at most 1024 bytes). It is sent again to every Arbor player when a policy changes. A peer that does not know
-`p.` entries ignores them (`ui=` is matched among the comma-separated parts).
+Policies: the server's `arbor/caps` reply stays `ui=<n>` (an Arbor 0.6.x peer reads only the first 256 characters of it, so
+nothing else rides on it). The policies follow on their own channel, `arbor/policy`: `p.<key>=<value>,...` (key and value
+`[a-z0-9_.-]{1,24}`, at most 16, message at most 1024 bytes). It is sent after every caps reply and, from the server
+thread, again to every Arbor player when a policy changes; a 0.6.x peer has no listener for it and ignores it. Old and new
+peers therefore keep agreeing on server screens however many policies are set.
 
 ### Client keys (`ClientEvents.registerKey`)
 

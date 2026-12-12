@@ -29,6 +29,8 @@ final class HudTextures {
 
     private final Supplier<Object> minecraft;
     private final Map<String, Slot> slots = new HashMap<>();
+    /** Mods whose textures are to be released on the next render-thread visit (queued from any thread). */
+    private final java.util.Queue<String> releaseQueue = new java.util.concurrent.ConcurrentLinkedQueue<>();
     private int created;
     private int uploads;
 
@@ -62,12 +64,63 @@ final class HudTextures {
                 || !Arrays.equals(old, 0, width * height, argb, 0, width * height);
     }
 
+    /** Queues the release of one mod's textures (a mod that failed or went away); safe from any thread. */
+    void releaseModLater(String mod) {
+        releaseQueue.add(mod);
+    }
+
+    /** Renders the queued releases; call on the render thread (each frame, before the HUD callbacks). */
+    void drain() {
+        for (String mod = releaseQueue.poll(); mod != null; mod = releaseQueue.poll()) {
+            releaseMod(mod);
+        }
+    }
+
+    /** Releases every texture of this mod (render thread). A later image call makes them again. */
+    void releaseMod(String mod) {
+        releaseMatching(mod + "#");
+    }
+
+    /** Releases every texture (render thread): back on the title screen, no mod keeps a GPU texture. */
+    void releaseAll() {
+        releaseQueue.clear();
+        releaseMatching("");
+    }
+
+    private void releaseMatching(String prefix) {
+        Object mc = minecraft.get();
+        java.util.Iterator<Map.Entry<String, Slot>> it = slots.entrySet().iterator();
+        while (it.hasNext()) {
+            Map.Entry<String, Slot> e = it.next();
+            if (e.getKey().startsWith(prefix)) {
+                try {
+                    if (mc != null) {
+                        release(mc, e.getValue());
+                    }
+                } catch (ReflectiveOperationException | RuntimeException ex) {
+                    ModLoader.log("hud images: could not release " + e.getKey() + ": " + ex);
+                }
+                it.remove();
+            }
+        }
+    }
+
+    /** Number of live slots (for tests). */
+    int slotCount() { return slots.size(); }
+
+    /** The texture name of a (mod, slot): sanitized id plus a short hash of the raw id, so "A b" and "a_b" differ. */
+    static String textureName(String mod, int slotNo) {
+        String clean = mod.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9_.-]", "_");
+        return "hud/" + clean + "-" + String.format("%08x", mod.hashCode()) + "/" + slotNo;
+    }
+
     /** Textures created / uploads done so far (for logs and tests). */
     int created() { return created; }
     int uploads() { return uploads; }
 
     /** The game {@code Identifier} of the texture holding these pixels, creating and uploading as needed. */
     Object prepare(String mod, int slotNo, int[] argb, int width, int height) {
+        drain();
         String key = mod + "#" + slotNo;
         Slot s = slots.computeIfAbsent(key, k -> new Slot());
         Object mc = minecraft.get();
@@ -99,7 +152,7 @@ final class HudTextures {
     }
 
     private void create(Object mc, Slot s, String mod, int slotNo, int width, int height) throws ReflectiveOperationException {
-        String name = "hud/" + mod.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9_.-]", "_") + "/" + slotNo;
+        String name = textureName(mod, slotNo);
         Class<?> textureClass = Reflect.gameClass(mc, "net.minecraft.client.renderer.texture.DynamicTexture");
         Supplier<String> label = () -> "arbor " + name;
         Object texture = textureClass.getConstructor(Supplier.class, int.class, int.class, boolean.class)

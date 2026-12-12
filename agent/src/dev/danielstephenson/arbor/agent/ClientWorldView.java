@@ -18,8 +18,6 @@ final class ClientWorldView implements ClientWorld {
     private static final int SEE_THROUGH = 24;
 
     private final Object mc;
-    private final Object level;
-    private final Object player;
     private final Class<?> blockPosClass;
     private final Object full;
     private final Object surface;
@@ -27,11 +25,10 @@ final class ClientWorldView implements ClientWorld {
     private int cachedX = Integer.MIN_VALUE;
     private int cachedZ = Integer.MIN_VALUE;
     private Object cachedChunk;
+    private Object cachedLevel;
 
-    private ClientWorldView(Object mc, Object level, Object player) throws ReflectiveOperationException {
+    private ClientWorldView(Object mc) throws ReflectiveOperationException {
         this.mc = mc;
-        this.level = level;
-        this.player = player;
         blockPosClass = Reflect.gameClass(mc, "net.minecraft.core.BlockPos");
         full = Reflect.gameClass(mc, "net.minecraft.world.level.chunk.status.ChunkStatus").getField("FULL").get(null);
         surface = Reflect.gameClass(mc, "net.minecraft.world.level.levelgen.Heightmap$Types").getField("WORLD_SURFACE").get(null);
@@ -46,7 +43,7 @@ final class ClientWorldView implements ClientWorld {
         return GameAccess.unchecked("ClientWorld", () -> {
             Object level = Facades.field(mc, "level");
             Object player = Facades.field(mc, "player");
-            return level == null || player == null ? null : new ClientWorldView(mc, level, player);
+            return level == null || player == null ? null : new ClientWorldView(mc);
         });
     }
 
@@ -54,18 +51,32 @@ final class ClientWorldView implements ClientWorld {
     @Override public double y() { return num("getY"); }
     @Override public double z() { return num("getZ"); }
     @Override public float yaw() { return (float) num("getYRot"); }
-    @Override public String dimension() { return GameAccess.dimension(level); }
+    @Override public String dimension() {
+        Object level = level();
+        return level == null ? "" : GameAccess.dimension(level);
+    }
+
+    // The level and player are read again on every call: they change on a dimension change or a respawn, and
+    // are gone on the title screen, so a view kept across frames never reads a stale one.
+    private Object level() { return GameAccess.unchecked("Minecraft.level", () -> Facades.field(mc, "level")); }
+
+    private Object player() { return GameAccess.unchecked("Minecraft.player", () -> Facades.field(mc, "player")); }
 
     private double num(String getter) {
-        return GameAccess.unchecked("player " + getter, () -> ((Number) Reflect.call(player, getter)).doubleValue());
+        Object player = player();
+        return player == null ? 0 : GameAccess.unchecked("player " + getter, () -> ((Number) Reflect.call(player, getter)).doubleValue());
     }
 
     @Override public int topColor(int x, int z) {
         if (Math.abs(x - Math.floor(x())) > MAX_RANGE || Math.abs(z - Math.floor(z())) > MAX_RANGE) {
             return 0;
         }
+        Object level = level();
+        if (level == null) {
+            return 0;
+        }
         return GameAccess.unchecked("ClientWorld.topColor", () -> {
-            Object chunk = chunk(x >> 4, z >> 4);
+            Object chunk = chunk(level, x >> 4, z >> 4);
             if (chunk == null) {
                 return 0;
             }
@@ -83,12 +94,20 @@ final class ClientWorldView implements ClientWorld {
         });
     }
 
-    private Object chunk(int cx, int cz) throws ReflectiveOperationException {
-        if (cx != cachedX || cz != cachedZ) {
-            cachedChunk = Reflect.call(level, "getChunk", cx, cz, full, false);
-            cachedX = cx;
-            cachedZ = cz;
+    /** The loaded chunk, or null. Only a chunk that exists is remembered, so one that loads later is seen. */
+    private Object chunk(Object level, int cx, int cz) throws ReflectiveOperationException {
+        if (level == cachedLevel && cx == cachedX && cz == cachedZ && cachedChunk != null) {
+            return cachedChunk;
         }
-        return cachedChunk;
+        Object chunk = Reflect.call(level, "getChunk", cx, cz, full, false);
+        if (chunk == null) {
+            cachedChunk = null;
+            return null;
+        }
+        cachedLevel = level;
+        cachedX = cx;
+        cachedZ = cz;
+        cachedChunk = chunk;
+        return chunk;
     }
 }
