@@ -18,45 +18,48 @@ sleep 1.5
 client_shot 61-ui-images-plain
 
 # 1. the image is drawn: the log gives its place in GUI pixels, the window origin and the scale turn that into screen pixels
+# (ImageMagick only: the shell steps cannot assume Python packages such as Pillow)
 RECT=$(grep 'UI image drawn: ui-demo-swatch.png' "$CLIENT_LOG" | tail -1 | sed -E 's/.*gui=([0-9]+),([0-9]+),([0-9]+)x([0-9]+) scale=([0-9]+).*/\1 \2 \3 \4 \5/')
-python3 -I - "$SHOTS/61-ui-images-plain.png" $RECT <<'PY' || { echo "the swatch image was not drawn where the agent says" >&2; exit 1; }
-import sys
-from PIL import Image
-img = Image.open(sys.argv[1]).convert("RGB")
-x, y, w, h, s = (int(v) for v in sys.argv[2:7])
-X, Y, W, H = 85 + x * s, 80 + y * s, w * s, h * s
-def near(p, c): return all(abs(a - b) <= 12 for a, b in zip(p, c))
-quads = {(0.25, 0.25): (220, 40, 40), (0.75, 0.25): (40, 180, 60), (0.25, 0.75): (50, 90, 220), (0.75, 0.75): (240, 200, 30)}
-def hit(q, colour):
-    # several sample points per quadrant, so a toast over part of it does not matter
-    pts = [(q[0] + dx, q[1] + dy) for dx in (-0.2, 0, 0.2) for dy in (-0.2, 0, 0.2)]
-    return any(near(img.getpixel((int(X + W * a), int(Y + H * b))), colour) for a, b in pts)
-found = [q for q, colour in quads.items() if hit(q, colour)]
-if len(found) < 2:     # a join toast can cover one quadrant of the screenshot
-    sys.exit("only %d of 4 quadrant colours found (image at %d,%d size %dx%d)" % (len(found), X, Y, W, H))
-# the size: just outside the image on every side is not the image's colour
-for px, py in ((X - 3, Y + H // 2), (X + W + 3, Y + H // 4), (X + W // 2, Y - 3)):
-    if any(near(img.getpixel((px, py)), c) for c in quads.values()):
-        sys.exit("image colours found outside the logged rectangle at %d,%d" % (px, py))
-print("image drawn: %d of 4 colours at %d,%d size %dx%d (GUI %d,%d %dx%d, scale %d)" % (len(found), X, Y, W, H, x, y, w, h, s))
-PY
+read -r x y w h s <<<"$RECT"
+X=$((85 + x * s)); Y=$((80 + y * s)); W=$((w * s)); H=$((h * s))
+# prints "r g b" (0-255) for each "x y" pair, in one ImageMagick call
+pixels() {
+  local img=$1 fmt=""; shift
+  while [ $# -ge 2 ]; do
+    fmt+="%[fx:int(255*p{$1,$2}.r+0.5)] %[fx:int(255*p{$1,$2}.g+0.5)] %[fx:int(255*p{$1,$2}.b+0.5)]\n"; shift 2
+  done
+  convert "$img" -format "$fmt" info:
+}
+# nine sample points per quadrant (so a toast over part of it does not matter), then three points just outside the image
+PTS=$(awk -v X="$X" -v Y="$Y" -v W="$W" -v H="$H" 'BEGIN {
+  split("0.25 0.25 0.75 0.25 0.25 0.75 0.75 0.75", q, " ")
+  for (i = 1; i <= 8; i += 2) for (a = -1; a <= 1; a++) for (b = -1; b <= 1; b++)
+    printf "%d %d ", int(X + W * (q[i] + a * 0.2)), int(Y + H * (q[i + 1] + b * 0.2))
+  printf "%d %d %d %d %d %d", X - 3, Y + int(H / 2), X + W + 3, Y + int(H / 4), X + int(W / 2), Y - 3 }')
+# shellcheck disable=SC2086
+pixels "$SHOTS/61-ui-images-plain.png" $PTS | awk -v X="$X" -v Y="$Y" -v W="$W" -v H="$H" -v gui="$x,$y ${w}x$h" -v s="$s" '
+  function abs(v) { return v < 0 ? -v : v }
+  function near(c) { split(c, p, " "); return abs($1 - p[1]) <= 12 && abs($2 - p[2]) <= 12 && abs($3 - p[3]) <= 12 }
+  BEGIN { col[0] = "220 40 40"; col[1] = "40 180 60"; col[2] = "50 90 220"; col[3] = "240 200 30" }
+  NR <= 36 { if (near(col[int((NR - 1) / 9)])) found[int((NR - 1) / 9)] = 1; next }
+  { for (k = 0; k < 4; k++) if (near(col[k])) outside = outside " point " (NR - 36) }
+  END {
+    n = 0; for (k in found) n++
+    if (n < 2) { printf "only %d of 4 quadrant colours found (image at %d,%d size %dx%d)\n", n, X, Y, W, H > "/dev/stderr"; exit 1 }
+    if (outside != "") { print "image colours found outside the logged rectangle at" outside > "/dev/stderr"; exit 1 }
+    printf "image drawn: %d of 4 colours at %d,%d size %dx%d (GUI %s, scale %d)\n", n, X, Y, W, H, gui, s }' \
+  || { echo "the swatch image was not drawn where the agent says" >&2; exit 1; }
 echo "PASS ui-images: the jar PNG is drawn at the logged place with the right size and colours"
 
 # 2. the tooltip appears on hover
 xdotool mousemove 470 255
 sleep 2
 client_shot 62-ui-images-tooltip
-python3 -I - "$SHOTS/61-ui-images-plain.png" "$SHOTS/62-ui-images-tooltip.png" <<'PY' || { echo "no tooltip appeared on hover" >&2; exit 1; }
-import sys
-from PIL import Image, ImageChops
-a = Image.open(sys.argv[1]).convert("RGB"); b = Image.open(sys.argv[2]).convert("RGB")
-box = (520, 325, 900, 405)       # where the tooltip box is drawn, right of and below the pointer
-d = ImageChops.difference(a.crop(box), b.crop(box)).convert("L").point(lambda v: 255 if v > 40 else 0)
-n = sum(1 for v in d.getdata() if v)
-if n < 3000:
-    sys.exit("only %d pixels changed where the tooltip should be" % n)
-print("tooltip drawn: %d pixels changed" % n)
-PY
+# count the pixels that changed (by more than about 40 of 255) where the tooltip box is drawn, right of and below the pointer
+BOX=380x80+520+325
+CHANGED=$(compare -metric AE -fuzz 15.7% "$SHOTS/61-ui-images-plain.png[$BOX]" "$SHOTS/62-ui-images-tooltip.png[$BOX]" null: 2>&1 | awk '{ print int($1) }')
+if [ "${CHANGED:-0}" -lt 3000 ]; then echo "no tooltip appeared on hover: only ${CHANGED:-0} pixels changed where the tooltip should be" >&2; exit 1; fi
+echo "tooltip drawn: $CHANGED pixels changed"
 echo "PASS ui-images: the tooltip appears when the mouse rests on the image"
 
 # 3. enabledIf: the button does nothing until the toggle is ticked
