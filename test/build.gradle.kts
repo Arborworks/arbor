@@ -81,3 +81,10 @@ val robustnessTest by tasks.registering(JavaExec::class) {
     args(rootProject.layout.buildDirectory.dir("test-mods").get().asFile.absolutePath,
         file("mod-template/TemplateMod.java.txt").absolutePath, robustnessDir.get().asFile.absolutePath)
 }
+
+val uiWireTest by tasks.registering(JavaExec::class) {
+    group = "verification"
+    description = "Server screen wire codec: round trips and malformed input (no game)."
+    classpath = sourceSets.main.get().runtimeClasspath
+    mainClass.set("dev.danielstephenson.arbor.agent.UiWireTest")
+}

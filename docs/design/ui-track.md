@@ -234,8 +234,9 @@ event:   string widgetId, u8 kind, value (string|double|bool|int), plus on submi
 ```
 
 - **Versioning.** The first byte is the format version. The client announces the highest it supports in its
-  hello (`arbor/hello` already carries data; a `ui=1` entry is added, **(exact hello layout: to be read when U3a is
-  written)**); the server sends the highest both understand. An unknown node type inside a known version is an
+  hello (**decided in U3a:** `arbor/hello` is a bare comma-separated mod id list that old peers parse as such, so a
+  `ui=` entry inside it would read as a mod id; the capability goes on its own channel `arbor/caps`, below); the
+  server sends the highest both understand. An unknown node type inside a known version is an
   error that closes the screen on the client with a log line and a close event to the server (never a crash).
   New widget types bump the version; the server falls back to the fallback mapping for clients that do not know the version.
 - **Size limits** (checked on both ends; the receiver discards and logs, the sender refuses and returns false):
@@ -258,6 +259,33 @@ event:   string widgetId, u8 kind, value (string|double|bool|int), plus on submi
   Client -> server: the client sends at most 10 events per second per session; the server drops above 20 per
   second per player, and kicks after sustained abuse only if the server mod opts in (default: log and drop).
   The limits sit in one `UiLimits` class so a server config can only tighten them.
+
+**U3a decisions (as built, `agent/.../UiWire.java`, `UiWireLimits.java`, `UiWireTest`):**
+
+- **Negotiation.** After the server's `arbor/hello` arrives, an Arbor client sends `arbor/caps` = `ui=1` to the server;
+  the server (only for a player that completed the hello) answers `arbor/caps` = `ui=<min(both)>` (`ui=0`: none) and
+  remembers it per player; the client remembers the answer. A vanilla client never sends it; an old Arbor client never
+  sends it (the server records version 0 for it); an old server ignores it (logs "nobody listens"). The hello itself is
+  unchanged. A peer with version 0 is the signal to use the fallback mapping.
+- **Header** is the 10 bytes `u8 version, u8 kind, u32 session, u32 seq` on both channels. Server kinds: 1 open,
+  2 update, 3 replace, 4 close. Event kinds: 1 click, 2 change, 3 submit, 4 close. Strings are `u16 byte length` +
+  strict UTF-8 (limits: 4096 characters, ids 64, field values 256).
+- **Node** is `u8 type (ordinal+1: column, row, grid, scroll, tabs, tab, absolute, placed, frame, label, button,
+  textField, slider, toggle, cycle, list, itemIcon, image, spacer)`, `u8 modifier flags` (width, height, grow, padding,
+  tooltip, enabledIf, visibleIf; bit 7 reserved, must be 0) with the flagged values, type fields, then for containers
+  `u16 child count` and the children. `tabs` holds only `tab` (id, title, one child); `absolute` holds only `placed`
+  (x, y, one child); `scroll`, `frame`, `tab`, `placed` take exactly one child. A `list` is its labels plus a selected
+  index (-1 for none); the doc's `ListItem` is not on the wire yet. Widget and tab ids are unique per tree. Slider
+  numbers must be finite with min < max and min <= value <= max.
+- **Update** is `u16 count` then `{string id, u8 prop (text, value, enabled, visible, items, selected), value}`;
+  **event** is `string widgetId, value (u8 tag: none, string, double, bool, int)` and for submit `u16 count` of
+  `{id, string}`.
+- **Bounds** are enforced while reading (depth 12, 2000 nodes, 500 options, 500 updates, 256 submit fields, sizes up
+  to 4096, 256 KiB to the client, 8 KiB to the server, no trailing bytes, no non-finite numbers, resource names are
+  lower-case `ns:path` without `..` or `//`). Encoding decodes its own output and refuses anything that would not
+  survive, so a sender cannot emit what a receiver refuses. A failure is a `WireException` with the reason; what a
+  receiver does with it (close the screen and send a close event) is U3b.
+- Nothing is public API in U3a: the codec is agent-internal, so there are no default methods to add and no new hook.
 
 ### 3.4 Security
 
