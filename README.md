@@ -177,10 +177,10 @@ The Mods screen lists them next to the example mod:
 
 ![The Arbor Mods screen listing the server mods hello-arbor, kdr, mailboxes and medieval-economy](docs/media/gallery-mods-screen.png)
 
-- [kdr](https://github.com/Arborworks/arbor-mod-kdr) counts kills and deaths. `/kdr` prints the stats and
+- [kdr](https://github.com/Arborworks/kdr) counts kills and deaths. `/kdr` prints the stats and
   `/kdrboard` shows a live sidebar.
-- [mailboxes](https://github.com/Arborworks/arbor-mod-mailboxes) keeps messages for players, online or not.
-- [medieval-economy](https://github.com/Arborworks/arbor-mod-economy) gives every player a coinpurse.
+- [mailboxes](https://github.com/Arborworks/mailboxes) keeps messages for players, online or not.
+- [medieval-economy](https://github.com/Arborworks/medieval-economy) gives every player a coinpurse.
 
 ![The chat reply of the medieval-economy /balance command](docs/media/gallery-economy-balance.png)
 *medieval-economy: `/balance` answers in chat.*
