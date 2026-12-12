@@ -19,6 +19,7 @@ import dev.danielstephenson.arbor.api.Scheduler;
 import dev.danielstephenson.arbor.api.ServerStats;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
@@ -241,7 +242,16 @@ public final class HelloArbor implements ArborMod {
                 return;
             }
             sender.reply(pie.give(target.get(), 1) ? "Gave a Berry Pie to " + target.get().name() : "Could not give the pie.");
+            int learned = target.get().awardRecipes("hello-arbor:pie_from_berries");
+            log.info(target.get().name() + " learned " + learned + " pie recipe(s)");
         });
+        // Recipes (A7): written into data pack arbor/hello-arbor before the server reads its packs. A virtual result
+        // comes out with its components, so a crafted pie is the same as a given one; the bread is a vanilla result.
+        context.content().shaped("hello-arbor:pie_from_berries", pie.id(), 1, List.of("bb", "ww"),
+                Map.of('b', "minecraft:sweet_berries", 'w', "minecraft:wheat"));
+        context.content().shapeless("hello-arbor:ruby_from_emerald", ruby.id(), 1, "minecraft:emerald", "minecraft:redstone");
+        context.content().shapeless("hello-arbor:quick_bread", "minecraft:bread", 1, "minecraft:wheat", "minecraft:wheat");
+        log.info("recipes defined: " + context.content().recipeIds());
         // Showcase (client key -> network -> server -> virtual item -> item event -> network -> client HUD):
         // the client mod asks for a ruby on hello/ruby-request, gets one, and hears back when it uses it.
         context.network().onMessageFromPlayer("hello/ruby-request", (p, msg) -> {

@@ -70,6 +70,15 @@ public interface Player {
      */
     Sidebar sidebar();
 
+    /**
+     * Unlocks recipes in this player's recipe book (vanilla or a mod's {@link Content#recipe}, by full id such as
+     * {@code my-mod:ruby}) and returns how many were newly unlocked. Ids the server does not know are skipped.
+     * Server thread only.
+     */
+    default int awardRecipes(String... recipeIds) {
+        throw new UnsupportedOperationException("awardRecipes needs Arbor 0.6.0 or later");
+    }
+
     /** The game object, for mods that accept a dependency on one game version. */
     Object handle();
 }

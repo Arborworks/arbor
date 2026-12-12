@@ -70,6 +70,29 @@ final class GameAccess {
         });
     }
 
+    /**
+     * {@code ServerPlayer.awardRecipes(Collection<RecipeHolder>)} with the holders from
+     * {@code MinecraftServer.getRecipeManager().byKey(ResourceKey.create(Registries.RECIPE, id))}; unknown or bad
+     * ids are skipped. Returns how many were newly unlocked.
+     */
+    static int awardRecipes(Object player, String... ids) {
+        return unchecked("ServerPlayer.awardRecipes", () -> {
+            Object recipes = Reflect.call(serverOf(player), "getRecipeManager");
+            Class<?> identifier = Reflect.gameClass(player, "net.minecraft.resources.Identifier");
+            Object registry = Reflect.gameClass(player, "net.minecraft.core.registries.Registries").getField("RECIPE").get(null);
+            Class<?> resourceKey = Reflect.gameClass(player, "net.minecraft.resources.ResourceKey");
+            List<Object> holders = new ArrayList<>();
+            for (String id : ids == null ? new String[0] : ids) {
+                Object parsed = id == null ? null : Reflect.call(identifier, "tryParse", id);
+                if (parsed != null) {
+                    Optional<?> holder = (Optional<?>) Reflect.call(recipes, "byKey", Reflect.call(resourceKey, "create", registry, parsed));
+                    holder.ifPresent(holders::add);
+                }
+            }
+            return holders.isEmpty() ? 0 : (Integer) Reflect.call(player, "awardRecipes", holders);
+        });
+    }
+
     static Object serverOf(Object entity) {
         return unchecked("ServerLevel.getServer", () -> Reflect.call(Reflect.call(entity, "level"), "getServer"));
     }

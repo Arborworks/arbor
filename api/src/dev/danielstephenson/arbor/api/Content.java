@@ -54,4 +54,35 @@ public interface Content {
 
     /** The ids of all defined items, in definition order. */
     List<String> itemIds();
+
+    /**
+     * Adds a crafting recipe (A7). {@code id} is {@code <mod>:<name>}, same rules as {@link #item}; adding the same
+     * id twice replaces the first. Call it from {@link ArborMod#onLoad}: the recipes go into a data pack of this
+     * mod's ({@code arbor/<mod>}) when the server lists its packs at start, and again on {@code /reload}, so a
+     * recipe added later only takes effect on the next {@code /reload}. A recipe whose result is an item id nobody
+     * defined is left out of the pack with a warning. Throws IllegalArgumentException for a bad id or a shaped
+     * pattern character with no key.
+     */
+    default void recipe(String id, RecipeSpec spec) {
+        throw new UnsupportedOperationException("recipes need Arbor 0.6.0 or later");
+    }
+
+    /** {@link #recipe} with a shaped spec: {@code key} maps each pattern character to an item id or {@code #tag}. */
+    default void shaped(String id, String result, int count, List<String> pattern, java.util.Map<Character, String> key) {
+        RecipeSpec spec = RecipeSpec.shaped(result, count, pattern.toArray(String[]::new));
+        for (var e : key.entrySet()) {
+            spec = spec.key(e.getKey(), e.getValue());
+        }
+        recipe(id, spec);
+    }
+
+    /** {@link #recipe} with a shapeless spec of the given ingredients (item ids or {@code #tags}). */
+    default void shapeless(String id, String result, int count, String... ingredients) {
+        recipe(id, RecipeSpec.shapeless(result, count, ingredients));
+    }
+
+    /** The ids of this mod's recipes, in the order they were added. */
+    default List<String> recipeIds() {
+        return List.of();
+    }
 }

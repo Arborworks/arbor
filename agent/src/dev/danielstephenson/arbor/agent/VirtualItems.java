@@ -7,6 +7,7 @@ import dev.danielstephenson.arbor.api.ItemHandle;
 import dev.danielstephenson.arbor.api.ItemSpec;
 import dev.danielstephenson.arbor.api.ModLogger;
 import dev.danielstephenson.arbor.api.Player;
+import dev.danielstephenson.arbor.api.RecipeSpec;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -24,6 +25,10 @@ final class VirtualItems implements Content {
     static final class Registry {
         private final Map<String, ItemHandle> byId = new ConcurrentHashMap<>();
         private final List<String> order = new CopyOnWriteArrayList<>();
+
+        ItemHandle byId(String id) {
+            return id == null ? null : byId.get(id);
+        }
     }
 
     private final String modId;
@@ -32,6 +37,7 @@ final class VirtualItems implements Content {
     private final RegisteredItems registered;
     private final boolean registriesAllowed;
     private final RegisteredBlocks registeredBlocks;
+    private final RecipePacks recipes;
 
     /** The descriptor opt-in ({@code experimental=registries}) that registerItem needs. */
     static final String EXPERIMENTAL_REGISTRIES = "registries";
@@ -46,6 +52,12 @@ final class VirtualItems implements Content {
 
     VirtualItems(String modId, Registry registry, ModLogger log, RegisteredItems registered,
                  RegisteredBlocks registeredBlocks, boolean registriesAllowed) {
+        this(modId, registry, log, registered, registeredBlocks, new RecipePacks(), registriesAllowed);
+    }
+
+    VirtualItems(String modId, Registry registry, ModLogger log, RegisteredItems registered,
+                 RegisteredBlocks registeredBlocks, RecipePacks recipes, boolean registriesAllowed) {
+        this.recipes = recipes;
         this.registeredBlocks = registeredBlocks;
         this.modId = modId;
         this.registry = registry;
@@ -161,6 +173,23 @@ final class VirtualItems implements Content {
             registry.order.add(id);
         }
         return handle;
+    }
+
+    @Override
+    public void recipe(String id, RecipeSpec spec) {
+        int colon = id == null ? -1 : id.indexOf(':');
+        if (colon < 0 || !id.substring(0, colon).equals(modId) || !NAME.matcher(id.substring(colon + 1)).matches()) {
+            throw new IllegalArgumentException("recipe id must be \"" + modId + ":<name>\" (lowercase a-z 0-9 _ - . /): " + id);
+        }
+        if (spec == null) {
+            throw new IllegalArgumentException("recipe spec is null");
+        }
+        recipes.add(modId, id, spec.checked());
+    }
+
+    @Override
+    public List<String> recipeIds() {
+        return recipes.ids(modId);
     }
 
     @Override

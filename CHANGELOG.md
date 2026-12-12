@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- **Recipes (A7): crafting recipes, with virtual results.** `Content.shaped(id, result, count, pattern, key)`,
+  `shapeless(id, result, count, ingredients...)` and `recipe(id, RecipeSpec)` add crafting recipes; call them in
+  `onLoad`. Each mod's recipes are written as vanilla recipe JSON into a data pack `arbor/<mod>` (under `arbor-packs/`
+  beside `mods/`) that the server finds with its own packs, so `/datapack list` shows it and `/recipe` and the recipe
+  book know the recipes. A result may be a virtual item: the crafted stack carries the same components `give` puts on
+  it. Ingredients are game items or item tags (`#minecraft:planks`); a virtual item cannot be an ingredient (a
+  recipe matches by item type). `Player.awardRecipes(ids...)` unlocks recipes in a player's recipe book. A recipe whose
+  result is unknown is left out with a log line, not an error. Removing the mod leaves the world loading: the game
+  warns once that the pack is missing, logs one `Tried to load unrecognized recipe ... removed now.` ERROR line per mod
+  recipe a player knew, and drops those recipes from the recipe book (a one-time cleanup; the removal check expects it). Compatibility: all new methods are
+  default methods; `RecipeSpec` is a new record. `check.sh` proves on a real server that the pack is enabled, its three
+  recipes decode (a virtual and a vanilla result) and can be given; the unit tests pin the recipe JSON and refuse bad specs.
+
 - **Food (A6): edible virtual items and head textures.** `ItemSpec.food(nutrition, saturation)` makes a virtual item
   edible; `alwaysEdible()`, `eatSeconds(s)`, `drink()`, `useRemainder(item)` and `consumeEffect(effect, seconds,
   amplifier[, chance])` refine it (each needs `food` first). `ItemSpec.profileTexture(base64)` sets a player-head skin,

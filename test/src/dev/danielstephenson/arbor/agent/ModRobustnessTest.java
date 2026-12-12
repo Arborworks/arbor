@@ -1,9 +1,11 @@
 package dev.danielstephenson.arbor.agent;
 
+import dev.danielstephenson.arbor.api.ItemHandle;
 import dev.danielstephenson.arbor.api.ItemSpec;
 import dev.danielstephenson.arbor.api.ModContext;
 import dev.danielstephenson.arbor.api.ModInfo;
 import dev.danielstephenson.arbor.api.ModLogger;
+import dev.danielstephenson.arbor.api.RecipeSpec;
 import dev.danielstephenson.arbor.api.Side;
 import dev.danielstephenson.arbor.bridge.ArborBridge;
 import java.io.ByteArrayOutputStream;
@@ -13,6 +15,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.jar.JarEntry;
 import java.util.jar.JarOutputStream;
@@ -42,6 +45,7 @@ public final class ModRobustnessTest {
         services();
         data();
         food();
+        recipes();
         realJars(testMods);
         generatedJars();
         System.out.println("ModRobustnessTest: PASS");
@@ -373,6 +377,63 @@ public final class ModRobustnessTest {
                 refused = true;
             }
             check(refused, "bad food spec refused: " + bad[i][0]);
+        }
+    }
+
+    /** A7: recipe specs are checked, and become the vanilla recipe JSON; a virtual result carries its item's components. */
+    private static void recipes() {
+        RecipeSpec pie = RecipeSpec.shaped("demo:pie", 2, "ww", "b ").key('w', "minecraft:wheat").key('b', "#minecraft:planks").checked();
+        check(RecipePacks.json(pie, "{}").equals("{\"type\":\"minecraft:crafting_shaped\",\"pattern\":[\"ww\",\"b \"],"
+                + "\"key\":{\"b\":\"#minecraft:planks\",\"w\":\"minecraft:wheat\"},\"result\":{}}"), "shaped JSON " + RecipePacks.json(pie, "{}"));
+        RecipeSpec bread = RecipeSpec.shapeless("minecraft:bread", 1, "minecraft:wheat", "minecraft:wheat");
+        check(RecipePacks.json(bread, "{}").equals("{\"type\":\"minecraft:crafting_shapeless\","
+                + "\"ingredients\":[\"minecraft:wheat\",\"minecraft:wheat\"],\"result\":{}}"), "shapeless JSON");
+        ItemSpec pieItem = ItemSpec.stand("minecraft:pumpkin_pie").name("Berry \"Pie\"").lore("tasty").maxStack(16).food(6, 4.5f);
+        ItemHandle handle = new ItemHandle() {
+            public String id() { return "demo:pie"; }
+            public ItemSpec spec() { return pieItem; }
+            public boolean give(dev.danielstephenson.arbor.api.Player p, int n) { return false; }
+        };
+        RecipePacks packs = new RecipePacks();
+        packs.configure(work.resolve("packs"), id -> id.equals("demo:pie") ? Optional.of(handle) : Optional.empty());
+        String result = packs.result(pie, id -> false).orElseThrow();
+        check(result.startsWith("{\"id\":\"minecraft:pumpkin_pie\",\"count\":2,\"components\":{\"minecraft:custom_data\":{\"arbor_id\":\"demo:pie\"}")
+                && result.contains("\"minecraft:item_name\":{\"text\":\"Berry \\\"Pie\\\"\"}")
+                && result.contains("\"minecraft:lore\":[{\"text\":\"tasty\"}]") && result.contains("\"minecraft:max_stack_size\":16")
+                && result.contains("\"minecraft:food\":{\"nutrition\":6"), "virtual result " + result);
+        check(packs.result(bread, id -> id.equals("minecraft:bread")).orElseThrow().equals("{\"id\":\"minecraft:bread\",\"count\":1}"), "vanilla result");
+        check(packs.result(RecipeSpec.shapeless("demo:nothing", 1, "minecraft:dirt"), id -> true).isPresent()
+                && packs.result(RecipeSpec.shapeless("demo:nothing", 1, "minecraft:dirt"), id -> false).isEmpty(), "unknown result left out");
+        packs.add("demo", "demo:pie_recipe", pie);
+        packs.add("demo", "demo:bad", RecipeSpec.shapeless("demo:nothing", 1, "minecraft:dirt"));
+        Map<String, String> files = packs.files("demo", id -> false);
+        check(files.keySet().equals(java.util.Set.of("pack.mcmeta", "data/demo/recipe/pie_recipe.json"))
+                && files.get("pack.mcmeta").contains("\"min_format\":121"), "pack files " + files.keySet());
+        check(packs.ids("demo").equals(List.of("demo:pie_recipe", "demo:bad")) && packs.files("other", id -> true).isEmpty(), "ids and empty mods");
+        List<Runnable> attempts = List.of(
+                () -> RecipeSpec.shaped("Demo:pie", 1, "a"),
+                () -> RecipeSpec.shaped("demo:pie", 0, "a"),
+                () -> RecipeSpec.shaped("demo:pie", 100, "a"),
+                () -> RecipeSpec.shaped("demo:pie", 1, "ab", "a"),
+                () -> RecipeSpec.shaped("demo:pie", 1, "a", "a", "a", "a"),
+                () -> RecipeSpec.shaped("demo:pie", 1, "abcd"),
+                () -> RecipeSpec.shaped("demo:pie", 1, "  "),
+                () -> RecipeSpec.shaped("demo:pie", 1, "a").checked(),
+                () -> RecipeSpec.shaped("demo:pie", 1, "a").key(' ', "minecraft:dirt"),
+                () -> RecipeSpec.shaped("demo:pie", 1, "a").key('a', "dirt"),
+                () -> RecipeSpec.shapeless("demo:pie", 1),
+                () -> RecipeSpec.shapeless("demo:pie", 1, "a:b", "a:b", "a:b", "a:b", "a:b", "a:b", "a:b", "a:b", "a:b", "a:b"),
+                () -> RecipeSpec.shapeless("demo:pie", 1, "minecraft:dirt\""),
+                () -> RecipeSpec.shapeless("demo:pie", 1, "minecraft:dirt").key('a', "minecraft:dirt"));
+        for (int i = 0; i < attempts.size(); i++) {
+            boolean refused;
+            try {
+                attempts.get(i).run();
+                refused = false;
+            } catch (IllegalArgumentException | IllegalStateException e) {
+                refused = true;
+            }
+            check(refused, "bad recipe spec refused: #" + i);
         }
     }
 
