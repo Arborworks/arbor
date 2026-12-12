@@ -141,10 +141,18 @@ expect 'duration: 600, [^}]*id: "?minecraft:speed' pie.line "the pie's 30-second
   echo "setblock 0 100 0 minecraft:crafter[orientation=up_north]" >&3
   echo "item replace block 0 100 0 container.0 with minecraft:emerald" >&3
   echo "item replace block 0 100 0 container.1 with minecraft:redstone" >&3
-  echo "setblock 0 99 0 minecraft:redstone_block" >&3
-  sleep 2
-  echo "data get entity @e[type=minecraft:item,x=0,y=100,z=0,distance=..8,limit=1]" >&3
-  wait_for 'has the following entity data: {.*hello-arbor:ruby' 30
+  # The crafter fires on a rising edge, and a freshly force-loaded chunk can miss the first pulse, so re-pulse and
+  # ask again until the crafted ruby shows up (one query used to flake with "No entity was found").
+  for _ in $(seq 1 10); do
+    echo "setblock 0 99 0 minecraft:air" >&3
+    sleep 1
+    echo "setblock 0 99 0 minecraft:redstone_block" >&3
+    sleep 2
+    echo "data get entity @e[type=minecraft:item,x=0,y=100,z=0,distance=..8,limit=1]" >&3
+    sleep 1
+    grep -qE 'has the following entity data: \{.*hello-arbor:ruby' console.log && break
+  done
+  wait_for 'has the following entity data: {.*hello-arbor:ruby' 10
   grep -E 'has the following entity data: \{.*hello-arbor:ruby' console.log | tail -1 > crafted.line
   expect 'id: "minecraft:emerald"' crafted.line "the crafted ruby's stand-in"
   expect '"minecraft:item_name": "Ruby"' crafted.line "the crafted ruby's name"
