@@ -287,7 +287,8 @@ offline-mode server on 127.0.0.1 only), straight into the server (`--quickPlayMu
 for: hook table `client-26.3`, `client started`, the server's join and greeting, `HUD text drawn`, and the
 server mod's chat line arriving in the client (`[CHAT] Hi there, ArborDev! ...`), then screenshots the
 window and stops everything by PID. `ARBOR_CLIENT_STEPS=<script>` runs extra steps in the world
-(`client_key`, `client_shot`, `wait_client`, `wait_for`).
+(`client_key`, `client_shot`, `wait_client`, `wait_for`). `ARBOR_HELLO=0` leaves out the hello-arbor example mods (and their
+proofs), so screenshots of your own mods show no example HUD text or chat.
 
 The client needs Mojang's Linux native-library jars and the game assets. `python3 -I
 scripts/fetch-client-files.py` downloads exactly what the version JSON and asset index list (Mojang

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Test client script:** `ARBOR_HELLO=0` runs `run-test-client.sh` without the hello-arbor example mods, so doc screenshots show only the mods under test; it waits for Arbor's own join and network lines instead.
 - **Docs:** in-game screenshots in the getting-started guide, hooks and mod-metadata docs, and a "Mods built on Arbor" gallery in the README (kdr, mailboxes, economy); `scripts/client-steps-doc-shots-guides.sh` and `scripts/client-steps-doc-shots-gallery.sh` retake them.
 - **Combat and chunk API (A1):** `DamageEvent.attacker()` (the entity responsible, `DamageSource.getEntity`, e.g. an
   arrow's shooter) and `directAttacker()` (`getDirectEntity`, e.g. the arrow), both default-empty `Optional<EntityRef>`

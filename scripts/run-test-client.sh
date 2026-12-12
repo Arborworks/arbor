@@ -15,6 +15,8 @@
 # ARBOR_CLIENT_DIR (game dir; default a fresh temp folder, deleted afterwards unless ARBOR_KEEP=1),
 # ARBOR_SERVER_DIR (default a fresh temp folder), ARBOR_SHOTS (screenshot folder, default the game dir),
 # ARBOR_CLIENT_MODS (extra client mod jars, space separated), ARBOR_SERVER_MODS (extra server mod jars),
+# ARBOR_HELLO (default 1; 0 leaves out the hello-arbor example mods, so screenshots show only your mods and
+# the checks wait for Arbor's own join and network lines instead of the example mods' proofs),
 # ARBOR_CLIENT_STEPS (a script sourced once the player is in the world; it can use the helpers below,
 # e.g. `client_key F8`, `client_shot name`, `wait_client 'pattern' 30`, `wait_for 'pattern' 30` (server)).
 set -euo pipefail
@@ -51,9 +53,10 @@ if grep -qs '^eula=true' "$EULA_FILE"; then cp "$EULA_FILE" "$SERVER_DIR/eula.tx
 # Server: the example server mod (+ extras), offline mode, creative, loopback.
 arbor_prepare_dir "$SERVER_DIR" "$PORT" 1
 rm -f "$SERVER_DIR"/mods/*.jar
-cp build/jars/hello-arbor.jar "$SERVER_DIR/mods/"
+HELLO="${ARBOR_HELLO:-1}"
+[ "$HELLO" = 0 ] || cp build/jars/hello-arbor.jar "$SERVER_DIR/mods/"
 for j in ${ARBOR_SERVER_MODS:-}; do cp "$j" "$SERVER_DIR/mods/"; done
-printf 'greeting=Hi there\nreport-every-seconds=30\nprotect-at-or-below-y=-62\ndeny-place-at-or-above-y=-60\n' > "$SERVER_DIR/config/hello-arbor.properties"
+[ "$HELLO" = 0 ] || printf 'greeting=Hi there\nreport-every-seconds=30\nprotect-at-or-below-y=-62\ndeny-place-at-or-above-y=-60\n' > "$SERVER_DIR/config/hello-arbor.properties"
 # The test resource pack (scripts/test-resource-pack.py: the virtual ruby's model), served on loopback and
 # pushed by the server; the client's servers.dat entry accepts it, so no prompt (ARBOR_CLIENT_PACK=0: none).
 PACK_PID=""
@@ -69,7 +72,7 @@ fi
 
 # Client: the example client mod (+ extras); options read from the 26.3 Options class (javap/strings):
 # skip first-run screens, small and slow on purpose (software rendering), sound off, OpenGL.
-cp build/jars/hello-arbor-client.jar "$GAME/mods/"
+[ "$HELLO" = 0 ] || cp build/jars/hello-arbor-client.jar "$GAME/mods/"
 python3 -I scripts/write-servers-dat.py "$GAME/servers.dat" "127.0.0.1:$PORT" "${ARBOR_CLIENT_PACK:-1}"
 for j in ${ARBOR_CLIENT_MODS:-}; do cp "$j" "$GAME/mods/"; done
 cat > "$GAME/options.txt" <<'EOF'
@@ -113,7 +116,7 @@ export DISPLAY="$DISPLAY_NUM"
 
 cd "$SERVER_DIR"
 start_server "$SERVER_DIR/console.log"
-wait_for 'server started; hello from arbor' 240
+if [ "$HELLO" = 0 ]; then wait_for 'Done (' 240; else wait_for 'server started; hello from arbor' 240; fi
 SERVER_LOG="$SERVER_DIR/console.log"
 
 CP="$DL/client/client.jar:$(ls "$DL"/client/libs/*.jar | tr '\n' ':')"
@@ -162,22 +165,29 @@ if [ "${ARBOR_CLIENT_VANILLA:-}" = 1 ]; then
   for _ in $(seq 1 30); do kill -0 "$CLIENT_PID" 2>/dev/null || break; sleep 1; done
   kill -9 "$CLIENT_PID" 2>/dev/null || true
   CLIENT_PID=""
-  stop_server 'server stopping after'
+  if [ "$HELLO" = 0 ]; then stop_server; else stop_server 'server stopping after'; fi
   echo "client check (vanilla client): done"
   exit 0
 fi
 wait_client 'game version 26.3 -> hook table client-26.3' 180
-wait_client 'client started; hello from arbor' 300
-wait_for 'ArborDev joined the game' 300
-wait_for 'Hi there, ArborDev (permission level 0' 30
-wait_client 'HUD text drawn' 120
-wait_client '\[CHAT\] Hi there, ArborDev! This server runs arbor.' 60
-# Network: hello both ways, then the client mod's ping and the server mod's pong (the mod lists are in any order, so match with .*)
-wait_client 'network: the server runs Arbor (server mods: .*hello-arbor' 30
-wait_for 'network: ArborDev runs Arbor (client mods: .*hello-arbor-client' 30
-wait_for 'ping from ArborDev: ping from the client mod' 30
-wait_for 'pong sent to ArborDev: true' 10
-wait_client 'got pong for ArborDev (server tick' 30
+if [ "$HELLO" = 0 ]; then
+  wait_for 'ArborDev joined the game' 480
+  wait_client 'network: the server runs Arbor (server mods: ' 60
+  wait_for 'network: ArborDev runs Arbor (client mods: ' 30
+  sleep 8 # let the vanilla offline-mode chat toast fade before the screenshot
+else
+  wait_client 'client started; hello from arbor' 300
+  wait_for 'ArborDev joined the game' 300
+  wait_for 'Hi there, ArborDev (permission level 0' 30
+  wait_client 'HUD text drawn' 120
+  wait_client '\[CHAT\] Hi there, ArborDev! This server runs arbor.' 60
+  # Network: hello both ways, then the client mod's ping and the server mod's pong (the mod lists are in any order, so match with .*)
+  wait_client 'network: the server runs Arbor (server mods: .*hello-arbor' 30
+  wait_for 'network: ArborDev runs Arbor (client mods: .*hello-arbor-client' 30
+  wait_for 'ping from ArborDev: ping from the client mod' 30
+  wait_for 'pong sent to ArborDev: true' 10
+  wait_client 'got pong for ArborDev (server tick' 30
+fi
 sleep 3
 client_shot 01-in-world
 if [ -n "${ARBOR_CLIENT_STEPS:-}" ]; then source "$ARBOR_CLIENT_STEPS"; fi
@@ -187,6 +197,6 @@ for _ in $(seq 1 30); do kill -0 "$CLIENT_PID" 2>/dev/null || break; sleep 1; do
 kill -9 "$CLIENT_PID" 2>/dev/null || true
 CLIENT_PID=""
 wait_for 'ArborDev left the game' 30
-stop_server 'server stopping after'
+if [ "$HELLO" = 0 ]; then stop_server; else stop_server 'server stopping after'; fi
 grep -E '\[arbor' "$CLIENT_LOG" | grep -v hooked | head -20
 echo "client check: PASS"
