@@ -105,6 +105,24 @@ public interface Events {
     default void onBeforeEntityInteract(Consumer<EntityInteractEvent> listener) {}
 
     /**
+     * An explosion is about to destroy blocks (see {@link ExplosionEvent}): cancel it, or remove blocks from
+     * {@code event.blocks()}. Needs Arbor 0.6.0 or later.
+     */
+    default void onBeforeExplosion(Consumer<ExplosionEvent> listener) {
+        throw new UnsupportedOperationException("onBeforeExplosion needs Arbor 0.6.0 or later");
+    }
+
+    /** A piston is about to move blocks (see {@link PistonMoveEvent}); cancelling stops it. Needs Arbor 0.6.0 or later. */
+    default void onBeforePistonMove(Consumer<PistonMoveEvent> listener) {
+        throw new UnsupportedOperationException("onBeforePistonMove needs Arbor 0.6.0 or later");
+    }
+
+    /** Fire is about to spread to or burn a block (see {@link FireSpreadEvent}). Needs Arbor 0.6.0 or later. */
+    default void onBeforeFireSpread(Consumer<FireSpreadEvent> listener) {
+        throw new UnsupportedOperationException("onBeforeFireSpread needs Arbor 0.6.0 or later");
+    }
+
+    /**
      * A player right-clicks a block, before the game handles it (see {@link BlockInteractEvent}).
      * {@code event.cancel()} keeps doors, chests, levers and item use on the block from happening.
      * {@link #onBlockUse} does not fire for a cancelled click.

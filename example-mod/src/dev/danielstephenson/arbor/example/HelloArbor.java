@@ -2,6 +2,7 @@ package dev.danielstephenson.arbor.example;
 
 import dev.danielstephenson.arbor.api.ArgType;
 import dev.danielstephenson.arbor.api.BossBar;
+import dev.danielstephenson.arbor.api.BlockPos;
 import dev.danielstephenson.arbor.api.Box;
 import dev.danielstephenson.arbor.api.Commands;
 import dev.danielstephenson.arbor.api.EntityHandle;
@@ -412,6 +413,33 @@ public final class HelloArbor implements ArborMod {
                 log.info("allowed " + e.player().name() + " interacting with " + what);
             }
         });
+        // World protection: a box ("x1,y1,z1,x2,y2,z2", any corner order) that explosions, pistons and fire may not touch
+        Box protectedBox = parseBox(context.config().get("protect-box", ""));
+        if (protectedBox != null) {
+            events.onBeforeExplosion(e -> {
+                int before = e.blocks().size();
+                e.blocks().removeIf(protectedBox::contains);
+                if (before != e.blocks().size()) {
+                    log.info("explosion at " + e.center().blockPos() + " spared " + (before - e.blocks().size())
+                            + " protected block(s), " + e.blocks().size() + " left to break");
+                }
+            });
+            events.onBeforePistonMove(e -> {
+                boolean touches = protectedBox.contains(e.pos()) || e.destroyed().stream().anyMatch(protectedBox::contains)
+                        || e.moved().stream().anyMatch(b -> protectedBox.contains(b) || protectedBox.contains(shift(b, e.direction())));
+                if (touches) {
+                    e.cancel();
+                    log.info("refused piston at " + e.pos() + " moving " + e.moved().size() + " block(s) " + e.direction()
+                            + " (protected)");
+                }
+            });
+            events.onBeforeFireSpread(e -> {
+                if (protectedBox.contains(e.pos())) {
+                    e.cancel();
+                    log.info("refused fire " + e.kind() + " at " + e.pos() + " (" + e.blockId() + ", protected)");
+                }
+            });
+        }
         String denyContainer = context.config().get("deny-container-title", "");
         events.onBeforeContainerOpen(e -> {
             if (!denyContainer.isEmpty() && e.title().equals(denyContainer)) {
@@ -511,5 +539,31 @@ public final class HelloArbor implements ArborMod {
     private static void cmdTest(ModLogger log, dev.danielstephenson.arbor.api.CommandSender sender, String what) {
         log.info("cmd test: " + what);
         sender.reply("cmd test: " + what);
+    }
+
+    private static Box parseBox(String text) {
+        if (text.isBlank()) {
+            return null;
+        }
+        String[] p = text.split(",");
+        if (p.length != 6) {
+            throw new IllegalArgumentException("protect-box needs x1,y1,z1,x2,y2,z2: " + text);
+        }
+        int[] n = new int[6];
+        for (int k = 0; k < 6; k++) {
+            n[k] = Integer.parseInt(p[k].trim());
+        }
+        return Box.of(n[0], n[1], n[2], n[3], n[4], n[5]);
+    }
+
+    private static BlockPos shift(BlockPos b, String direction) {
+        return switch (direction) {
+            case "up" -> new BlockPos(b.x(), b.y() + 1, b.z());
+            case "down" -> new BlockPos(b.x(), b.y() - 1, b.z());
+            case "north" -> new BlockPos(b.x(), b.y(), b.z() - 1);
+            case "south" -> new BlockPos(b.x(), b.y(), b.z() + 1);
+            case "east" -> new BlockPos(b.x() + 1, b.y(), b.z());
+            default -> new BlockPos(b.x() - 1, b.y(), b.z());
+        };
     }
 }

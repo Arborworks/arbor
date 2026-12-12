@@ -6,7 +6,7 @@
   textField/spacer`; the agent builds real `LinearLayout`/`GridLayout`/`Button`/`EditBox` widgets from the tree, scrolls
   it when it does not fit, and checks limits (depth 12, 2000 nodes, unique ids). `UiState` reads field values;
   `UiHandle` can replace the tree or close the screen. Compatibility: `openScreen(UiScreen)` is a default method that
-  throws "needs Arbor 0.6.0 or later" on an older Arbor; `ModScreen` is unchanged. The example client mod gains a
+  throws "needs Arbor 0.7.0 or later" on an older Arbor; `ModScreen` is unchanged. The example client mod gains a
   `ui-demo` key (U) and `check.sh` proves the screen on a real client (`scripts/client-steps-ui-layout.sh`). See docs/ui.md.
 - **Recipes (A7): crafting recipes, with virtual results.** `Content.shaped(id, result, count, pattern, key)`,
   `shapeless(id, result, count, ingredients...)` and `recipe(id, RecipeSpec)` add crafting recipes; call them in
@@ -64,6 +64,17 @@
   exactly as before. `check.sh` proves each on a real server: literal dispatch, arguments under a literal, two-level
   literals, a level-2 literal refused to a level-0 bot and absent from its command tree (present after `op`), both alias
   forms, an accepted and a refused choice, and the tab completion answers.
+
+- **World protection (A8): explosions, pistons and fire.** Three cancellable events: `Events.onBeforeExplosion`
+  (`ExplosionEvent`: `dimension()`, `center()`, `radius()`, `source()`, and a live `blocks()` list; remove entries to spare
+  single blocks, `cancel()` spares all of them and starts no fire, entities in the blast are still hurt),
+  `Events.onBeforePistonMove` (`PistonMoveEvent`: `pos()`, `direction()`, `extending()`, `moved()`, `destroyed()`;
+  `cancel()` makes the piston fail like one blocked by obsidian) and `Events.onBeforeFireSpread` (`FireSpreadEvent`:
+  `pos()`, `blockId()`, `kind()` of `"ignite"` or `"burn"`, `from()`; `cancel()` leaves the block alone; fire placed by a
+  player is not reported). The three are default methods that throw `UnsupportedOperationException` ("needs Arbor 0.6.0
+  or later") on an older Arbor. New hook kind `GATE_CALL` (turns an int or boolean call result into 0 on cancel).
+  hello-arbor has a `protect-box` setting that uses all three; `check.sh` proves on a real server that TNT, a powered
+  piston and spreading fire leave protected planks alone and change the same set-up outside the box.
 
 ## 0.5.0 (2026-12-11)
 

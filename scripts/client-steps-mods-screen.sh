@@ -42,7 +42,7 @@ wait_client 'left the world or server' 30
 # are lost (slow on a busy machine). Click Back until the title screen is shown again (the example mod logs
 # each time); nothing on the title screen sits at that spot, so a repeated click does no harm.
 titles=$(count_client 'title screen shown')
-for _ in $(seq 1 12); do
+for _ in $(seq 1 24); do
   sleep 5
   [ "$(count_client 'title screen shown')" -gt "$titles" ] && break
   client_click 745 523

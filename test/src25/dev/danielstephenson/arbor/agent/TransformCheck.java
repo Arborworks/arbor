@@ -189,6 +189,7 @@ public final class TransformCheck {
             case TRUE_RETURN -> "fireIfTrue";
             case WRAP_INDY -> "wrapFunction";
             case REWRITE_ARGS -> "rewriteArgs";
+            case GATE_CALL -> "gate";
             default -> "fire";
         };
     }

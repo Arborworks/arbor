@@ -24,7 +24,7 @@ public interface Client {
      * @throws UnsupportedOperationException on a loader older than Arbor 0.6.0
      */
     default UiHandle openScreen(UiScreen screen) {
-        throw new UnsupportedOperationException("Client.openScreen(UiScreen) needs Arbor 0.6.0 or later");
+        throw new UnsupportedOperationException("Client.openScreen(UiScreen) needs Arbor 0.7.0 or later");
     }
 
     /** Opens Arbor's Mods screen (client mods, the server's mods, config screens), as the Mods button does. */
