@@ -1,8 +1,8 @@
 # Screenshots for the "Mods built on Arbor" gallery in README.md and the sidebar/command examples in
-# docs/hooks.md: the catalogue mods kdr, mailboxes and medieval-economy as server mods. Rerun (jars built in
-# the mod repositories, https://github.com/Arborworks/kdr, mailboxes and medieval-economy; JDK 25 and the client files as in
+# docs/hooks.md: the catalogue mods kdr, mailboxes and economy as server mods. Rerun (jars built in
+# the mod repositories, https://github.com/Arborworks/kdr, mailboxes and economy; JDK 25 and the client files as in
 # scripts/run-test-client.sh):
-#   ARBOR_SHOTS=<folder> ARBOR_SERVER_MODS="<kdr.jar> <mailboxes.jar> <medieval-economy.jar>" \
+#   ARBOR_SHOTS=<folder> ARBOR_SERVER_MODS="<kdr.jar> <mailboxes.jar> <economy.jar>" \
 #   ARBOR_CLIENT_STEPS=scripts/client-steps-doc-shots-gallery.sh scripts/run-test-client.sh
 # Then crop each shot: convert in.png -crop 854x480+85+80 +repage -strip out.png
 # Sourced once the player is in the world with no screen open (1024x640 display, game window 854x480 at 85,80).
