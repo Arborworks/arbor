@@ -36,7 +36,7 @@ final class ClientServerScreens {
     }
 
     /** One {@code arbor/ui} message. Never throws. */
-    void receive(byte[] data) {
+    synchronized void receive(byte[] data) {
         try {
             UiWire.ServerMessage m = UiWire.decodeServer(data);
             switch (m) {
@@ -61,7 +61,7 @@ final class ClientServerScreens {
     }
 
     /** Once per client tick: tells the server when the player closed the screen (Escape, another screen). */
-    void tick() {
+    synchronized void tick() {
         if (handle == null) {
             return;
         }
@@ -77,7 +77,7 @@ final class ClientServerScreens {
     }
 
     /** Back on the title screen: the server is gone. */
-    void disconnected() {
+    synchronized void disconnected() {
         reset();
         clientSeq = 0;
     }
@@ -97,22 +97,23 @@ final class ClientServerScreens {
         return true;
     }
 
+    /** Closes the server's own screen, never another one (a mod's screen, the Mods menu). */
     private void closeScreen() {
-        client.screens().close(client.minecraft());
+        if (handle != null) {
+            client.screens().closeUi(client.minecraft(), handle);
+        }
     }
 
     private void open(UiWire.Open o) {
         Object mc = client.minecraft();
-        if (!client.screens().freeForServerScreen(mc)) {
+        if (!client.screens().freeForServerScreen(mc, handle)) {
             ModLoader.log("ui-client: not opening the server's screen " + o.screenKey() + ": another screen is showing");
             sendEvent(new UiWire.Event(o.session(), 1, UiWire.EventKind.CLOSE, "screen", null, Map.of()), false);
             return;
         }
         Node root = UiTrees.fromWire(o.root());
         UiScreen spec = spec(o.session(), o.screenKey(), root);
-        if (handle != null && client.screens().ui().presence(handle) == UiScreens.Presence.SHOWING) {
-            closeScreen(); // the server replaced its own screen; do not return to the old one
-        }
+        closeScreen(); // the server replaced its own screen; do not return to the old one
         reset();
         session = o.session();
         lastServerSeq = o.seq();
@@ -138,6 +139,9 @@ final class ClientServerScreens {
     private void replace(UiWire.Replace r) {
         if (!current(r.session(), r.seq())) {
             return;
+        }
+        if (client.screens().ui().presence(handle) == UiScreens.Presence.GONE) {
+            return; // the player left the screen; tick() tells the server
         }
         Node root = UiTrees.fromWire(r.root());
         Map<String, Node.Kind> newIds = UiScreen.validate(root);

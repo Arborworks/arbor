@@ -332,6 +332,7 @@ final class EventBus implements ArborBridge.Sink {
                 gameClient = a;
                 client.capture(a, false);
                 network.clientDisconnected();
+                serverScreens.disconnected();
                 hudTextures.releaseAll();
             }
             case HookPoint.PLAYER_JOINED -> network.playerJoined(a);

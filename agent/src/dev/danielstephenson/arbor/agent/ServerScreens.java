@@ -20,7 +20,7 @@ import java.util.function.LongSupplier;
  * client sends back. A client is not trusted: an event for an unknown or closed session, out of order, naming a
  * widget that is not in the tree (or not of the right kind), too fast, too big or malformed is logged (rarely) and
  * dropped. Nothing here throws into the game; a mod's handler that throws is logged and the screen stays.
- * All calls come from the server thread.
+ * Calls may come from the server thread, the network thread and a mod's own threads, so every entry point takes one lock.
  */
 final class ServerScreens {
     /** What the screens need from the network layer (a seam, so tests need no game). */
@@ -41,7 +41,12 @@ final class ServerScreens {
     private static final long SECOND = 1_000_000_000L;
     private static final long LOG_EVERY = 5 * SECOND;
 
-    private static volatile ServerScreens active;
+    /** Before the network layer installs the real one: no player has Arbor, so every open reports NO_ARBOR. */
+    private static volatile ServerScreens active = new ServerScreens(new Transport() {
+        @Override public boolean hasArbor(Player player) { return false; }
+        @Override public int uiVersion(Player player) { return 0; }
+        @Override public boolean send(Player player, byte[] data) { return false; }
+    }, System::nanoTime, DEFAULT_MAX_OPEN);
 
     private final Transport transport;
     private final LongSupplier nanos;
@@ -64,7 +69,7 @@ final class ServerScreens {
     }
 
     /** How many events were dropped since start (tests, logs). */
-    long dropped() {
+    synchronized long dropped() {
         return droppedTotal;
     }
 
@@ -117,6 +122,12 @@ final class ServerScreens {
         @Override public Status status() { return status; }
 
         @Override public boolean setText(String fieldId, String text) {
+            synchronized (ServerScreens.this) {
+                return setTextLocked(fieldId, text);
+            }
+        }
+
+        private boolean setTextLocked(String fieldId, String text) {
             if (fieldId == null || text == null || ids.get(fieldId) != Node.Kind.TEXT_FIELD) {
                 if (status == Status.OPEN) {
                     throw new IllegalArgumentException("no text field with id " + fieldId + " (or null text)");
@@ -131,6 +142,12 @@ final class ServerScreens {
         }
 
         @Override public boolean replace(UiScreen screen) {
+            synchronized (ServerScreens.this) {
+                return replaceLocked(screen);
+            }
+        }
+
+        private boolean replaceLocked(UiScreen screen) {
             if (screen == null) {
                 throw new IllegalArgumentException("screen is null");
             }
@@ -147,6 +164,12 @@ final class ServerScreens {
         }
 
         @Override public void close() {
+            synchronized (ServerScreens.this) {
+                closeLocked();
+            }
+        }
+
+        private void closeLocked() {
             if (status != Status.OPEN) {
                 return;
             }
@@ -157,15 +180,15 @@ final class ServerScreens {
 
     // ---- opening ----
 
-    ScreenSession open(Player player, UiScreen screen, ScreenEvents events) {
+    synchronized ScreenSession open(Player player, UiScreen screen, ScreenEvents events) {
         if (screen == null || events == null) {
             throw new IllegalArgumentException("screen and events must not be null");
         }
         UiScreen.validate(screen.root());
-        PlayerState st = players.computeIfAbsent(player.uuid(), k -> new PlayerState());
         if (!transport.hasArbor(player)) {
             return new Session(0, player, events, ScreenSession.Status.NO_ARBOR);
         }
+        PlayerState st = players.computeIfAbsent(player.uuid(), k -> new PlayerState());
         if (transport.uiVersion(player) < 1) {
             return new Session(0, player, events, ScreenSession.Status.NO_UI_SUPPORT);
         }
@@ -240,7 +263,7 @@ final class ServerScreens {
     }
 
     /** The player left: end every screen (the mod hears about it). */
-    void playerLeft(UUID uuid) {
+    synchronized void playerLeft(UUID uuid) {
         PlayerState st = players.remove(uuid);
         if (st != null) {
             new ArrayList<>(st.sessions.values()).forEach(s -> end(s, true));
@@ -250,7 +273,7 @@ final class ServerScreens {
     // ---- events from the client ----
 
     /** Handles bytes from {@code arbor/uievent}. Never throws. */
-    void fromClient(Player player, byte[] data) {
+    synchronized void fromClient(Player player, byte[] data) {
         PlayerState st = null;
         try {
             if (!transport.hasArbor(player)) {
