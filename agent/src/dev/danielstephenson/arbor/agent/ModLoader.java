@@ -133,6 +133,7 @@ final class ModLoader {
             }
             candidate(provider, descriptors, experimental, this::report).ifPresent(candidates::add);
         }
+        discoverDataMods(candidates);
         Set<String> failed = new HashSet<>();
         for (ModResolver.Candidate c : ModResolver.resolve(candidates, Versions.ARBOR, this::report)) {
             ModInfo info = c.info();
@@ -166,6 +167,44 @@ final class ModLoader {
             }
         }
         return loadedMods();
+    }
+
+    /** Data mods (docs/data-mods.md): {@code mods/<folder>/arbor-mod.json} and {@code arbor-mod.json} inside a jar. */
+    private void discoverDataMods(List<ModResolver.Candidate> candidates) throws IOException {
+        List<Path> sources;
+        try (Stream<Path> files = Files.list(modsDir)) {
+            sources = files.filter(f -> Files.isDirectory(f) || f.toString().endsWith(".jar")).sorted().toList();
+        }
+        for (Path p : sources) {
+            String name = p.getFileName().toString();
+            String text = null;
+            try {
+                if (Files.isDirectory(p)) {
+                    Path file = p.resolve(DataMod.FILE);
+                    text = Files.isRegularFile(file) ? Files.readString(file) : null;
+                } else {
+                    try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(p.toFile())) {
+                        java.util.zip.ZipEntry entry = zip.getEntry(DataMod.FILE);
+                        if (entry != null) {
+                            text = new String(zip.getInputStream(entry).readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+                        }
+                    }
+                }
+            } catch (IOException | RuntimeException e) {
+                report("mod " + name.replaceAll("\\s", "_") + " not loaded: could not read " + DataMod.FILE + " (" + e + ")");
+                continue;
+            }
+            if (text == null) {
+                continue;
+            }
+            try {
+                DataMod data = DataMod.parse(name + "/" + DataMod.FILE, text);
+                candidates.add(new ModResolver.Candidate(data.info, data.mod()));
+            } catch (RuntimeException e) {
+                String id = DataMod.peekId(text);
+                report("mod " + (id != null ? id : name.replaceAll("\\s", "_")) + " not loaded: " + e.getMessage());
+            }
+        }
     }
 
     /** A mod with a config file and no config screen of its own gets one made from the file's properties. */

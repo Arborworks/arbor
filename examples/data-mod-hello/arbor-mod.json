@@ -1,0 +1,67 @@
+{
+  "id": "data-hello",
+  "version": "1.0.0",
+  "name": "Data Hello",
+  "description": "A mod with no code: one item, two recipes, two commands and two rules, all data.",
+  "authors": ["Arbor examples"],
+
+  "items": {
+    "gem": {
+      "stand-in": "minecraft:amethyst_shard",
+      "name": "Data Gem",
+      "model": "minecraft:diamond",
+      "lore": ["Made by data-hello.", "No code, only data."],
+      "max-stack": 16
+    },
+    "snack": {
+      "stand-in": "minecraft:bread",
+      "name": "Data Snack",
+      "food": {
+        "nutrition": 4,
+        "saturation": 2.5,
+        "always-edible": true,
+        "effects": [{ "id": "minecraft:speed", "seconds": 10 }]
+      }
+    }
+  },
+
+  "recipes": {
+    "gem_from_shard": {
+      "result": "gem",
+      "pattern": ["AB"],
+      "key": { "A": "minecraft:amethyst_shard", "B": "minecraft:gold_nugget" }
+    },
+    "two_gems": {
+      "result": "gem",
+      "count": 2,
+      "ingredients": ["minecraft:amethyst_block", "minecraft:gold_ingot"]
+    }
+  },
+
+  "commands": {
+    "dhello": {
+      "reply": "Hello from a data mod, {player}."
+    },
+    "dgem": {
+      "aliases": ["datagem"],
+      "reply": "Here is your gem, {player}.",
+      "give": { "item": "gem", "count": 1 }
+    }
+  },
+
+  "rules": [
+    {
+      "name": "welcome",
+      "on": "player-join",
+      "message": "Welcome, {player}! (data-hello)"
+    },
+    {
+      "name": "keep-dirt",
+      "on": "block-break",
+      "block": "minecraft:dirt",
+      "dimension": "minecraft:overworld",
+      "cancel": true,
+      "message": "The data-hello rule keeps this dirt."
+    }
+  ]
+}

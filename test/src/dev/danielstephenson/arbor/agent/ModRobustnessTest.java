@@ -52,6 +52,8 @@ public final class ModRobustnessTest {
         uiWire();
         food();
         recipes();
+        json();
+        dataMods();
         realJars(testMods);
         generatedJars();
         System.out.println("ModRobustnessTest: PASS");
@@ -133,6 +135,51 @@ public final class ModRobustnessTest {
             screenThrew = e.getMessage().contains("needs Arbor 0.7.0 or later");
         }
         check(screenThrew, "ClientEvents.onScreenBuilt default throws a clear UnsupportedOperationException");
+        uiWidgets();
+    }
+
+    private static void uiWidgets() {
+        var w = Ui.column(Ui.slider("qty", "Qty", 0, 10, 1, 3), Ui.toggle("flag", "F", true),
+                Ui.cycle("mode", "M", java.util.List.of("a", "b"), 1),
+                Ui.list("rows", java.util.List.of(new dev.danielstephenson.arbor.api.ListItem("r1", "One")), -1),
+                Ui.tabs("tabs", new dev.danielstephenson.arbor.api.Tab("t1", "T1", Ui.label("x")),
+                        new dev.danielstephenson.arbor.api.Tab("t2", "T2", Ui.itemIcon("minecraft:diamond", 2))));
+        var ids = UiScreen.validate(w);
+        check(ids.get("qty") == dev.danielstephenson.arbor.api.Node.Kind.SLIDER && ids.size() == 5, "widget ids (slider, toggle, cycle, list, tabs) are collected: " + ids.keySet());
+        check(rejects(() -> Ui.slider("s", "S", 5, 5, 1, 5)), "slider with min >= max is rejected");
+        check(rejects(() -> Ui.slider("s", "S", 0, 10, 0, 5)), "slider with step 0 is rejected");
+        check(rejects(() -> Ui.slider("s", "S", 0, 10, 20, 5)), "slider with step > range is rejected");
+        check(rejects(() -> Ui.slider("s", "S", 0, 10, 1, 11)), "slider initial outside the range is rejected");
+        check(rejects(() -> Ui.slider("s", "S", 0, Double.NaN, 1, 1)), "slider with NaN is rejected");
+        check(rejects(() -> Ui.cycle("c", "C", java.util.List.of(), 0)), "cycle without options is rejected");
+        check(rejects(() -> Ui.cycle("c", "C", java.util.List.of("a"), 1)), "cycle initial index out of range is rejected");
+        check(rejects(() -> Ui.list("l", java.util.List.of(new dev.danielstephenson.arbor.api.ListItem("a", "x")), 1)),
+                "list selection out of range is rejected");
+        check(rejects(() -> UiScreen.validate(Ui.column(Ui.button("t1", "x"), Ui.tabs("tb",
+                new dev.danielstephenson.arbor.api.Tab("t1", "T", Ui.label("x")))))), "tab key clashing with an id is rejected");
+        check(rejects(() -> UiScreen.validate(Ui.list("l", java.util.List.of(new dev.danielstephenson.arbor.api.ListItem("a", "x"),
+                new dev.danielstephenson.arbor.api.ListItem("a", "y")), -1))), "duplicate row keys are rejected");
+        check(rejects(() -> Ui.tabs("t")), "tabs without a tab is rejected");
+        check(rejects(() -> Ui.itemIcon("Not An Id", 1)), "item icon with a bad item id is rejected");
+        check(rejects(() -> Ui.itemIcon("minecraft:stone", UiLimits.MAX_ICON_COUNT + 1)), "item icon count over the limit is rejected");
+        check(rejects(() -> Ui.itemIcon("minecraft:stone", 0)), "item icon count 0 is rejected");
+        check(UiScreen.builder("t").root(w).onChange("qty", (c, s) -> { }).onChange("tabs", (c, s) -> { }).build() != null,
+                "onChange accepts slider and tabs");
+        check(rejects(() -> UiScreen.builder("t").root(w).onClick("qty", (c, s) -> { }).build()), "onClick on a slider is rejected");
+        var n = Ui.slider("s", "S", 0, 1, 0.25, 0);
+        check(UiScreens.snap(n, 0.3) == 0.25 && UiScreens.snap(n, 5) == 1.0 && UiScreens.snap(n, -3) == 0.0, "slider values snap and clamp");
+        check(UiScreens.snap(Ui.slider("s", "S", 0, 10, 3, 0), 10) == 9.0, "a last partial step stays inside the range");
+        check(UiScreens.formatNumber(7).equals("7") && UiScreens.formatNumber(2.5).equals("2.5"), "slider values print without a trailing .0");
+        var state = new dev.danielstephenson.arbor.api.UiState() {
+            public String text(String id) { return ""; }
+            public void set(String id, String value) { }
+            public java.util.Map<String, String> snapshot() { return java.util.Map.of(); }
+        };
+        boolean[] threw = {false, false, false};
+        try { state.flag("a"); } catch (UnsupportedOperationException e) { threw[0] = e.getMessage().contains("needs Arbor 0.7.0 or later"); }
+        try { state.index("a"); } catch (UnsupportedOperationException e) { threw[1] = true; }
+        try { state.setNumber("a", 1); } catch (UnsupportedOperationException e) { threw[2] = true; }
+        check(threw[0] && threw[1] && threw[2], "UiState widget methods default to a clear UnsupportedOperationException");
     }
 
     // ---- pure pieces ----
@@ -296,6 +343,109 @@ public final class ModRobustnessTest {
         ctx.playerData(a).remove("power");
         check(ctx.knownPlayers().equals(java.util.Set.of(c)), "a player with no data left is not known: " + ctx.knownPlayers());
         check(loader.context("other", quiet, null).knownPlayers().isEmpty(), "players are per mod");
+    }
+
+    /** D1: the strict JSON reader. */
+    private static void json() {
+        check(Json.parse("{\"a\":[1,-2,3.5,1e2,true,false,null,\"x\\u00e9\\n\"]}").toString().equals("{a=[1, -2, 3.5, 100.0, true, false, null, x\u00e9\n]}"), "json values");
+        check(Json.parse("\uFEFF {} ") instanceof Map<?, ?> m && m.isEmpty(), "BOM and whitespace");
+        for (String bad : List.of("", "{", "{\"a\":1,}", "[1,]", "{'a':1}", "{\"a\":1}{}", "// c\n{}", "{\"a\":1,\"a\":2}", "[01]", "[1.]", "[\"a\tb\"]",
+                "[\"\\q\"]", "nul", "[NaN]", "{\"a\" 1}", "[".repeat(100))) {
+            try {
+                Json.parse(bad);
+                check(false, "should be rejected: " + bad);
+            } catch (IllegalArgumentException e) {
+                check(e.getMessage().startsWith("invalid JSON at line "), "readable position for " + bad + ": " + e.getMessage());
+            }
+        }
+        try {
+            Json.parse("{\n  \"a\": 1,\n  \"b\": ?\n}");
+        } catch (IllegalArgumentException e) {
+            check(e.getMessage().contains("line 3, column 8"), "error position " + e.getMessage());
+        }
+    }
+
+    private static String rejected(String json) {
+        try {
+            DataMod.parse("m/arbor-mod.json", json);
+            return null;
+        } catch (DataMod.Invalid e) {
+            return e.getMessage();
+        }
+    }
+
+    /** D1: data mod validation, then the loader discovering folders and jars next to code mods. */
+    private static void dataMods() throws Exception {
+        String good = "{\"id\":\"dm\",\"version\":\"1.2.0\",\"name\":\"Dm\",\"items\":{\"gem\":{\"stand-in\":\"minecraft:emerald\",\"name\":\"Gem\","
+                + "\"lore\":[\"a\"],\"food\":{\"nutrition\":2,\"saturation\":1.5,\"effects\":[{\"id\":\"minecraft:speed\",\"seconds\":5}]}}},"
+                + "\"recipes\":{\"r1\":{\"result\":\"gem\",\"pattern\":[\"AA\"],\"key\":{\"A\":\"minecraft:stick\"}},"
+                + "\"r2\":{\"result\":\"minecraft:bread\",\"count\":2,\"ingredients\":[\"#minecraft:planks\"]}},"
+                + "\"commands\":{\"hi\":{\"reply\":\"x\",\"permission\":2,\"aliases\":[\"hey\"],\"give\":{\"item\":\"gem\"}}},"
+                + "\"rules\":[{\"on\":\"player-join\",\"message\":\"hi\"},{\"on\":\"block-break\",\"block\":\"minecraft:dirt\",\"cancel\":true}]}";
+        DataMod ok = DataMod.parse("m/arbor-mod.json", good);
+        check(ok.info.id().equals("dm") && ok.info.version().equals("1.2.0") && ok.items.size() == 1 && ok.recipes.size() == 2
+                && ok.commands.size() == 1 && ok.rules.size() == 2, "valid data mod parsed");
+        check(ok.items.get("gem").food() != null && ok.items.get("gem").food().effects().size() == 1, "food and effect read");
+        check(ok.recipes.get("r1").result().equals("dm:gem") && ok.recipes.get("r2").result().equals("minecraft:bread"), "recipe results resolved");
+        check(ok.rules.get(0).name().equals("rule-0"), "unnamed rule named by position");
+        String minimal = "{\"id\":\"tiny\"}";
+        check(DataMod.parse("m", minimal).info.version().equals("unknown"), "only an id is required");
+
+        String e1 = rejected("{\"id\":\"Bad Id\"}");
+        check(e1 != null && e1.equals("m/arbor-mod.json: $.id: must be 1 to 64 of a-z 0-9 _ - : Bad Id"), "bad id: " + e1);
+        check(rejected("[]").contains("$: the file must be a JSON object"), "not an object");
+        check(rejected("{\"id\":").startsWith("m/arbor-mod.json: invalid JSON at line 1"), "syntax error carries the file");
+        check(rejected("{\"version\":\"1\"}").contains("$.id: required"), "id required");
+        String e2 = rejected("{\"id\":\"x\",\"itms\":{}}");
+        check(e2.contains("$.itms: unknown key"), "typo in a key: " + e2);
+        String e3 = rejected("{\"id\":\"x\",\"items\":{\"a\":{\"stand-in\":\"minecraft:stick\",\"max-stack\":500}}}");
+        check(e3.contains("$.items.a.max-stack: must be a whole number from 1 to 99: 500"), "range error with path: " + e3);
+        String e4 = rejected("{\"id\":\"x\",\"items\":{\"a\":{\"name\":\"n\"}}}");
+        check(e4.contains("$.items.a.stand-in: required"), "stand-in required: " + e4);
+        String e5 = rejected("{\"id\":\"x\",\"recipes\":{\"r\":{\"result\":\"nope\",\"ingredients\":[\"minecraft:stick\"]}}}");
+        check(e5.contains("$.recipes.r.result: no item named \"nope\""), "undefined result: " + e5);
+        String e6 = rejected("{\"id\":\"x\",\"recipes\":{\"r\":{\"result\":\"minecraft:stick\",\"pattern\":[\"A\"],\"key\":{},\"ingredients\":[\"minecraft:stick\"]}}}");
+        check(e6.contains("give exactly one of"), "shaped and shapeless: " + e6);
+        String e7 = rejected("{\"id\":\"x\",\"recipes\":{\"r\":{\"result\":\"minecraft:stick\",\"pattern\":[\"AB\"],\"key\":{\"A\":\"minecraft:stick\"}}}}");
+        check(e7.contains("no key for 'B'"), "missing pattern key: " + e7);
+        String e8 = rejected("{\"id\":\"x\",\"commands\":{\"Bad Name\":{\"reply\":\"x\"},\"empty\":{}}}");
+        check(e8.contains("$.commands.Bad Name: a command name") && e8.contains("$.commands.empty: a command needs"), "command errors: " + e8);
+        String e9 = rejected("{\"id\":\"x\",\"rules\":[{\"on\":\"explode\",\"message\":\"x\"},{\"on\":\"player-join\",\"cancel\":true},{\"on\":\"block-break\"}]}");
+        check(e9.contains("$.rules[0].on: must be one of") && e9.contains("$.rules[1]: \"block\", \"dimension\" and \"cancel\" are only")
+                && e9.contains("$.rules[2]: a rule needs at least one"), "rule errors: " + e9);
+        StringBuilder many = new StringBuilder("{\"id\":\"x\"");
+        for (int i = 0; i < 12; i++) {
+            many.append(",\"k").append(i).append("\":1");
+        }
+        check(rejected(many + "}").endsWith("; and 4 more"), "error list is capped");
+
+        // the loader: folders and jars beside code mods; a bad one is skipped, the rest load
+        Path dir = work.resolve("datamods");
+        Path mods = Files.createDirectories(dir.resolve("mods"));
+        Files.writeString(Files.createDirectories(mods.resolve("good-folder")).resolve(DataMod.FILE), good);
+        Files.writeString(Files.createDirectories(mods.resolve("bad folder")).resolve(DataMod.FILE),
+                "{\"id\":\"bad-one\",\"items\":{\"a\":{\"stand-in\":\"minecraft:stick\",\"colour\":1}}}");
+        Files.writeString(Files.createDirectories(mods.resolve("broken json")).resolve(DataMod.FILE), "{\"id\": ");
+        Files.createDirectories(mods.resolve("not-a-mod"));   // a folder without arbor-mod.json is ignored
+        try (JarOutputStream out = new JarOutputStream(Files.newOutputStream(mods.resolve("in-jar.jar")))) {
+            put(out, DataMod.FILE, "{\"id\":\"jar-data\",\"version\":\"2.0.0\",\"depends\":[\"dm>=1.0\"],\"commands\":{\"j\":{\"reply\":\"j\"}}}".getBytes());
+        }
+        try (JarOutputStream out = new JarOutputStream(Files.newOutputStream(mods.resolve("bad-jar.jar")))) {
+            put(out, DataMod.FILE, "{\"id\":\"bad-jar\",\"commands\":{\"j\":{}}}".getBytes());
+        }
+        CommandRegistry commands = new CommandRegistry();
+        EventBus bus = new EventBus(commands);
+        List<String> loaded = new ArrayList<>();
+        String out = loadOutput(dir, loaded, bus, commands);
+        check(loaded.equals(List.of("dm", "jar-data")), "data mods loaded: " + loaded + "\n" + out);
+        check(out.contains("loaded mod dm 1.2.0") && out.contains("[arbor/dm] data mod: 1 item(s), 2 recipe(s), 1 command(s), 2 rule(s)"), "data mod loaded line\n" + out);
+        check(out.contains("mod bad-one not loaded: bad folder/arbor-mod.json: $.items.a.colour: unknown key"), "bad data mod line\n" + out);
+        check(out.contains("mod broken_json not loaded: broken json/arbor-mod.json: invalid JSON at line 1"), "unparsable data mod line\n" + out);
+        check(out.contains("mod bad-jar not loaded: bad-jar.jar/arbor-mod.json: $.commands.j: a command needs"), "bad data jar line\n" + out);
+        Map<String, String> notLoaded = new java.util.HashMap<>();
+        bus.modRegistry().notLoaded().forEach(n -> notLoaded.put(n.id(), n.reason()));
+        check(notLoaded.keySet().equals(java.util.Set.of("bad-one", "broken_json", "bad-jar")), "mods screen not-loaded list: " + notLoaded);
+        check(bus.modRegistry().mods().stream().anyMatch(i -> i.id().equals("dm") && i.name().equals("Dm")), "data mod is in the mod list");
     }
 
     // ---- the real test mod jars ----
