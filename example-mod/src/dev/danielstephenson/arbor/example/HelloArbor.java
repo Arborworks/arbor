@@ -17,6 +17,8 @@ import dev.danielstephenson.arbor.api.ModLogger;
 import dev.danielstephenson.arbor.api.Player;
 import dev.danielstephenson.arbor.api.Scheduler;
 import dev.danielstephenson.arbor.api.ServerStats;
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
@@ -223,6 +225,23 @@ public final class HelloArbor implements ArborMod {
                     sender.reply(ruby.give(target.get(), count) ? "Gave " + count + " ruby to " + target.get().name()
                             : "Could not give the ruby.");
                 });
+        // Food (A6): paper that a vanilla client eats like food and draws as a head (the player_head model plus a
+        // profile skin), leaving a bowl and giving Speed. The skin URL is a placeholder with no texture behind it,
+        // so clients show the default skin; a real mod uses the textures value of a real head. /pie [player].
+        String skin = Base64.getEncoder().encodeToString(
+                "{\"textures\":{\"SKIN\":{\"url\":\"http://textures.minecraft.net/texture/arbor-example\"}}}"
+                        .getBytes(StandardCharsets.UTF_8));
+        ItemHandle pie = context.content().item("hello-arbor:pie", ItemSpec.stand("minecraft:paper").name("Berry Pie")
+                .model("minecraft:player_head").profileTexture(skin)
+                .food(6, 4.8f).alwaysEdible().eatSeconds(2).useRemainder("minecraft:bowl").consumeEffect("minecraft:speed", 30, 0));
+        commands.command("pie").optionalArgument("target", ArgType.PLAYER).executes(sender -> {
+            Optional<Player> target = sender.args().has("target") ? Optional.of(sender.args().player("target")) : sender.player();
+            if (target.isEmpty()) {
+                sender.reply("Name a player: /pie <player>.");
+                return;
+            }
+            sender.reply(pie.give(target.get(), 1) ? "Gave a Berry Pie to " + target.get().name() : "Could not give the pie.");
+        });
         // Showcase (client key -> network -> server -> virtual item -> item event -> network -> client HUD):
         // the client mod asks for a ruby on hello/ruby-request, gets one, and hears back when it uses it.
         context.network().onMessageFromPlayer("hello/ruby-request", (p, msg) -> {

@@ -276,6 +276,13 @@ reflection; all names read with javap from the 26.3 server jar (details and how 
 | `ItemSpec.model` | `DataComponents.ITEM_MODEL` (an `Identifier`) |
 | `ItemSpec.lore` | `DataComponents.LORE`, `new ItemLore(List<Component>)` |
 | `ItemSpec.maxStack` | `DataComponents.MAX_STACK_SIZE` (Integer) |
+| `ItemSpec.food / alwaysEdible / eatSeconds / drink / consumeEffect` | `DataComponents.FOOD` and `CONSUMABLE`, each decoded from vanilla component JSON by the type's own `codec()` with `RegistryAccess.createSerializationContext(JsonOps.INSTANCE)` (effects are one `minecraft:apply_effects` entry per effect, duration in ticks) |
+| `ItemSpec.useRemainder` | `DataComponents.USE_REMAINDER` (`{"id": item}`, same codec route) |
+| `ItemSpec.profileTexture` | `DataComponents.PROFILE` (`{"properties":[{"name":"textures","value":base64}]}`, same codec route); shown when the model is `minecraft:player_head` |
+
+**Food on a vanilla client (probe, 2026-12-12).** A paper stand-in with `item_model` `minecraft:player_head` and a
+`profile` shows as the head in a plain 26.3 client (no agent), is eaten with right click, feeds, applies its effects and
+leaves its remainder: `ARBOR_CLIENT_VANILLA=1 ARBOR_CLIENT_STEPS=scripts/client-steps-food.sh scripts/run-test-client.sh`.
 | give | `Player.getInventory()`, `Inventory.placeItemBackInInventory(ItemStack, Prediction)` with `Prediction.SERVER_ONLY` |
 
 **Models are optional (owner decision, 2026-12-07).** `ItemSpec.model` points at a model in a resource

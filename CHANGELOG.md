@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **Food (A6): edible virtual items and head textures.** `ItemSpec.food(nutrition, saturation)` makes a virtual item
+  edible; `alwaysEdible()`, `eatSeconds(s)`, `drink()`, `useRemainder(item)` and `consumeEffect(effect, seconds,
+  amplifier[, chance])` refine it (each needs `food` first). `ItemSpec.profileTexture(base64)` sets a player-head skin,
+  shown when the model is `minecraft:player_head`, so a cookery dish can look like a pie without a resource pack. The
+  components are vanilla data (`food`, `consumable`, `use_remainder`, `profile`) built by the game's own codecs, so
+  any vanilla client eats the item. Compatibility: `ItemSpec` gains two record components; the old six-argument
+  constructor is kept, and existing specs carry no food. `check.sh` gives hello-arbor's Berry Pie to the join bot and
+  reads the four components back from its saved inventory; the unit tests pin the component JSON and refuse bad values.
+
 - **Data (A5): named files, atomic multi-key writes, known players.** `ModContext.data(name)` is one more data file
   for a mod (`arbor-data/<mod>/<name>.properties`, name 1 to 64 of `a-z 0-9 _ -`; `"server"` is `serverData()`), so
   large data such as claims gets its own file. `DataStore.setAll(Map)` (a null value removes its key) and

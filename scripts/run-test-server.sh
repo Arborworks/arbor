@@ -108,6 +108,19 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   wait_for '40 ticks after join: sent message, action bar and title to ArborBot (online: 1)' 30
   echo "poke ArborBot 3" >&3   # operator-only command from the console (permission level 4)
   wait_for '/poke run by Server: poked ArborBot 3 time(s) (sender is not a player, level 4: true)' 30
+  # Food (A6): the game's own codecs took the pie's components; the saved form shows them as vanilla data.
+  echo "pie ArborBot" >&3
+  wait_for 'gave 1 x hello-arbor:pie (stand-in minecraft:paper) to ArborBot' 30
+  echo "data get entity ArborBot Inventory" >&3
+  wait_for 'ArborBot has the following entity data: .*hello-arbor:pie' 30
+  grep -E 'ArborBot has the following entity data: .*hello-arbor:pie' console.log | tail -1 > pie.line
+  expect '"?minecraft:food"?: \{[^}]*nutrition: 6' pie.line "the pie's food component"
+  expect '"?minecraft:consumable"?: \{.*consume_seconds: 2\.0f' pie.line "the pie's 2-second consumable"
+expect 'duration: 600, [^}]*id: "?minecraft:speed' pie.line "the pie's 30-second Speed effect"
+  expect '"?minecraft:use_remainder"?: \{[^}]*minecraft:bowl' pie.line "the pie's use remainder"
+  expect '"?minecraft:profile"?: \{.*textures' pie.line "the pie's profile texture"
+  expect '"?minecraft:item_model"?: "minecraft:player_head"' pie.line "the pie's head model"
+  echo "proof: the pie's food, consumable, use_remainder and profile components are vanilla data"
   wait_for 'ArborBot places a block at -\?[0-9]*, -61, ' 30
   wait_for 'kept ArborBot from placing a block at -\?[0-9]*, -60, .*(y >= -60)' 30
   # Back from another dimension: move the bot to the Nether; the bot then runs /back.
