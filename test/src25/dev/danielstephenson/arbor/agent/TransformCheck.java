@@ -174,7 +174,11 @@ public final class TransformCheck {
             failures++;
         }
         byte[] sliderBytes = SliderClassGenerator.bytes();
-        List<VerifyError> sliderErrors = cf.verify(sliderBytes);
+        ClassFile sliderCf = ClassFile.of(ClassFile.ClassHierarchyResolverOption.of(resolver.orElse(ClassHierarchyResolver.of(
+                java.util.Set.of(), java.util.Map.of(
+                        java.lang.constant.ClassDesc.of("net.minecraft.client.gui.components.ArborSlider"),
+                        java.lang.constant.ClassDesc.of("net.minecraft.client.gui.components.AbstractSliderButton"))))));
+        List<VerifyError> sliderErrors = sliderCf.verify(sliderBytes);
         boolean sliderShape = cf.parse(sliderBytes).superclass().orElseThrow().asInternalName()
                 .equals("net/minecraft/client/gui/components/AbstractSliderButton");
         System.out.println((sliderErrors.isEmpty() && sliderShape ? "ok   " : "FAIL ") + "generated ArborSlider extends AbstractSliderButton ("
