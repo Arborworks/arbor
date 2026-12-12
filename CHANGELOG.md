@@ -9,6 +9,15 @@
   broken input is refused with a reason. Arbor clients and servers now also exchange `ui=<version>` on a new
   `arbor/caps` channel after the hello; vanilla clients, old Arbor clients and old servers ignore it and keep working
   (the hello is unchanged). Proven by `UiWireTest` (round trips, malformed input, fuzz), `ModRobustnessTest` rows and `check.sh`.
+- **UI tree (U1a): `Client.openScreen(UiScreen)`.** Screens are described with `Ui.column/row/grid/frame/label/button/
+  textField/spacer`; the agent builds real `LinearLayout`/`GridLayout`/`Button`/`EditBox` widgets from the tree, scrolls
+  it when it does not fit, and checks limits (depth 12, 2000 nodes, unique ids). `UiState` reads field values;
+  `UiHandle` can replace the tree or close the screen. Compatibility: `openScreen(UiScreen)` is a default method that
+  throws "needs Arbor 0.7.0 or later" on an older Arbor; `ModScreen` is unchanged. The example client mod gains a
+  `ui-demo` key (U) and `check.sh` proves the screen on a real client (`scripts/client-steps-ui-layout.sh`). See docs/ui.md.
+
+## 0.6.0 (2026-12-12)
+
 - **Recipes (A7): crafting recipes, with virtual results.** `Content.shaped(id, result, count, pattern, key)`,
   `shapeless(id, result, count, ingredients...)` and `recipe(id, RecipeSpec)` add crafting recipes; call them in
   `onLoad`. Each mod's recipes are written as vanilla recipe JSON into a data pack `arbor/<mod>` (under `arbor-packs/`

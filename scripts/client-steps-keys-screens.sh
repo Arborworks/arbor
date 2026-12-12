@@ -4,7 +4,7 @@
 # coordinates are for the harness window (Xvfb 1024x640, game window 854x480 at 85,80).
 client_click() { xdotool mousemove "$1" "$2"; sleep 0.5; xdotool click 1; }
 
-wait_client 'registered 3 mod key' 5
+wait_client 'registered 4 mod key' 5
 # J: chat message + action bar
 client_key j
 wait_client 'key say-hello pressed' 20

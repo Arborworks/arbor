@@ -37,6 +37,7 @@ final class ClientScreens {
     private final Map<Object, Object> previous = Collections.synchronizedMap(new WeakHashMap<>());
     /** The text in each screen's edit boxes (kept across the rebuild a window resize causes). */
     private final Map<Object, Map<String, String>> fieldValues = Collections.synchronizedMap(new WeakHashMap<>());
+    private final UiScreens ui = new UiScreens(this);
     private volatile Class<?> generated;
 
     /** Shows {@code spec} to the player (client thread). */
@@ -55,12 +56,16 @@ final class ClientScreens {
         });
     }
 
+    UiScreens ui() {
+        return ui;
+    }
+
     /** Closes the current screen if it is one of ours. */
     void close(Object minecraft) {
         GameAccess.unchecked("close mod screen", () -> {
             Object gui = Facades.field(minecraft, "gui");
             Object current = Reflect.call(gui, "screen");
-            if (current != null && open.containsKey(current)) {
+            if (current != null && (open.containsKey(current) || ui.owns(current))) {
                 Reflect.call(gui, "setScreen", previous.get(current));
             }
             return null;
@@ -69,6 +74,9 @@ final class ClientScreens {
 
     /** Hook {@code screen_init}: fills a mod screen with its widgets. */
     void init(Object screen) {
+        if (ui.init(screen)) {
+            return;
+        }
         ModScreen spec = open.get(screen);
         if (spec == null) {
             return;
@@ -223,7 +231,7 @@ final class ClientScreens {
         addRenderableWidget(screen.getClass()).invoke(screen, button(screen, label, x, y, w, h, onClick));
     }
 
-    private static Object button(Object screen, String label, int x, int y, int w, int h, Runnable onClick)
+    static Object button(Object screen, String label, int x, int y, int w, int h, Runnable onClick)
             throws ReflectiveOperationException {
         ClassLoader loader = screen.getClass().getClassLoader();
         Class<?> component = Class.forName("net.minecraft.network.chat.Component", false, loader);
@@ -256,15 +264,34 @@ final class ClientScreens {
 
     /** The protected generic {@code Screen.addRenderableWidget(T)}. */
     private static Method addRenderableWidget(Class<?> screenClass) throws NoSuchMethodException {
+        return protectedMethod(screenClass, "addRenderableWidget", 1);
+    }
+
+    /** A (possibly protected) method of a screen class or its superclasses, made accessible. */
+    static Method protectedMethod(Class<?> screenClass, String name, int parameters) throws NoSuchMethodException {
         for (Class<?> c = screenClass; c != null; c = c.getSuperclass()) {
             for (Method m : c.getDeclaredMethods()) {
-                if (m.getName().equals("addRenderableWidget") && m.getParameterCount() == 1) {
+                if (m.getName().equals(name) && m.getParameterCount() == parameters) {
                     m.setAccessible(true);
                     return m;
                 }
             }
         }
-        throw new NoSuchMethodException("Screen.addRenderableWidget");
+        throw new NoSuchMethodException("Screen." + name);
+    }
+
+    /** A new, unopened mod screen with this title (the generated subclass). */
+    Object newScreen(Object minecraft, String title) throws ReflectiveOperationException {
+        return Reflect.create(screenClass(minecraft), GameAccess.text(minecraft, title));
+    }
+
+    /** Shows {@code screen}, remembering the screen that was showing so closing returns to it. */
+    void show(Object minecraft, Object screen) throws ReflectiveOperationException {
+        Object before = Reflect.call(Facades.field(minecraft, "gui"), "screen");
+        if (before != null) {
+            previous.put(screen, before);
+        }
+        Reflect.call(Facades.field(minecraft, "gui"), "setScreen", screen);
     }
 
     /** Defines the generated subclass next to {@code Screen}, once. */

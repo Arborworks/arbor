@@ -17,6 +17,16 @@ public interface Client {
     /** Opens a mod screen on top of whatever the player sees; it replaces the current screen. */
     void openScreen(ModScreen screen);
 
+    /**
+     * Opens a screen described as a {@link UiScreen} tree (rows, grids, buttons, text fields) on top of whatever
+     * the player sees; it replaces the current screen. Returns a handle to change or close it.
+     *
+     * @throws UnsupportedOperationException on a loader older than Arbor 0.6.0
+     */
+    default UiHandle openScreen(UiScreen screen) {
+        throw new UnsupportedOperationException("Client.openScreen(UiScreen) needs Arbor 0.7.0 or later");
+    }
+
     /** Opens Arbor's Mods screen (client mods, the server's mods, config screens), as the Mods button does. */
     void openModsScreen();
 
