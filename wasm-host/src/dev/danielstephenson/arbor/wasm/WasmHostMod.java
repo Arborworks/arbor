@@ -10,6 +10,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Stream;
@@ -130,13 +131,13 @@ public final class WasmHostMod implements ArborMod {
             @Override
             public void removeBlocks(Set<Integer> indexes) {
                 List<BlockPos> live = e.blocks();
-                List<BlockPos> keep = new ArrayList<>();
-                for (int i = 0; i < live.size(); i++) {
-                    if (!indexes.contains(i)) {
-                        keep.add(live.get(i));
+                Set<BlockPos> drop = new HashSet<>();
+                for (int i : indexes) {
+                    if (i >= 0 && i < live.size()) {
+                        drop.add(live.get(i));
                     }
                 }
-                live.retainAll(keep);
+                live.removeAll(drop);   // HashSet lookup keeps big blasts linear
             }
         };
     }
