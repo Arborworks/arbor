@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Docs:** in-game screenshots in the getting-started guide, hooks and mod-metadata docs, and a "Mods built on Arbor" gallery in the README (kdr, mailboxes, medieval-economy); `scripts/client-steps-doc-shots-guides.sh` and `scripts/client-steps-doc-shots-gallery.sh` retake them.
+
 ## 0.4.0 (2026-12-11)
 
 - **Arbor desktop app (Windows):** (`arbor-app.ps1` in the dist zip): `-Install` puts Arbor in `%LOCALAPPDATA%\Arbor` with a desktop and Start-menu icon; a click adds or refreshes the launcher installation "Arbor (Minecraft 26.3)", selects it and opens the official Minecraft Launcher. Other installations are kept as they are, with a backup; `-Uninstall` removes it again.

@@ -170,6 +170,38 @@ bot: got title: arbor
 bot: back at the saved spot at 3.5, -60.0, -6.5
 ```
 
+## Mods built on Arbor
+
+Three server mods from the catalogue running together on one Arbor server, as seen in the real 26.3 client.
+The Mods screen lists them next to the example mod:
+
+![The Arbor Mods screen listing the server mods hello-arbor, kdr, mailboxes and medieval-economy](docs/media/gallery-mods-screen.png)
+
+- [kdr](https://github.com/Arborworks/kdr) counts kills and deaths. `/kdr` prints the stats and
+  `/kdrboard` shows a live sidebar.
+- [mailboxes](https://github.com/Arborworks/mailboxes) keeps messages for players, online or not.
+- [medieval-economy](https://github.com/Arborworks/medieval-economy) gives every player a coinpurse.
+
+![The chat reply of the medieval-economy /balance command](docs/media/gallery-economy-balance.png)
+*medieval-economy: `/balance` answers in chat.*
+
+![Chat showing a new-message notice from another player](docs/media/gallery-mail-received.png)
+*mailboxes: a join hook and a message hook tell the recipient about new mail.*
+
+![Chat showing the result of /mail list](docs/media/gallery-mail-list.png)
+*mailboxes: `/mail list` shows the stored messages.*
+
+![The death screen with the kdr death message in chat](docs/media/gallery-kdr-death-screen.png)
+*kdr: a death is counted as it happens.*
+
+![The kdr stats line in chat](docs/media/gallery-kdr-stats.png)
+*kdr: `/kdr` prints kills, deaths and the ratio.*
+
+![The kdr sidebar on the right of the screen](docs/media/gallery-kdr-sidebar.png)
+*kdr: `/kdrboard` turns on a server-driven sidebar.*
+
+The screenshots are retaken with `scripts/client-steps-doc-shots-gallery.sh` (the header explains how).
+
 ## Install
 
 For players and server owners (not developers): `./gradlew dist` builds `build/dist/arbor-<version>.zip`

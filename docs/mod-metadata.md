@@ -40,6 +40,12 @@ log line.
   `modInfo(id)` finds one. Both are live views, complete once loading has finished.
 - `arborVersion()` is the loader's API version.
 
+On the client, the Mods screen shows what the descriptor says: client mods as `id`, `v<version>` and `name`
+(`name` falls back to the id), server mods (the handshake list) by id. `description` and `authors` are not shown
+there; read them with `modInfos()`.
+
+![The Mods screen: client mods with version and name, server mods by id](media/guide-mods-screen-greeter.png)
+
 ## Load order and validation
 
 1. Duplicate id: the first jar (by file name) wins, the later one is not loaded.
