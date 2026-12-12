@@ -6,6 +6,8 @@
 client_click() { xdotool mousemove "$1" "$2"; sleep 0.5; xdotool click 1; }
 count_client() { grep -c -- "$1" "$CLIENT_LOG" || true; }
 
+# Joining the Arbor server showed a toast with its mods
+wait_client 'joined an Arbor server: toast "1 mod(s): ' 30
 # HUD: anchored labels with panels (the toast that covers the top right fades after a while)
 wait_client 'HUD anchors drawn (427x240)' 30
 sleep 12
@@ -20,7 +22,7 @@ wait_client 'mods screen: 1 client mod(s), 1 server mod(s)' 20
 sleep 2
 client_shot 22-mods-screen
 # Its Configure button opens the example mod's config screen; Close returns to the Mods screen
-client_click 510 371
+client_click 510 359
 wait_client 'mods screen: opening the config screen of hello-arbor-client' 20
 sleep 2
 client_shot 23-config-screen
@@ -29,7 +31,7 @@ wait_client 'config screen closed' 20
 sleep 2
 client_shot 24-back-on-mods-screen
 # Done returns to the pause menu it was opened from
-client_click 510 419
+client_click 510 455
 sleep 2
 client_shot 25-back-on-pause-menu
 # Disconnect: the leave-world event fires (quick-play started us on a server, so the game then shows the

@@ -78,6 +78,22 @@ final class ClientAccess {
                 Reflect.call(hud, "setOverlayMessage", GameAccess.text(mc, text), false));
     }
 
+    /** A toast in the top-right corner, the kind the game shows for its own notices ({@code SystemToast.add}). */
+    void toast(String title, String body) {
+        onClientThread(() -> {
+            Object mc = requireMinecraft();
+            GameAccess.unchecked("SystemToast.add", () -> {
+                Class<?> id = Reflect.gameClass(mc, "net.minecraft.client.gui.components.toasts.SystemToast$SystemToastId");
+                Class<?> toast = Reflect.gameClass(mc, "net.minecraft.client.gui.components.toasts.SystemToast");
+                Class<?> component = Reflect.gameClass(mc, "net.minecraft.network.chat.Component");
+                Class<?> manager = Reflect.gameClass(mc, "net.minecraft.client.gui.components.toasts.ToastManager");
+                toast.getMethod("add", manager, id, component, component).invoke(null, Reflect.call(mc, "toastManager"),
+                        id.getConstructor().newInstance(), GameAccess.text(mc, title), GameAccess.text(mc, body));
+                return null;
+            });
+        });
+    }
+
     private Object requireMinecraft() {
         Object mc = minecraft;
         if (mc == null) {

@@ -136,10 +136,11 @@ draws text on a translucent panel pinned to a corner (offsets are margins from t
 offset from the middle), `anchoredText`, `fill(x, y, w, h, color)`, `text(..., shadow, scale)`, `textWidth`
 and `anchorX/anchorY` are there for custom layouts. All in GUI pixels, no game types.
 
-The Mods screen: a **Mods** button (top-left of the title screen and of the pause menu) opens a screen listing
-the client mods (id, version, name; `ArborMod.name()`/`version()` or the jar manifest's version) and, when
-connected to an Arbor server, the server's mods, with a **Configure** button for every mod that called
-`events.registerConfigScreen(() -> ModScreen...)`. `onJoinWorld` / `onLeaveWorld` fire when the client enters
+The Mods screen: a **Mods (N)** button (top-left of the title screen and of the pause menu; a red **!** when a mod
+did not load) opens a screen listing the client mods (name, version, id; `ArborMod.name()`/`version()` or the jar
+manifest's version), the mods that were found but **not loaded** with the reason (missing dependency, needs a newer
+Arbor, crashed in `onLoad`, ...), and, when connected to an Arbor server, the server's mods, with a **Configure**
+button for every mod that called `events.registerConfigScreen(() -> ModScreen...)` and an **Open mods folder** button. `onJoinWorld` / `onLeaveWorld` fire when the client enters
 or leaves a world or server, so a mod can reset its state.
 
 A long list scrolls with the mouse wheel (Done stays in view), and a mod that has a config file but no screen of its
@@ -194,7 +195,7 @@ bot: back at the saved spot at 3.5, -60.0, -6.5
 Three server mods from the catalogue running together on one Arbor server, as seen in the real 26.3 client.
 The Mods screen lists them next to the example mod:
 
-![The Arbor Mods screen listing the server mods hello-arbor, kdr, mailboxes and medieval-economy](docs/media/gallery-mods-screen.png)
+![The Arbor Mods screen listing the server mods hello-arbor, kdr, mailboxes and economy](docs/media/gallery-mods-screen.png)
 
 - [kdr](https://github.com/Arborworks/kdr) counts kills and deaths. `/kdr` prints the stats and
   `/kdrboard` shows a live sidebar.

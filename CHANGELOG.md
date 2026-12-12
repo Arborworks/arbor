@@ -14,6 +14,15 @@
   recipe a player knew, and drops those recipes from the recipe book (a one-time cleanup; the removal check expects it). Compatibility: all new methods are
   default methods; `RecipeSpec` is a new record. `check.sh` proves on a real server that the pack is enabled, its three
   recipes decode (a virtual and a vanilla result) and can be given; the unit tests pin the recipe JSON and refuse bad specs.
+- **Mods screen:** shows the Arbor version; client mods read "Name  v1.2  id" (grey details); mods that were found
+  but **not loaded** are listed in red with the reason (missing or too-old dependency, needs a newer Arbor, duplicate
+  id, crashed in onLoad, ...) instead of only in the log; an empty list says where mods go; the server's list is
+  headed "On this server"; a new **Open mods folder** button opens the folder in the system file browser.
+- **Mods button:** reads "Mods (N)" and carries a red "!" when a mod did not load.
+- **Arbor server toast:** joining an Arbor server shows a toast (top right, the game's own kind) with the server's
+  mod count and ids, so it is clear the server runs Arbor before opening the Mods screen.
+- **Desktop app:** when the Minecraft Launcher is open and the Arbor installation still has to be added, the app
+  offers to close the launcher and reopen it with Arbor (before, it only said to close it and click again).
 
 - **Food (A6): edible virtual items and head textures.** `ItemSpec.food(nutrition, saturation)` makes a virtual item
   edible; `alwaysEdible()`, `eatSeconds(s)`, `drink()`, `useRemainder(item)` and `consumeEffect(effect, seconds,
