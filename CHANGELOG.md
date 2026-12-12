@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- **Data (A5): named files, atomic multi-key writes, known players.** `ModContext.data(name)` is one more data file
+  for a mod (`arbor-data/<mod>/<name>.properties`, name 1 to 64 of `a-z 0-9 _ -`; `"server"` is `serverData()`), so
+  large data such as claims gets its own file. `DataStore.setAll(Map)` (a null value removes its key) and
+  `removeAll(Collection)` change several keys in one temp-file-plus-rename save: after a crash either every change is
+  on disk or none is (closes #40). `ModContext.knownPlayers()` is the UUIDs this mod holds non-empty player data for,
+  online or not. A store that becomes empty now deletes its file instead of keeping a comment-only one.
+  Compatibility: all new methods are default methods (existing `DataStore` and `ModContext` implementations still
+  compile; the `DataStore` defaults write key by key). `check.sh` proves them on a real server (hello-arbor keeps a
+  `starts` file with `setAll`/`removeAll` and sees the join bot as a known player after a restart); the unit tests
+  cover atomic writes, unchanged writes, null keys, bad names and per-mod known players.
+
 - **Commands (A4): subcommands, aliases, choices.** `CommandBuilder.literal(name, c -> ...)` adds a literal subcommand
   with its own arguments, `permission(level)` and handler, and nested literals (`/nations config set <key> <value>`);
   each literal is a real node in the client's command tree, so tab completion shows it, and a player below its

@@ -63,11 +63,12 @@ BOT="$PWD/scripts/join_bot.py"
 cd "$DIR"
 trap 'arbor_cleanup; stop_pack' EXIT
 
-rm -rf arbor-data/hello-arbor/server.properties   # the start counter begins at 1 for this world
+rm -rf arbor-data/hello-arbor/server.properties arbor-data/hello-arbor/starts.properties   # the start counter begins at 1 for this world
 start_server console.log
 wait_for 'game version 26.3 -> hook table server-26.3' 60
 wait_for 'server started; hello from arbor' 240
 wait_for 'server start #1 (from mod data)' 10
+wait_for 'named data: last=1, 1 start(s) kept' 10
 echo arbor >&3           # built-in command from the server console
 if [ "${ARBOR_TEST_MODS:-}" = 1 ]; then
   wait_for 'arbor: 4 mod(s) loaded: broken-listener, hello-arbor, svc-provider, svc-consumer' 30
@@ -152,6 +153,8 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   start_server console2.log
   wait_for 'server started; hello from arbor' 240
   wait_for 'server start #2 (from mod data)' 10
+  # the bot's /mark in the first run left player data: the mod knows at least that player
+  wait_for 'named data: last=2, 2 start(s) kept, [1-9][0-9]* known player(s)' 10
   python3 -I "$BOT" "$PORT" ArborBot 20 --back --items > bot2.log 2>&1 &
   BOT_PID=$!
   wait_for 'Hi there, ArborBot' 30

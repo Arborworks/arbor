@@ -123,6 +123,9 @@ DataStore server = context.serverData();                      // arbor-data/<mod
 DataStore mine = context.playerData(player.uuid());           // arbor-data/<mod>/players/<uuid>.properties
 mine.set("mark", "minecraft:overworld|8.5|-60|10.5|0|0");
 String mark = mine.get("mark", "none");
+DataStore claims = context.data("claims");                   // arbor-data/<mod>/claims.properties
+claims.setAll(Map.of("next", "8", "claim.7", "overworld|3|-2"));  // one atomic save: all or nothing
+for (UUID id : context.knownPlayers()) { /* every player with data for this mod, online or not */ }
 ```
 
 HUD: `context.clientEvents().onHudText(hud -> hud.text("hello", 4, 4, 0xFFFFFF))` draws a line every

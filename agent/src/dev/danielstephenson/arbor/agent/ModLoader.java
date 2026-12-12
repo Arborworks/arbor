@@ -244,7 +244,8 @@ final class ModLoader {
         return Collections.unmodifiableList(loaded);
     }
 
-    private ModContext context(String id, ModLogger logger, ModConfig config) {
+    // package-private for ModRobustnessTest
+    ModContext context(String id, ModLogger logger, ModConfig config) {
         Events events = bus.events(id);
         ClientEvents clientEvents = bus.clientEvents(id);
         Commands modCommands = commands.forMod(id);
@@ -271,6 +272,15 @@ final class ModLoader {
                 }
                 return store(modData.resolve("players").resolve(player + ".properties"));
             }
+            @Override public dev.danielstephenson.arbor.api.DataStore data(String name) {
+                if (name == null || !DATA_NAME.matcher(name).matches()) {
+                    throw new IllegalArgumentException("data name must be 1-64 of a-z 0-9 _ -: " + name);
+                }
+                return store(modData.resolve(name + ".properties"));
+            }
+            @Override public java.util.Set<java.util.UUID> knownPlayers() {
+                return ModLoader.this.knownPlayers(modData.resolve("players"));
+            }
             @Override public ModLogger logger() { return logger; }
             @Override public Events events() { return events; }
             @Override public ClientEvents clientEvents() { return clientEvents; }
@@ -284,6 +294,39 @@ final class ModLoader {
             @Override public List<ModInfo> modInfos() { return Collections.unmodifiableList(infos); }
             @Override public dev.danielstephenson.arbor.api.Services services() { return modServices; }
         };
+    }
+
+    private static final java.util.regex.Pattern DATA_NAME = java.util.regex.Pattern.compile("[a-z0-9_-]{1,64}");
+
+    /** UUIDs with a non-empty player store: files on disk plus stores made this run (a removed player is gone). */
+    private java.util.Set<java.util.UUID> knownPlayers(Path dir) {
+        var names = new java.util.TreeSet<String>();
+        if (Files.isDirectory(dir)) {
+            try (var files = Files.list(dir)) {
+                files.forEach(f -> names.add(f.getFileName().toString()));
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException("could not list " + dir, e);
+            }
+        }
+        stores.keySet().stream().filter(f -> dir.equals(f.getParent())).forEach(f -> names.add(f.getFileName().toString()));
+        var ids = new java.util.LinkedHashSet<java.util.UUID>();
+        for (String n : names) {
+            if (!n.endsWith(".properties")) {
+                continue;
+            }
+            String stem = n.substring(0, n.length() - ".properties".length());
+            java.util.UUID id;
+            try {
+                id = java.util.UUID.fromString(stem);
+            } catch (IllegalArgumentException notAPlayer) {
+                continue;
+            }
+            // fromString also takes short forms ("1-1-1-1-1"); only the name playerData() writes counts
+            if (id.toString().equals(stem) && store(dir.resolve(n)).hasData()) {
+                ids.add(id);
+            }
+        }
+        return Collections.unmodifiableSet(ids);
     }
 
     /** One store per file, shared, so two handles on the same file never overwrite each other. */

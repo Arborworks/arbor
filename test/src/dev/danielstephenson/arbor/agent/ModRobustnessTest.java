@@ -1,6 +1,8 @@
 package dev.danielstephenson.arbor.agent;
 
+import dev.danielstephenson.arbor.api.ModContext;
 import dev.danielstephenson.arbor.api.ModInfo;
+import dev.danielstephenson.arbor.api.ModLogger;
 import dev.danielstephenson.arbor.api.Side;
 import dev.danielstephenson.arbor.bridge.ArborBridge;
 import java.io.ByteArrayOutputStream;
@@ -37,6 +39,7 @@ public final class ModRobustnessTest {
         descriptors();
         resolver();
         services();
+        data();
         realJars(testMods);
         generatedJars();
         System.out.println("ModRobustnessTest: PASS");
@@ -137,6 +140,72 @@ public final class ModRobustnessTest {
         } finally {
             System.setOut(real);
         }
+    }
+
+    /** A5: named data files, atomic multi-key writes, players with data. */
+    private static void data() throws Exception {
+        Path dir = work.resolve("data");
+        Files.createDirectories(dir.resolve("mods"));
+        CommandRegistry commands = new CommandRegistry();
+        ModLoader loader = new ModLoader(dir.resolve("mods"), Side.SERVER, new EventBus(commands), commands);
+        ModLogger quiet = new ModLogger() {
+            @Override public void info(String message) { }
+            @Override public void warn(String message) { }
+        };
+        ModContext ctx = loader.context("d", quiet, null);
+        Path modData = dir.resolve("arbor-data/d");
+
+        var claims = ctx.data("claims");
+        check(claims == ctx.data("claims"), "same name, same store");
+        check(ctx.data("server") == ctx.serverData(), "data(\"server\") is serverData()");
+        var changes = new java.util.LinkedHashMap<String, String>();
+        changes.put("next", "3");
+        changes.put("claim.1", "a");
+        changes.put("claim.2", "b");
+        changes.put("gone", null);
+        claims.setAll(changes);
+        check(Files.exists(modData.resolve("claims.properties")), "named file written");
+        String text = Files.readString(modData.resolve("claims.properties"));
+        check(text.contains("next=3") && text.contains("claim.1=a") && text.contains("claim.2=b"), "setAll wrote every key: " + text);
+        claims.setAll(java.util.Map.of("claim.1", "a"));
+        check(Files.readString(modData.resolve("claims.properties")).equals(text), "an unchanged setAll leaves the file");
+        var nulls = new java.util.HashMap<String, String>();
+        nulls.put(null, "x");
+        boolean threw = false;
+        try {
+            claims.setAll(nulls);
+        } catch (IllegalArgumentException e) {
+            threw = true;
+        }
+        check(threw && claims.keys().size() == 3, "null key refused, nothing changed");
+        claims.removeAll(List.of("claim.1", "claim.2", "never"));
+        check(claims.keys().equals(java.util.Set.of("next")), "removeAll: " + claims.keys());
+        claims.removeAll(List.of("next"));
+        check(!Files.exists(modData.resolve("claims.properties")), "an emptied store deletes its file");
+        for (String bad : new String[] {"", "../x", "A", "a/b", "a.b", "x".repeat(65)}) {
+            threw = false;
+            try {
+                ctx.data(bad);
+            } catch (IllegalArgumentException e) {
+                threw = true;
+            }
+            check(threw, "bad data name refused: " + bad);
+        }
+
+        check(ctx.knownPlayers().isEmpty(), "no players yet");
+        java.util.UUID a = java.util.UUID.randomUUID();
+        java.util.UUID b = java.util.UUID.randomUUID();
+        ctx.playerData(a).set("power", "5");
+        ctx.playerData(b);                         // opened, never written: not known
+        Files.writeString(modData.resolve("players/not-a-uuid.properties"), "x=1\n");
+        Files.writeString(modData.resolve("players/1-1-1-1-1.properties"), "x=1\n");   // parses, not canonical
+        check(ctx.knownPlayers().equals(java.util.Set.of(a)), "known: " + ctx.knownPlayers());
+        java.util.UUID c = java.util.UUID.randomUUID();
+        Files.writeString(modData.resolve("players/" + c + ".properties"), "power=2\n");   // from an earlier run
+        check(ctx.knownPlayers().equals(java.util.Set.of(a, c)), "file from an earlier run is known: " + ctx.knownPlayers());
+        ctx.playerData(a).remove("power");
+        check(ctx.knownPlayers().equals(java.util.Set.of(c)), "a player with no data left is not known: " + ctx.knownPlayers());
+        check(loader.context("other", quiet, null).knownPlayers().isEmpty(), "players are per mod");
     }
 
     // ---- the real test mod jars ----

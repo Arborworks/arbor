@@ -18,6 +18,7 @@ import dev.danielstephenson.arbor.api.Player;
 import dev.danielstephenson.arbor.api.Scheduler;
 import dev.danielstephenson.arbor.api.ServerStats;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -64,6 +65,14 @@ public final class HelloArbor implements ArborMod {
             int starts = Integer.parseInt(data.get("starts", "0")) + 1;
             data.set("starts", Integer.toString(starts));
             log.info("server start #" + starts + " (from mod data)");
+            // Named data (its own file, arbor-data/hello-arbor/starts.properties): the record and the counter
+            // change in one atomic save; removeAll keeps only the last two records.
+            DataStore history = context.data("starts");
+            history.setAll(Map.of("start." + starts, "ok", "last", Integer.toString(starts)));
+            history.removeAll(Set.of("start." + (starts - 2)));
+            long kept = history.keys().stream().filter(k -> k.startsWith("start.")).count();
+            log.info("named data: last=" + history.get("last", "?") + ", " + kept + " start(s) kept, "
+                    + context.knownPlayers().size() + " known player(s)");
             // Scheduler: a repeating task that cancels itself after three runs
             int[] runs = {0};
             Scheduler.Task[] task = {null};
