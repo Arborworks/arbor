@@ -1,0 +1,10 @@
+{
+  "id": "broken-data",
+  "version": "1.0.0",
+  "items": {
+    "dud": { "stand-inn": "minecraft:stick", "max-stack": 500 }
+  },
+  "recipes": {
+    "nothing": { "result": "missing", "ingredients": ["minecraft:stick"] }
+  }
+}

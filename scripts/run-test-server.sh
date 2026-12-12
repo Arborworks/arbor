@@ -42,6 +42,9 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
 fi
 rm -f "$DIR"/mods/*.jar   # this script owns the folder: only the mods below
 cp build/jars/hello-arbor.jar "$DIR/mods/"
+# Data mods (D1): a folder of data, no code (examples/data-mod-hello). The folders are removed like the jars.
+rm -rf "$DIR/mods/data-hello" "$DIR/mods/broken-data"
+cp -r examples/data-mod-hello "$DIR/mods/data-hello"
 # A player who joined before and is offline now, for the name -> id lookup proof (server.playerId).
 printf '[{"name":"OldTimer","uuid":"00000000-0000-4000-8000-00000000a7b9","expiresOn":"2099-01-01 00:00:00 +0000"}]\n' > "$DIR/usercache.json"
 # Proves the per-mod config file is read: the join greeting comes from here.
@@ -58,6 +61,7 @@ sed -i "/^pause-when-empty-seconds=/d" "$DIR/server.properties"; echo "pause-whe
 if [ "${ARBOR_TEST_MODS:-}" = 1 ]; then
   [ -f build/test-mods/svc-provider.jar ] || ./gradlew -q testMods
   cp build/test-mods/*.jar "$DIR/mods/"
+  cp -r tests/data-mods/broken-data "$DIR/mods/broken-data"   # a data mod with mistakes: skipped with file + JSON path
 fi
 
 export ARBOR_AGENT="$PWD/build/jars/arbor-agent.jar"
@@ -73,13 +77,15 @@ wait_for 'server start #1 (from mod data)' 10
 wait_for 'named data: last=1, 1 start(s) kept' 10
 echo arbor >&3           # built-in command from the server console
 if [ "${ARBOR_TEST_MODS:-}" = 1 ]; then
-  wait_for 'arbor: 4 mod(s) loaded: broken-listener, hello-arbor, svc-provider, svc-consumer' 30
+  wait_for 'arbor: 5 mod(s) loaded: broken-listener, data-hello, hello-arbor, svc-provider, svc-consumer' 30
   expect '\[arbor/svc-consumer\] service says: Hello, consumer \(from svc-provider\)' console.log "the consumer calling the provider's service"
   expect '\[arbor/svc-consumer\] provider is Test Provider 1.2.0 by \[Arbor tests\]' console.log "the consumer reading the provider's metadata"
   expect 'loaded mod svc-provider 1.2.0 ' console.log "the provider loaded (with its version)"
   expect 'mod broken-load failed in onLoad: java.lang.IllegalStateException: deliberate failure in onLoad' console.log "the broken mod skipped with one line"
   expect 'mod missing-dep not loaded: missing dependency no-such-mod' console.log "the mod with a missing dependency skipped"
   expect 'mod needs-newer not loaded: needs Arbor 9.0.0 or newer, this is [0-9][0-9.]*' console.log "the mod needing a newer Arbor skipped"
+  expect 'mod broken-data not loaded: broken-data/arbor-mod.json: \$\.items\.dud\.stand-in: required; \$\.items\.dud\.max-stack: must be a whole number from 1 to 99: 500; \$\.items\.dud\.stand-inn: unknown key; \$\.recipes\.nothing\.result: no item named "missing"' console.log "the broken data mod skipped with file and JSON paths"
+  echo "proof: broken data mod skipped: $(grep -m1 'mod broken-data not loaded' console.log | sed 's/.*not loaded: //')"
   ! grep -q 'THIS MUST NOT RUN' console.log || { echo "a rejected mod ran" >&2; exit 1; }
   echo breakme >&3       # a command that throws: logged once, the console and the game carry on
   wait_for 'mod broken-listener failed in command /breakme: java.lang.IllegalStateException: deliberate failure in a command' 30
@@ -87,7 +93,7 @@ if [ "${ARBOR_TEST_MODS:-}" = 1 ]; then
   wait_for 'mod broken-listener failed in scheduled task: java.lang.IllegalStateException: deliberate failure in a scheduled task' 60
   echo "robustness: provider/consumer service call, broken and unloadable mods skipped, failures isolated"
 else
-  wait_for 'arbor: 1 mod(s) loaded: hello-arbor' 30
+  wait_for 'arbor: 2 mod(s) loaded: data-hello, hello-arbor' 30
 fi
 wait_for 'repeating task ran 3 times, cancelled' 30
 if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
@@ -160,6 +166,32 @@ expect 'duration: 600, [^}]*id: "?minecraft:speed' pie.line "the pie's 30-second
   expect '"minecraft:max_stack_size": 16' crafted.line "the crafted ruby's max stack size"
   echo "kill @e[type=minecraft:item,x=0,y=100,z=0,distance=..8]" >&3
   echo "proof: 3 recipes in data pack arbor/hello-arbor, decoded by the game and given to ArborBot; a crafter made a ruby with its components"
+  # Data mod (D1, examples/data-mod-hello): its join rule, commands, item, recipe and dirt rule, all from JSON.
+  wait_for 'rule welcome (player-join) fired for ArborBot' 30
+  wait_for 'rule keep-dirt (block-break) fired for ArborBot, cancelled' 30
+  echo "execute as ArborBot run dhello" >&3
+  wait_for 'command /dhello run by ArborBot' 30
+  echo "execute as ArborBot run dgem" >&3
+  wait_for 'gave 1 x data-hello:gem (stand-in minecraft:amethyst_shard) to ArborBot' 30
+  echo "data get entity ArborBot Inventory" >&3
+  wait_for 'ArborBot has the following entity data: .*data-hello:gem' 30
+  grep -E 'ArborBot has the following entity data: .*data-hello:gem' console.log | tail -1 > gem.line
+  expect '"minecraft:item_name": "Data Gem"' gem.line "the data item's name"
+  expect '"minecraft:lore": \["Made by data-hello.", "No code, only data."\]' gem.line "the data item's lore"
+  expect '"minecraft:item_model": "minecraft:diamond"' gem.line "the data item's model"
+  expect '"minecraft:max_stack_size": 16' gem.line "the data item's max stack size"
+  expect 'recipes of data-hello: 2 in data pack arbor/data-hello' console.log "the data mod's recipe pack"
+  echo "setblock 4 100 0 minecraft:crafter[orientation=up_north]" >&3
+  echo "item replace block 4 100 0 container.0 with minecraft:amethyst_block" >&3
+  echo "item replace block 4 100 0 container.1 with minecraft:gold_ingot" >&3
+  echo "setblock 4 99 0 minecraft:redstone_block" >&3
+  sleep 2
+  echo "data get entity @e[type=minecraft:item,x=4,y=100,z=0,distance=..8,limit=1]" >&3
+  wait_for 'has the following entity data: {.*data-hello:gem' 30
+  grep -E 'has the following entity data: \{.*data-hello:gem' console.log | tail -1 > crafted-gem.line
+  expect '"minecraft:item_name": "Data Gem"' crafted-gem.line "the crafted data gem's name"
+  echo "kill @e[type=minecraft:item,x=4,y=100,z=0,distance=..8]" >&3
+  echo "proof: data mod data-hello: /dhello and /dgem ran, the join and dirt rules fired, the gem has its components, a crafter made it from the shapeless recipe"
   wait_for 'ArborBot places a block at -\?[0-9]*, -61, ' 30
   wait_for 'kept ArborBot from placing a block at -\?[0-9]*, -60, .*(y >= -60)' 30
   # Back from another dimension: move the bot to the Nether; the bot then runs /back.
@@ -182,6 +214,10 @@ expect 'duration: 600, [^}]*id: "?minecraft:speed' pie.line "the pie's 30-second
   echo "proof: client received: $(head -1 ruby.line)"
   expect 'got reply: .*arbor: [0-9]+ mod\(s\) loaded' bot.log "the /arbor reply"
   expect 'got reply: .*Hi there, Alex' bot.log "the /hello Alex reply"
+  expect 'got reply: .*Welcome, ArborBot! \(data-hello\)' bot.log "the data mod's join message"
+  expect 'got reply: .*Hello from a data mod, ArborBot' bot.log "the data mod's /dhello reply"
+  expect 'got reply: .*Here is your gem, ArborBot' bot.log "the data mod's /dgem reply"
+  expect 'got reply: .*The data-hello rule keeps this dirt' bot.log "the data mod's dirt rule message"
   expect 'got reply: .*Nothing marked yet' bot.log "the no-mark reply"
   expect 'got reply: .*This server runs arbor' bot.log "the scheduled chat message"
   expect 'got reply: .*arbor action bar for ArborBot' bot.log "the action bar"

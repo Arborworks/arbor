@@ -9,6 +9,13 @@
   limits: 256 options or rows, 16 tabs, icon counts 1 to 99. Compatibility: all additions are default methods that
   throw "needs Arbor 0.7.0 or later" on an older Arbor. The example client mod gains a `ui-widgets` key (I). `check.sh`
   proves slider, toggle, cycle, tabs, list and icons on a real client (`scripts/client-steps-ui-*.sh`). See docs/ui.md.
+- **Data mods (D1): a mod with no code.** A folder in `mods/` (or a jar) with an `arbor-mod.json` defines virtual
+  items, shaped and shapeless recipes, simple commands (reply text, permission level, give an item) and event rules
+  (cancel a block break of X in dimension Y, a join message, give an item), all through the existing API; no new game
+  hooks. They load next to jar mods, are listed in `/arbor` and on the Mods screen, and one with a mistake is skipped
+  with a readable `file: $.json.path: message` line while the rest load. The agent gained a small strict JSON reader
+  (no dependency). Format: [docs/data-mods.md](docs/data-mods.md); example `examples/data-mod-hello`, proven on the
+  real server by `scripts/run-test-server.sh`.
 - **Server screens, step 1 (U3a): wire codec and capability negotiation.** Internal groundwork, no screens open yet
   and no public API change. The agent gained a bounded binary codec for the server-driven screen messages (open,
   update, replace, close, and the click/change/submit/close events) with hard limits checked while reading (size,
