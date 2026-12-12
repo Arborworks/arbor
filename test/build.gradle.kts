@@ -95,3 +95,21 @@ val serverScreensTest by tasks.registering(JavaExec::class) {
     classpath = sourceSets.main.get().runtimeClasspath
     mainClass.set("dev.danielstephenson.arbor.agent.ServerScreensTest")
 }
+// The language-neutral API schema (docs/api-schema.json), generated from the compiled api module by reflection.
+// `./gradlew apiSchema` rewrites the checked-in copy; `apiSchemaCheck` (part of `check`) fails when it is stale.
+val apiSchemaFile = rootProject.layout.projectDirectory.file("docs/api-schema.json").asFile
+val apiSchema by tasks.registering(JavaExec::class) {
+    group = "build"
+    description = "Regenerates docs/api-schema.json from the api module."
+    classpath = sourceSets.main.get().runtimeClasspath
+    mainClass.set("dev.danielstephenson.arbor.agent.ApiSchemaTool")
+    args("write", apiSchemaFile.absolutePath)
+}
+val apiSchemaCheck by tasks.registering(JavaExec::class) {
+    group = "verification"
+    description = "Fails when the checked-in docs/api-schema.json is stale."
+    classpath = sourceSets.main.get().runtimeClasspath
+    mainClass.set("dev.danielstephenson.arbor.agent.ApiSchemaTool")
+    args("check", apiSchemaFile.absolutePath)
+}
+tasks.named("check") { dependsOn(apiSchemaCheck) }

@@ -49,6 +49,7 @@ val jars by tasks.registering(Sync::class) {
     from(project(":example-client-mod").tasks.named("jar"))
     from(project(":example-registry").tasks.named("jar"))
     from(project(":mods:playtest-probe").tasks.named("jar"))
+    from(project(":wasm-host").tasks.named("jar"))
     into(layout.buildDirectory.dir("jars"))
 }
 
