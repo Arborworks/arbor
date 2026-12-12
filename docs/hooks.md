@@ -433,7 +433,7 @@ then restores a rebound key from options.txt, and `save()` writes it back, with 
   `public final class net.minecraft.client.gui.screens.ArborModScreen extends Screen { <init>(Component) {
   super(title) } protected void init() { ArborBridge.fire("screen_init", this) } }`. It is defined with
   `MethodHandles.privateLookupIn(Screen.class, lookup()).defineClass(bytes)`: same package and loader as
-  `Screen`, nothing written to disk, the game jar untouched. The `screen_init` handler then adds plain game
+  `Screen`, nothing written to disk, the game jar untouched. The `screen_init` (and `screen_removed` from `removed()`, used to release image textures) handler then adds plain game
   widgets by reflection: `new StringWidget(x, y, w, h, Component, Font)` per line of text (`Screen.font`,
   `Font.width(String)`, `Font.lineHeight`, `Screen.width/height` give the layout), and
   `Button.builder(Component, Button.OnPress).bounds(x, y, w, h).build()` per button, with `OnPress` as a

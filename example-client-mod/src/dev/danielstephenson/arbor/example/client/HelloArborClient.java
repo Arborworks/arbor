@@ -119,6 +119,34 @@ public final class HelloArborClient implements ArborMod {
                     log.info("key ui-widgets pressed");
                     client.openScreen(uiWidgets(log));
                 });
+        events.registerKey("ui-images", "Open the UI images demo", context.config().get("ui-images-key", "Z"),
+                "Hello Arbor", client -> {
+                    log.info("key ui-images pressed");
+                    client.openScreen(uiImages(context, log));
+                });
+    }
+
+    /**
+     * The third UI demo (U1c): a PNG from this mod's own jar, one that is not in the jar (shown as a placeholder), a
+     * tooltip, and a button that stays disabled until a toggle is ticked.
+     */
+    private static UiScreen uiImages(ModContext context, ModLogger log) {
+        return UiScreen.builder("UI images demo")
+                .root(Ui.column(
+                        Ui.row(Ui.image(context, "ui-demo-swatch.png", 64, 64)
+                                        .tooltip("A 32x32 PNG from this mod's own jar,\ndrawn at 64x64 GUI pixels."),
+                                Ui.image(context, "no-such-image.png", 32, 32)),
+                        Ui.spacer(0, 4),
+                        Ui.toggle("armed", "Arm the button", false),
+                        Ui.button("fire", "Fire").width(120).enabledIf("armed").tooltip("Enabled once the box above is ticked."),
+                        Ui.button("close", "Close").width(120)))
+                .onChange("armed", (client, state) -> log.info("ui-demo: armed=" + state.flag("armed")))
+                .onClick("fire", (client, state) -> log.info("ui-demo: click fire"))
+                .onClick("close", (client, state) -> {
+                    log.info("ui-demo: click close");
+                    client.closeScreen();
+                })
+                .build();
     }
 
     /**

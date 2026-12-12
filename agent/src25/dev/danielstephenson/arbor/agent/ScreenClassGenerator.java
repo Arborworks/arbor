@@ -20,6 +20,7 @@ import java.lang.reflect.AccessFlag;
  * public final class ArborModScreen extends Screen {
  *     public ArborModScreen(Component title) { super(title); }       // Screen(Component) is protected
  *     protected void init() { ArborBridge.fire("screen_init", this); } // Screen.init() is protected, empty
+ *     public void removed() { ArborBridge.fire("screen_removed", this); super.removed(); } // closed or replaced
  * }
  * </pre>
  *
@@ -53,6 +54,13 @@ public final class ScreenClassGenerator {
                     .ldc("screen_init")
                     .aload(0)
                     .invokestatic(BRIDGE, "fire", MethodTypeDesc.of(CD_void, CD_String, CD_Object))
+                    .return_());
+            cb.withMethodBody("removed", MethodTypeDesc.of(CD_void), ClassFile.ACC_PUBLIC, b -> b
+                    .ldc("screen_removed")
+                    .aload(0)
+                    .invokestatic(BRIDGE, "fire", MethodTypeDesc.of(CD_void, CD_String, CD_Object))
+                    .aload(0)
+                    .invokespecial(screen, "removed", MethodTypeDesc.of(CD_void))
                     .return_());
         });
     }

@@ -72,8 +72,9 @@ public final class UiScreen {
             throw new IllegalArgumentException("root is null");
         }
         Map<String, Node.Kind> ids = new LinkedHashMap<>();
-        int[] count = {0};
+        int[] count = {0, 0};
         walk(root, 1, count, ids, new HashSet<>());
+        conditions(root, ids);
         return ids;
     }
 
@@ -113,8 +114,47 @@ public final class UiScreen {
             case TABS -> n.keys().forEach(key -> claim(key, used));
             default -> { }
         }
+        if (n.tooltip().length() > UiLimits.MAX_TEXT) {
+            throw new IllegalArgumentException("tooltip longer than " + UiLimits.MAX_TEXT + " characters");
+        }
+        checkConditionSyntax(n.enabledIf());
+        checkConditionSyntax(n.visibleIf());
+        if (n.kind() == Node.Kind.IMAGE) {
+            image(n, count);
+        }
         for (Node c : n.children()) {
             walk(c, depth + 1, count, ids, used);
+        }
+    }
+
+    private static void conditions(Node n, Map<String, Node.Kind> ids) {
+        for (String c : List.of(n.enabledIf(), n.visibleIf())) {
+            if (!c.isEmpty() && !ids.containsKey(c.startsWith("!") ? c.substring(1) : c)) {
+                throw new IllegalArgumentException("condition names no widget on this screen: " + c);
+            }
+        }
+        n.children().forEach(child -> conditions(child, ids));
+    }
+
+    private static void image(Node n, int[] count) {
+        if (++count[1] > UiLimits.MAX_IMAGES_PER_SCREEN) {
+            throw new IllegalArgumentException("more than " + UiLimits.MAX_IMAGES_PER_SCREEN + " images on one screen");
+        }
+        if (n.width() < 1 || n.height() < 1 || n.width() > UiLimits.MAX_IMAGE_DISPLAY || n.height() > UiLimits.MAX_IMAGE_DISPLAY) {
+            throw new IllegalArgumentException("image size must be 1.." + UiLimits.MAX_IMAGE_DISPLAY + " per side");
+        }
+        if (n.data().length > UiLimits.MAX_IMAGE_BYTES) {
+            throw new IllegalArgumentException("image " + n.text() + " is " + n.data().length + " bytes; the limit is " + UiLimits.MAX_IMAGE_BYTES);
+        }
+        if (n.selected() == 0 && !n.text().matches(UiLimits.TEXTURE_ID_PATTERN)) {
+            throw new IllegalArgumentException("texture id must match " + UiLimits.TEXTURE_ID_PATTERN + ": " + n.text());
+        }
+    }
+
+    /** @throws IllegalArgumentException when {@code condition} is not empty and not {@link UiLimits#CONDITION_PATTERN} */
+    public static void checkConditionSyntax(String condition) {
+        if (condition == null || !(condition.isEmpty() || condition.matches(UiLimits.CONDITION_PATTERN))) {
+            throw new IllegalArgumentException("condition must be a widget id, optionally after !: " + condition);
         }
     }
 

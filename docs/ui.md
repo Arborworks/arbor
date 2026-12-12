@@ -1,4 +1,4 @@
-# Declarative UI tree (U1a, U1b)
+# Declarative UI tree (U1a, U1b, U1c)
 
 `Client.openScreen(UiScreen)` opens a screen described as a tree of nodes. The agent builds the real client widgets
 and layouts from the tree, so a mod never touches game types. It needs Arbor 0.7.0 or later; on an older Arbor the
@@ -53,7 +53,22 @@ Limits (checked when the screen is built; a bad tree throws `IllegalArgumentExce
 `namespace:path`, icon counts 1 to 99. A handler that
 throws is logged, not propagated.
 
-Not yet: `onClose`, images, native tab and list widgets, server-driven screens (U3).
+### Images, tooltips and conditions (U1c)
+
+| Call | What it does |
+| --- | --- |
+| `Ui.image(ctx, "path/in/your/jar.png", w, h)` | A PNG from your mod jar (`ModContext.resource`), drawn `w` x `h` GUI pixels. Needs Arbor 0.7.0 or later. |
+| `Ui.image("minecraft:textures/...png", w, h)` | A texture the game already has (a vanilla texture or the accepted resource pack). Not scaled. |
+| `.tooltip("text")` | Hover text on any node. |
+| `.enabledIf("flag")` / `.visibleIf("!flag")` | The widget is greyed out (or hidden) while the named toggle or flag is false. `!` negates. A hidden widget keeps its layout space. |
+
+Only vanilla, the accepted resource pack and your own jar are image sources; nothing is downloaded. Limits: 512 px per
+side, 256 KiB per image, 16 images per screen, 64 live textures in total. A missing, oversized or unreadable image shows
+a magenta checker placeholder and is logged once. Textures are released when the screen closes (`screen_removed`).
+In the example client mod, key **Z** opens a screen with an image, a tooltip and a button that is enabled by a toggle
+(`docs/media/ui-images-tooltips.png`). Proof: `scripts/client-steps-ui-images.sh`.
+
+Not yet: `onClose`, native tab and list widgets, server-driven screens (U3).
 
 ![UI demo screen](media/ui-demo-screen.png)
 ![After clicking a grid button](media/ui-demo-clicked.png)

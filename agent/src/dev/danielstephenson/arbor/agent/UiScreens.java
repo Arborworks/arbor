@@ -15,6 +15,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.WeakHashMap;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
@@ -49,6 +50,7 @@ final class UiScreens {
 
     private final ClientScreens base;
     private final Map<Object, Session> sessions = Collections.synchronizedMap(new WeakHashMap<>());
+    private final UiImages images = new UiImages();
 
     UiScreens(ClientScreens base) {
         this.base = base;
@@ -62,7 +64,23 @@ final class UiScreens {
         final Object minecraft;
         volatile Node root;
         private volatile java.lang.ref.WeakReference<Object> screenRef = new java.lang.ref.WeakReference<>(null);
-        final Map<String, String> values = new LinkedHashMap<>();
+        /** The value of every stateful widget; a change re-evaluates the {@code enabledIf}/{@code visibleIf} conditions. */
+        final Map<String, String> values = new LinkedHashMap<>() {
+            @Override public String put(String key, String value) {
+                String before = super.put(key, value);
+                if (!Objects.equals(before, value)) {
+                    applyConditions();
+                }
+                return before;
+            }
+        };
+        /** Texture keys of the images this screen holds ({@link UiImages}); released when it closes. */
+        final java.util.Set<String> held = new java.util.LinkedHashSet<>();
+        /** Per widget of the current build: the conditions (all of them) that must hold for it to be enabled / visible. */
+        final Map<Object, List<String>> enabledConds = new java.util.IdentityHashMap<>();
+        final Map<Object, List<String>> visibleConds = new java.util.IdentityHashMap<>();
+        /** The image widgets of the current build with their nodes. */
+        final List<Object[]> imageWidgets = new ArrayList<>();
         final Map<String, Object> boxes = new LinkedHashMap<>();
         /** Every id-carrying node of the current tree, by id (tab content included). */
         final Map<String, Node> nodes = new LinkedHashMap<>();
@@ -113,6 +131,29 @@ final class UiScreens {
                 case TABS -> n.keys().contains(v);
                 default -> true;
             };
+        }
+
+        boolean holds(String condition) {
+            boolean negate = condition.startsWith("!");
+            String v = values.get(negate ? condition.substring(1) : condition);
+            boolean truthy = v != null && !v.isEmpty() && !v.equals("false") && !v.equals("0");
+            return truthy != negate;
+        }
+
+        /** Sets {@code active}/{@code visible} of the widgets that carry conditions (no rebuild, so focus and typed text stay). */
+        void applyConditions() {
+            synchronized (enabledConds) {
+                enabledConds.forEach((w, conds) -> setFlag(w, "active", conds.stream().allMatch(this::holds)));
+                visibleConds.forEach((w, conds) -> setFlag(w, "visible", conds.stream().allMatch(this::holds)));
+            }
+        }
+
+        private void setFlag(Object widget, String field, boolean value) {
+            try {
+                widget.getClass().getField(field).setBoolean(widget, value);
+            } catch (ReflectiveOperationException | RuntimeException e) {
+                ModLoader.log("UI condition could not set " + field + ": " + e);
+            }
         }
 
         /** Rebuilds the widgets of the open screen (client thread), so they show the current values. */
@@ -266,6 +307,11 @@ final class UiScreens {
     private void build(Object screen, Session s) throws ReflectiveOperationException {
         Ctx c = new Ctx(screen, s);
         s.boxes.clear();
+        synchronized (s.enabledConds) {
+            s.enabledConds.clear();
+            s.visibleConds.clear();
+        }
+        s.imageWidgets.clear();
         int width = (Integer) Facades.field(screen, "width");
         int height = (Integer) Facades.field(screen, "height");
         Object outer = Reflect.call(c.linear, "vertical");
@@ -297,6 +343,36 @@ final class UiScreens {
                 throw new IllegalStateException(e);
             }
         });
+        s.applyConditions();
+        logImages(screen, s);
+    }
+
+    /** One line per image after layout: its place in GUI pixels and the GUI scale, so a test can find it in a screenshot. */
+    private void logImages(Object screen, Session s) throws ReflectiveOperationException {
+        if (s.imageWidgets.isEmpty()) {
+            return;
+        }
+        Object window = Reflect.call(Facades.field(screen, "minecraft"), "getWindow");
+        Object scale = Reflect.call(window, "getGuiScale");
+        for (Object[] image : s.imageWidgets) {
+            Object w = image[0];
+            ModLoader.log("UI image drawn: " + ((Node) image[1]).text() + " gui=" + Reflect.call(w, "getX") + "," + Reflect.call(w, "getY")
+                    + "," + Reflect.call(w, "getWidth") + "x" + Reflect.call(w, "getHeight") + " scale=" + scale
+                    + " window=" + Reflect.call(window, "getWidth") + "x" + Reflect.call(window, "getHeight")
+                    + " live-textures=" + images.live());
+        }
+    }
+
+    /** Hook {@code screen_removed}: the screen closed or was replaced; its image textures go back. */
+    void removed(Object screen) {
+        Session s = sessions.get(screen);
+        if (s == null || s.held.isEmpty()) {
+            return;
+        }
+        int held = s.held.size();
+        int released = images.release(screen, s.held);
+        ModLoader.log("UI images: screen " + s.spec.title() + " closed, held " + held + " textures, released " + released
+                + ", " + images.live() + " still live");
     }
 
     /** What building one tree needs, looked up once. */
@@ -318,6 +394,10 @@ final class UiScreens {
         final Class<?> cycleButton;
         final Class<?> itemDisplay;
         final ClassLoader loader;
+        /** Conditions of the containers being built (see {@link #element}), and the widgets that already have a tooltip. */
+        final List<String> enabled = new ArrayList<>();
+        final List<String> visible = new ArrayList<>();
+        final java.util.Set<Object> tipped = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
 
         Ctx(Object screen, Session session) throws ClassNotFoundException {
             this.session = session;
@@ -344,8 +424,55 @@ final class UiScreens {
         }
     }
 
-    /** One tree node as a game LayoutElement (a widget, or a layout holding more). */
+    /** One tree node as a game LayoutElement, with its tooltip and conditions (its own and its containers') applied to its widgets. */
     private Object element(Ctx c, Node n) throws ReflectiveOperationException {
+        int enabledDepth = c.enabled.size();
+        int visibleDepth = c.visible.size();
+        if (!n.enabledIf().isEmpty()) {
+            c.enabled.add(n.enabledIf());
+        }
+        if (!n.visibleIf().isEmpty()) {
+            c.visible.add(n.visibleIf());
+        }
+        try {
+            Object built = plainElement(c, n);
+            if (!n.tooltip().isEmpty() || !c.enabled.isEmpty() || !c.visible.isEmpty()) {
+                decorate(c, n, built);
+            }
+            return built;
+        } finally {
+            c.enabled.subList(enabledDepth, c.enabled.size()).clear();
+            c.visible.subList(visibleDepth, c.visible.size()).clear();
+        }
+    }
+
+    /**
+     * Gives the widgets under {@code built} their tooltip and conditions. The innermost node decorates first, so a
+     * widget keeps its own tooltip and the full list of conditions of all its containers.
+     */
+    private void decorate(Ctx c, Node n, Object built) throws ReflectiveOperationException {
+        Session s = c.session;
+        List<String> enabled = List.copyOf(c.enabled);
+        List<String> visible = List.copyOf(c.visible);
+        Object tooltip = n.tooltip().isEmpty() ? null
+                : Reflect.call(Class.forName("net.minecraft.client.gui.components.Tooltip", false, c.loader), "create", c.literal(n.tooltip()));
+        Reflect.call(built, "visitWidgets", (Consumer<Object>) w -> GameAccess.unchecked("tooltip and conditions", () -> {
+            if (tooltip != null && c.tipped.add(w)) {
+                Reflect.call(w, "setTooltip", tooltip);
+            }
+            synchronized (s.enabledConds) {
+                if (!enabled.isEmpty()) {
+                    s.enabledConds.putIfAbsent(w, enabled);
+                }
+                if (!visible.isEmpty()) {
+                    s.visibleConds.putIfAbsent(w, visible);
+                }
+            }
+            return null;
+        }));
+    }
+
+    private Object plainElement(Ctx c, Node n) throws ReflectiveOperationException {
         switch (n.kind()) {
             case COLUMN, ROW -> {
                 Object layout = Reflect.call(c.linear, n.kind() == Node.Kind.COLUMN ? "vertical" : "horizontal");
@@ -490,6 +617,14 @@ final class UiScreens {
                 Reflect.call(column, "addChild", strip);
                 Reflect.call(column, "addChild", element(c, n.children().get(selectedAt)));
                 return column;
+            }
+            case IMAGE -> {
+                String texture = n.selected() == 1 ? images.acquire(c.screen, c.session.held, n.text(), n.data(), n.width(), n.height()) : n.text();
+                Object id = Reflect.call(Reflect.gameClass(c.screen, "net.minecraft.resources.Identifier"), "parse", texture);
+                Object widget = Reflect.call(Reflect.gameClass(c.screen, "net.minecraft.client.gui.components.ImageWidget"), "texture",
+                        n.width(), n.height(), id, n.width(), n.height());
+                c.session.imageWidgets.add(new Object[] {widget, n});
+                return widget;
             }
             case ITEM_ICON -> {
                 Object stack = ItemAccess.vanillaStack(c.screen, n.text(), n.selected());
