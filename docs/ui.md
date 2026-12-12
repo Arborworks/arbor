@@ -1,8 +1,8 @@
 # Declarative UI tree (U1a)
 
 `Client.openScreen(UiScreen)` opens a screen described as a tree of nodes. The agent builds the real client widgets
-and layouts from the tree, so a mod never touches game types. It needs Arbor 0.6.0 or later; on an older Arbor the
-default method throws `UnsupportedOperationException("... needs Arbor 0.6.0 or later")`. `ModScreen` is unchanged and
+and layouts from the tree, so a mod never touches game types. It needs Arbor 0.7.0 or later; on an older Arbor the
+default method throws `UnsupportedOperationException("... needs Arbor 0.7.0 or later")`. `ModScreen` is unchanged and
 keeps working.
 
 ```java

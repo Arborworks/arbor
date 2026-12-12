@@ -110,7 +110,7 @@ public final class ModRobustnessTest {
         try {
             old.openScreen(ok);
         } catch (UnsupportedOperationException e) {
-            threw = e.getMessage().contains("needs Arbor 0.6.0 or later");
+            threw = e.getMessage().contains("needs Arbor 0.7.0 or later");
         }
         check(threw, "Client.openScreen default throws a clear UnsupportedOperationException");
     }

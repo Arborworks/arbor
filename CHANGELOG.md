@@ -6,7 +6,7 @@
   textField/spacer`; the agent builds real `LinearLayout`/`GridLayout`/`Button`/`EditBox` widgets from the tree, scrolls
   it when it does not fit, and checks limits (depth 12, 2000 nodes, unique ids). `UiState` reads field values;
   `UiHandle` can replace the tree or close the screen. Compatibility: `openScreen(UiScreen)` is a default method that
-  throws "needs Arbor 0.6.0 or later" on an older Arbor; `ModScreen` is unchanged. The example client mod gains a
+  throws "needs Arbor 0.7.0 or later" on an older Arbor; `ModScreen` is unchanged. The example client mod gains a
   `ui-demo` key (U) and `check.sh` proves the screen on a real client (`scripts/client-steps-ui-layout.sh`). See docs/ui.md.
 - **Recipes (A7): crafting recipes, with virtual results.** `Content.shaped(id, result, count, pattern, key)`,
   `shapeless(id, result, count, ingredients...)` and `recipe(id, RecipeSpec)` add crafting recipes; call them in
