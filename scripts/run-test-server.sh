@@ -183,7 +183,10 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   expect 'container 0 slot [0-9]+: 1x minecraft:emerald .*hello-arbor:ruby' bot3.log "the ruby on the plain game"
   expect 'minecraft:custom_data.*arbor_id.*hello-arbor:ruby' console3.log "arbor_id in the saved player data (vanilla NBT)"
   ! grep -q '\[arbor' console3.log || { echo "the plain game ran the agent (an [arbor line)" >&2; exit 1; }
-  ! grep -E 'ERROR|Exception|Failed to|Missing' console3.log || { echo "the plain game logged errors" >&2; exit 1; }
+  # Offline DNS makes the game's Minecraft Services Discovery warn ("Failed to connect", UnknownHostException
+  # for discovery.minecraftservices.com, "Services are unavailable"); that is the network, not the world, so skip it.
+  ! grep -vE 'Minecraft Services Discovery|minecraftservices\.com|MinecraftClientException: Services are unavailable' console3.log \
+    | grep -E 'ERROR|Exception|Failed to|Missing' || { echo "the plain game logged errors" >&2; exit 1; }
   stop_server
   echo "proof: mod removed, plain game loaded the world: ruby is an ordinary emerald with vanilla components"
 fi
