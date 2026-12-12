@@ -116,6 +116,25 @@ public final class ModRobustnessTest {
             threw = e.getMessage().contains("needs Arbor 0.7.0 or later");
         }
         check(threw, "Client.openScreen default throws a clear UnsupportedOperationException");
+        dev.danielstephenson.arbor.api.ClientEvents oldEvents = new dev.danielstephenson.arbor.api.ClientEvents() {
+            public void onClientStarted(java.util.function.Consumer<Client> l) { }
+            public void onTitleScreen(java.util.function.Consumer<Client> l) { }
+            public void onClientTick(java.util.function.Consumer<Client> l) { }
+            public void onClientStopping(java.util.function.Consumer<Client> l) { }
+            public void onHudText(java.util.function.Consumer<dev.danielstephenson.arbor.api.HudCanvas> l) { }
+            public void onJoinWorld(java.util.function.Consumer<Client> l) { }
+            public void onLeaveWorld(java.util.function.Consumer<Client> l) { }
+            public void registerConfigScreen(java.util.function.Supplier<dev.danielstephenson.arbor.api.ModScreen> s) { }
+            public dev.danielstephenson.arbor.api.KeyBinding registerKey(String a, String b, String c, String d, java.util.function.Consumer<Client> e) { return null; }
+            public dev.danielstephenson.arbor.api.KeyBinding registerKey(String a, String b, int c, String d, java.util.function.Consumer<Client> e) { return null; }
+        };
+        boolean screenThrew = false;
+        try {
+            oldEvents.onScreenBuilt(dev.danielstephenson.arbor.api.ScreenKind.TITLE, c -> { });
+        } catch (UnsupportedOperationException e) {
+            screenThrew = e.getMessage().contains("needs Arbor 0.7.0 or later");
+        }
+        check(screenThrew, "ClientEvents.onScreenBuilt default throws a clear UnsupportedOperationException");
         uiWidgets();
     }
 

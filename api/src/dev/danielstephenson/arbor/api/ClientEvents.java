@@ -38,6 +38,17 @@ public interface ClientEvents {
     void onLeaveWorld(Consumer<Client> listener);
 
     /**
+     * A vanilla screen of {@code kind} finished building its widgets (after the game's {@code init()}, so every vanilla
+     * widget exists), also after each window resize. {@code listener} may add buttons through the context. Arbor's own
+     * Mods button is added first, through the same path.
+     *
+     * @throws UnsupportedOperationException on a loader older than Arbor 0.7.0
+     */
+    default void onScreenBuilt(ScreenKind kind, Consumer<ScreenBuildContext> listener) {
+        throw new UnsupportedOperationException("ClientEvents.onScreenBuilt needs Arbor 0.7.0 or later");
+    }
+
+    /**
      * Registers this mod's config screen. Arbor's Mods screen then shows a "Configure" button for the mod;
      * {@code screen} is asked for a fresh {@link ModScreen} on every click. One per mod (a second call replaces it).
      */

@@ -7,6 +7,8 @@ import dev.danielstephenson.arbor.api.HudCanvas.Anchor;
 import dev.danielstephenson.arbor.api.ModContext;
 import dev.danielstephenson.arbor.api.ModLogger;
 import dev.danielstephenson.arbor.api.ModScreen;
+import dev.danielstephenson.arbor.api.ScreenBuildContext;
+import dev.danielstephenson.arbor.api.ScreenKind;
 import dev.danielstephenson.arbor.api.ListItem;
 import dev.danielstephenson.arbor.api.Node;
 import dev.danielstephenson.arbor.api.Tab;
@@ -85,6 +87,7 @@ public final class HelloArborClient implements ArborMod {
         });
 
         hudAnchors(context);
+        screenButtons(context);
         events.onJoinWorld(client -> log.info("joined a world or server"));
         events.onLeaveWorld(client -> log.info("left the world or server"));
 
@@ -116,6 +119,23 @@ public final class HelloArborClient implements ArborMod {
                     log.info("key ui-widgets pressed");
                     client.openScreen(uiWidgets(log));
                 });
+    }
+
+    /**
+     * A button on the vanilla title, pause and options screens (bottom-right corner; Arbor keeps it clear of the
+     * vanilla widgets); it opens the UI tree demo. {@code screen-buttons=false} in the config turns them off.
+     */
+    private static void screenButtons(ModContext context) {
+        if (!Boolean.parseBoolean(context.config().get("screen-buttons", "true"))) {
+            return;
+        }
+        ModLogger log = context.logger();
+        for (ScreenKind kind : ScreenKind.values()) {
+            context.clientEvents().onScreenBuilt(kind, screen -> screen.addButton("UI demo", ScreenBuildContext.Corner.BOTTOM_RIGHT, 70, client -> {
+                log.info("screen button clicked on " + kind);
+                client.openScreen(uiDemo(log));
+            }));
+        }
     }
 
     /** A mod screen: a title, two lines of text and two buttons. */

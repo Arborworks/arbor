@@ -198,5 +198,5 @@ kill -9 "$CLIENT_PID" 2>/dev/null || true
 CLIENT_PID=""
 wait_for 'ArborDev left the game' 30
 if [ "$HELLO" = 0 ]; then stop_server; else stop_server 'server stopping after'; fi
-grep -E '\[arbor' "$CLIENT_LOG" | grep -v hooked | head -20
+grep -E '\[arbor' "$CLIENT_LOG" | grep -v hooked | sed -n 1,20p
 echo "client check: PASS"

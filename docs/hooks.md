@@ -335,6 +335,7 @@ rename (`setAll`/`removeAll` change several keys in that one rename). A store th
 | `hud_text` | `net.minecraft.client.gui.Hud` | `extractRenderState(GuiGraphicsExtractor, DeltaTracker)V` | before its `invokevirtual extractChat` | `this` and local 1 (`GuiGraphicsExtractor`) |
 | `title_screen_built` (internal) | `net.minecraft.client.gui.screens.TitleScreen` | `init()V` | before every `return` (a second hook on the method that has `title_screen`) | `this` |
 | `pause_screen_built` (internal) | `net.minecraft.client.gui.screens.PauseScreen` | `init()V` (protected) | before every `return` | `this` |
+| `options_screen_built` (internal) | `net.minecraft.client.gui.screens.options.OptionsScreen` | `init()V` (protected) | before every `return` | `this` |
 | `join_world` | `net.minecraft.client.multiplayer.ClientPacketListener` | `handleLogin(ClientboundLoginPacket)V` | before its `return` | `this` (the agent passes the `Minecraft` it already knows) |
 | `leave_world` | `net.minecraft.client.Minecraft` | `disconnect(Screen, boolean, boolean)V` | method entry | `this` |
 | `client_options` (internal) | `net.minecraft.client.Options` | `<init>(Minecraft, File)V` | before its one `invokevirtual load()V` (the last call of the constructor) | `this` (the `Options` being built) |

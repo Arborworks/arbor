@@ -64,5 +64,27 @@ Not yet: `onClose`, images, native tab and list widgets, server-driven screens (
 The demo is the `ui-demo` key (default `U`) in the example client mod; `scripts/client-steps-ui-layout.sh` opens it on a
 real client, types in the field, clicks buttons and checks the events.
 
+## Buttons on vanilla screens (U4a)
+
+`ClientEvents.onScreenBuilt(kind, listener)` runs the listener each time the title, pause or options screen is built
+(`ScreenKind.TITLE`, `PAUSE`, `OPTIONS`). The listener gets a `ScreenBuildContext`:
+
+```java
+context.clientEvents().onScreenBuilt(ScreenKind.PAUSE, build ->
+    build.addButton("UI demo", ScreenBuildContext.Corner.BOTTOM_RIGHT, 70, c -> c.openScreen(myScreen)));
+```
+
+`addButton` starts 4 GUI pixels from the chosen corner and slides the button along the edge past any vanilla widget it
+would overlap, so it never covers a vanilla button. It returns false when there is no free spot. Width is clamped to
+20..200; height is 20. The Arbor Mods button on the title and pause screens is added through the same path. A listener
+that throws is reported as a mod failure and does not stop the screen from building. On an older Arbor the call throws
+"needs Arbor 0.7.0 or later". Only buttons are supported; Ui nodes cannot be added to vanilla screens yet.
+
+`check.sh` logs every widget rectangle of each hooked screen and `scripts/client-steps-screen-hooks.sh` checks that the
+button exists, is clickable and overlaps nothing.
+
+![Pause screen with the UI demo button](media/ui-screen-hooks-pause.png)
+![Title screen with the UI demo button](media/ui-screen-hooks-title.png)
+
 The widgets demo is the `ui-widgets` key (default `I`); `scripts/client-steps-ui-list.sh`, `-ui-slider.sh` and
 `-ui-toggle-cycle.sh` drive it on a real client and wait for the `ui-demo: ...` log lines.

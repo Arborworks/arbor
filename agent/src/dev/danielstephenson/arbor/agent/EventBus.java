@@ -3,6 +3,8 @@ package dev.danielstephenson.arbor.agent;
 import dev.danielstephenson.arbor.api.BlockEvent;
 import dev.danielstephenson.arbor.api.BlockInteractEvent;
 import dev.danielstephenson.arbor.api.BossBar;
+import dev.danielstephenson.arbor.api.ScreenBuildContext;
+import dev.danielstephenson.arbor.api.ScreenKind;
 import dev.danielstephenson.arbor.api.ContainerOpen;
 import dev.danielstephenson.arbor.api.ContainerOpenEvent;
 import dev.danielstephenson.arbor.api.PlayerMove;
@@ -74,6 +76,7 @@ final class EventBus implements ArborBridge.Sink {
     private final ItemStandIns standIns = new ItemStandIns(registeredItems);
     private final RegisteredBlocks registeredBlocks = new RegisteredBlocks();
     private final RecipePacks recipePacks = new RecipePacks();
+    private final ScreenHooks screenHooks = new ScreenHooks(client);
     private final ModsMenu modsMenu = new ModsMenu(modRegistry, client, network::serverMods, network::serverHasArbor);
 
     EventBus(CommandRegistry commands) {
@@ -200,6 +203,9 @@ final class EventBus implements ArborBridge.Sink {
             @Override public void onHudText(Consumer<HudCanvas> l) { add(HookPoint.HUD_TEXT, modId, l); }
             @Override public void onJoinWorld(Consumer<Client> l) { add(HookPoint.JOIN_WORLD, modId, l); }
             @Override public void onLeaveWorld(Consumer<Client> l) { add(HookPoint.LEAVE_WORLD, modId, l); }
+            @Override public void onScreenBuilt(ScreenKind kind, Consumer<ScreenBuildContext> l) {
+                add(ScreenHooks.listenerKey(kind), modId, l);
+            }
             @Override public void registerConfigScreen(java.util.function.Supplier<dev.danielstephenson.arbor.api.ModScreen> s) {
                 modRegistry.setConfigScreen(modId, s);
             }
@@ -288,11 +294,15 @@ final class EventBus implements ArborBridge.Sink {
             }
             case HookPoint.TITLE_SCREEN -> network.clientDisconnected();
             case HookPoint.TITLE_SCREEN_BUILT -> {
-                modsMenu.addButton(a, false);
+                screenBuilt(a, ScreenKind.TITLE);
                 return null;
             }
             case HookPoint.PAUSE_SCREEN_BUILT -> {
-                modsMenu.addButton(a, true);
+                screenBuilt(a, ScreenKind.PAUSE);
+                return null;
+            }
+            case HookPoint.OPTIONS_SCREEN_BUILT -> {
+                screenBuilt(a, ScreenKind.OPTIONS);
                 return null;
             }
             case HookPoint.JOIN_WORLD -> {
@@ -378,6 +388,25 @@ final class EventBus implements ArborBridge.Sink {
             }
         }
         return value;
+    }
+
+    /**
+     * A vanilla screen finished its {@code init()}: Arbor's Mods button first (title and pause screens), then every
+     * mod's listener for this kind (a listener that throws is reported and skipped), then the rectangle log.
+     */
+    private void screenBuilt(Object screen, ScreenKind kind) {
+        ScreenHooks.Build build = screenHooks.begin(screen, kind);
+        if (kind != ScreenKind.OPTIONS) {
+            modsMenu.addButton(build, kind == ScreenKind.PAUSE);
+        }
+        for (Listener l : listeners.getOrDefault(ScreenHooks.listenerKey(kind), List.of())) {
+            try {
+                l.callback().accept(build);
+            } catch (Throwable t) {
+                ModFailures.report(l.modId(), ScreenHooks.listenerKey(kind), t);
+            }
+        }
+        build.finish();
     }
 
     /** The player leaving is still in the list now; one tick later the list says whether anybody is left. */
