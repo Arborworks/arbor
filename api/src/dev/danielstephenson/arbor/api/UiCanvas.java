@@ -17,7 +17,7 @@ public interface UiCanvas {
     int MAX_PRIMITIVES = 2000;
 
     /** Deepest {@link #push} nesting; a deeper push throws IllegalStateException (the painter is stopped and unwound). */
-    int MAX_POSE_DEPTH = 16;
+    int MAX_POSE_DEPTH = 12;
 
     /** Deepest {@link #pushClip} nesting; a deeper one throws IllegalStateException. */
     int MAX_CLIP_DEPTH = 8;

@@ -1,8 +1,8 @@
 package dev.danielstephenson.arbor.agent;
 
 import dev.danielstephenson.arbor.api.UiCanvas;
-import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 
@@ -24,7 +24,20 @@ final class GameCanvas implements UiCanvas {
     private final CanvasBudget budget;
     private final ClassLoader loader;
     private final Set<String> reported;
-    private static final Map<String, Object> STACKS = new HashMap<>();
+    private static final int MAX_STACKS = 256;
+    /** Small LRU of resolved item stacks (known ids only); cleared on the title screen. */
+    private static final Map<String, Object> STACKS = new LinkedHashMap<>(16, 0.75f, true) {
+        @Override protected boolean removeEldestEntry(Map.Entry<String, Object> eldest) {
+            return size() > MAX_STACKS;
+        }
+    };
+
+    /** Forgets cached item stacks (world or registry change). */
+    static void clearCaches() {
+        synchronized (STACKS) {
+            STACKS.clear();
+        }
+    }
 
     GameCanvas(Object extractor, Object font, int width, int height, CanvasBudget budget, Set<String> reported) {
         this.extractor = extractor;
@@ -164,6 +177,10 @@ final class GameCanvas implements UiCanvas {
         if (scale < 1 || scale > 500) {
             throw new IllegalArgumentException("player scale must be 1..500: " + scale);
         }
+        if (!Float.isFinite(lookX) || !Float.isFinite(lookY)) {
+            once("player look", "canvas: player() look direction is not finite, skipped");
+            return;
+        }
         if (!budget.take()) {
             return;
         }
@@ -228,6 +245,10 @@ final class GameCanvas implements UiCanvas {
 
     @Override public void texture(String id, int x, int y, int w, int h, float u, float v, int regionWidth,
                                   int regionHeight, int textureWidth, int textureHeight) {
+        if (textureWidth <= 0 || textureHeight <= 0 || !Float.isFinite(u) || !Float.isFinite(v)) {
+            once("texture size", "canvas: texture() needs a positive texture size and finite u/v, skipped");
+            return;
+        }
         if (!budget.take()) {
             return;
         }
@@ -255,8 +276,9 @@ final class GameCanvas implements UiCanvas {
 
     private Object stack(String itemId) {
         synchronized (STACKS) {
-            if (STACKS.containsKey(itemId)) {
-                return STACKS.get(itemId);
+            Object cached = STACKS.get(itemId);
+            if (cached != null) {
+                return cached;
             }
         }
         Object stack = null;
@@ -274,8 +296,10 @@ final class GameCanvas implements UiCanvas {
         } catch (RuntimeException e) {
             once("item " + itemId, "canvas: bad item id '" + itemId + "' (" + e.getMessage() + ")");
         }
-        synchronized (STACKS) {
-            STACKS.put(itemId, stack);
+        if (stack != null) {
+            synchronized (STACKS) {
+                STACKS.put(itemId, stack);
+            }
         }
         return stack;
     }

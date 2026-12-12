@@ -133,7 +133,7 @@ internal `screen_draw` hook after the widgets.
 
 | call | effect |
 |---|---|
-| `push()` / `pop()` | save / restore the pose; at most `UiCanvas.MAX_POSE_DEPTH` (16) levels |
+| `push()` / `pop()` | save / restore the pose; at most `UiCanvas.MAX_POSE_DEPTH` (12) levels |
 | `translate(dx, dy)`, `scale(sx, sy)`, `rotate(degrees)` | change the pose until the matching `pop()`; each factor of `scale` is within 1/16 and 16, the combined scale at most 64x either way; values must be finite |
 | `pushClip(x, y, w, h)` / `popClip()` | a nested clip region in the current pose, intersected with the canvas rectangle and any outer clip; at most 8 levels. A rotated region clips to its bounding box |
 | `item(itemId, x, y, scale)` | an item icon at a scale (16x16 times `scale`) |

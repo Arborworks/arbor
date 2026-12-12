@@ -9,7 +9,7 @@
 - **UI canvas pose, clips and player model (U2b).** `UiCanvas` gains `push`/`pop`, `translate`, `scale`, `rotate`,
   `pushClip`/`popClip` (nested clip regions, intersected with the canvas rectangle), `item(itemId, x, y, scale)` and
   `player(x, y, width, height, scale, lookX, lookY)` (the local player's model, drawn the way the inventory screen draws it; it
-  does nothing outside a world). Limits: pose depth 16, clip depth 8, one scale factor within 1/16..16, a combined scale of
+  does nothing outside a world). Limits: pose depth 12, clip depth 8, one scale factor within 1/16..16, a combined scale of
   at most 64x; breaches throw `IllegalArgumentException` or `IllegalStateException` into the painter (logged once, the
   frame's drawing skipped). Pushes a painter leaves open are closed after it returns, with one log line; pops without a push
   are ignored with one log line. Pose calls do not count against the 2000-primitive budget. Default methods throwing "needs Arbor

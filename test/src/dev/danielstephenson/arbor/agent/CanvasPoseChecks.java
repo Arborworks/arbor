@@ -85,6 +85,7 @@ final class CanvasPoseChecks {
                 IllegalStateException.class), "push deeper than the limit throws");
         check(balanced(ex), "the over-deep painter was unwound: " + ex.stack.depth);
         check(ex.stack.maxDepth <= UiCanvas.MAX_POSE_DEPTH + 1, "the game never saw more than the limit: " + ex.stack.maxDepth);
+        check(UiCanvas.MAX_POSE_DEPTH + 4 <= 16, "the limit leaves room for the loader's own pushes under a 16-deep game stack");
         check(throwsOn(() -> canvas.clippedAt(0, 0, () -> { for (int i = 0; i <= UiCanvas.MAX_CLIP_DEPTH; i++) canvas.pushClip(0, 0, 9, 9); }),
                 IllegalStateException.class), "pushClip deeper than the limit throws");
         check(balanced(ex), "the over-deep clips were unwound: " + ex.scissors);

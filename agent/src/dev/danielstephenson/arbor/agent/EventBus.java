@@ -294,7 +294,7 @@ final class EventBus implements ArborBridge.Sink {
                     keys.poll(client.client(a));
                 }
             }
-            case HookPoint.TITLE_SCREEN -> network.clientDisconnected();
+            case HookPoint.TITLE_SCREEN -> { network.clientDisconnected(); GameCanvas.clearCaches(); }
             case HookPoint.TITLE_SCREEN_BUILT -> {
                 screenBuilt(a, ScreenKind.TITLE);
                 return null;
