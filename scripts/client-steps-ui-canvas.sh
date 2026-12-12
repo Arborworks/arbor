@@ -12,7 +12,7 @@ client_click() { xdotool mousemove "$1" "$2"; sleep 0.5; xdotool click 1; }
 # at least 50 inside the canvas rectangle (1 px slack) and none outside it.
 clip_check() {
     local shot="$SHOTS/$1.png" line cw ch cx cy sw x0 y0 x1 y1 mask total inside outside
-    line=$(grep -oE "canvas: drawing $2 at [0-9]+,[0-9]+ on a [0-9]+x[0-9]+ screen" "$CLIENT_LOG" | tail -1)
+    line=$(grep -oE "canvas: drawing $2 at [0-9]+,[0-9]+ on a [0-9]+x[0-9]+ screen" "$CLIENT_LOG" | tail -1 || true)
     [ -n "$line" ] || { echo "clip-check $1: no canvas rectangle logged for $2"; return 1; }
     read -r cw ch cx cy sw < <(echo "$line" | sed -E 's/.* ([0-9]+)x([0-9]+) at ([0-9]+),([0-9]+) on a ([0-9]+)x[0-9]+ screen/\1 \2 \3 \4 \5/')
     read -r x0 y0 x1 y1 < <(awk -v cw="$cw" -v ch="$ch" -v cx="$cx" -v cy="$cy" -v sw="$sw" 'BEGIN {
