@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **Docs:** in-game screenshots in the getting-started guide, hooks and mod-metadata docs, and a "Mods built on Arbor" gallery in the README (kdr, mailboxes, medieval-economy); `scripts/client-steps-doc-shots-guides.sh` and `scripts/client-steps-doc-shots-gallery.sh` retake them.
+- **Docs:** in-game screenshots in the getting-started guide, hooks and mod-metadata docs, and a "Mods built on Arbor" gallery in the README (kdr, mailboxes, economy); `scripts/client-steps-doc-shots-guides.sh` and `scripts/client-steps-doc-shots-gallery.sh` retake them.
 - **Combat and chunk API (A1):** `DamageEvent.attacker()` (the entity responsible, `DamageSource.getEntity`, e.g. an
   arrow's shooter) and `directAttacker()` (`getDirectEntity`, e.g. the arrow), both default-empty `Optional<EntityRef>`
   so existing implementations still compile. `BlockEvent.dimension()` and `chunk()`; new record `ChunkPos(dimension, x, z)`

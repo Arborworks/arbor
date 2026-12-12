@@ -180,10 +180,10 @@ The Mods screen lists them next to the example mod:
 - [kdr](https://github.com/Arborworks/kdr) counts kills and deaths. `/kdr` prints the stats and
   `/kdrboard` shows a live sidebar.
 - [mailboxes](https://github.com/Arborworks/mailboxes) keeps messages for players, online or not.
-- [medieval-economy](https://github.com/Arborworks/medieval-economy) gives every player a coinpurse.
+- [economy](https://github.com/Arborworks/economy) gives every player a coinpurse.
 
-![The chat reply of the medieval-economy /balance command](docs/media/gallery-economy-balance.png)
-*medieval-economy: `/balance` answers in chat.*
+![The chat reply of the economy /balance command](docs/media/gallery-economy-balance.png)
+*economy: `/balance` answers in chat.*
 
 ![Chat showing a new-message notice from another player](docs/media/gallery-mail-received.png)
 *mailboxes: a join hook and a message hook tell the recipient about new mail.*
