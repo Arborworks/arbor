@@ -1,5 +1,6 @@
 package dev.danielstephenson.arbor.agent;
 
+import dev.danielstephenson.arbor.api.Client;
 import dev.danielstephenson.arbor.api.ItemHandle;
 import dev.danielstephenson.arbor.api.ItemSpec;
 import dev.danielstephenson.arbor.api.ModContext;
@@ -7,6 +8,9 @@ import dev.danielstephenson.arbor.api.ModInfo;
 import dev.danielstephenson.arbor.api.ModLogger;
 import dev.danielstephenson.arbor.api.RecipeSpec;
 import dev.danielstephenson.arbor.api.Side;
+import dev.danielstephenson.arbor.api.Ui;
+import dev.danielstephenson.arbor.api.UiLimits;
+import dev.danielstephenson.arbor.api.UiScreen;
 import dev.danielstephenson.arbor.bridge.ArborBridge;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
@@ -39,6 +43,7 @@ public final class ModRobustnessTest {
         deleteTree(work);
         Files.createDirectories(work);
         versions();
+        uiTree();
         bridgeJarCheck();
         descriptors();
         resolver();
@@ -49,6 +54,65 @@ public final class ModRobustnessTest {
         realJars(testMods);
         generatedJars();
         System.out.println("ModRobustnessTest: PASS");
+    }
+
+    // ---- the declarative UI tree (U1a) ----
+
+    private static boolean rejects(Runnable r) {
+        try {
+            r.run();
+            return false;
+        } catch (IllegalArgumentException e) {
+            return true;
+        }
+    }
+
+    private static void uiTree() {
+        var ok = UiScreen.builder("t").root(Ui.column(Ui.label("a"), Ui.row(Ui.button("go", "Go"), Ui.textField("name", "h", "x")))).build();
+        check(UiScreen.validate(ok.root()).size() == 2, "ids of a valid tree are collected");
+        check(UiScreen.validate(ok.root()).get("go") == dev.danielstephenson.arbor.api.Node.Kind.BUTTON, "id maps to its kind");
+        check(ok.clickHandler("go") == null && ok.changeHandler("name") == null, "no handler registered yet");
+        var withHandlers = UiScreen.builder("t").root(ok.root()).onClick("go", (c, s) -> { }).onChange("name", (c, s) -> { }).build();
+        check(withHandlers.clickHandler("go") != null && withHandlers.changeHandler("name") != null, "handlers are kept");
+        check(rejects(() -> UiScreen.validate(Ui.column(Ui.button("a", "x"), Ui.button("a", "y")))), "duplicate ids are rejected");
+        check(rejects(() -> UiScreen.validate(Ui.button("Bad Id", "x"))), "bad id characters are rejected");
+        check(rejects(() -> UiScreen.validate(Ui.button("x".repeat(UiLimits.MAX_ID + 1), "x"))), "over-long ids are rejected");
+        check(rejects(() -> UiScreen.builder("t").root(ok.root()).onClick("name", (c, s) -> { }).build()), "onClick on a text field is rejected");
+        check(rejects(() -> UiScreen.builder("t").root(ok.root()).onChange("go", (c, s) -> { }).build()), "onChange on a button is rejected");
+        check(rejects(() -> UiScreen.builder("t").root(ok.root()).onClick("missing", (c, s) -> { }).build()), "handler for an unknown id is rejected");
+        var deep = Ui.label("leaf");
+        for (int i = 0; i < UiLimits.MAX_DEPTH - 1; i++) {
+            deep = Ui.column(deep);
+        }
+        var deepNode = deep;
+        UiScreen.validate(deepNode);
+        check(rejects(() -> UiScreen.validate(Ui.column(deepNode))), "depth beyond the limit is rejected");
+        var many = new dev.danielstephenson.arbor.api.Node[UiLimits.MAX_NODES];
+        for (int i = 0; i < many.length; i++) {
+            many[i] = Ui.label("l");
+        }
+        check(rejects(() -> UiScreen.validate(Ui.column(many))), "node count beyond the limit is rejected");
+        check(rejects(() -> Ui.grid(UiLimits.MAX_GRID_COLUMNS + 1, Ui.label("a"))), "too many grid columns are rejected");
+        check(rejects(() -> UiScreen.validate(Ui.label("x".repeat(UiLimits.MAX_TEXT + 1)))), "over-long text is rejected");
+        check(rejects(() -> UiScreen.validate(Ui.textField("f", "h", "x".repeat(UiLimits.MAX_FIELD_VALUE + 1)))), "over-long field value is rejected");
+        check(rejects(() -> Ui.label("a").width(5000)), "out-of-range width is rejected");
+        check(Ui.label("a").width(80).width() == 80, "width() returns a sized copy");
+        Client old = new Client() {
+            public long tickCount() { return 0; }
+            public Object handle() { return null; }
+            public void showMessage(String text) { }
+            public void showActionBar(String text) { }
+            public void openScreen(dev.danielstephenson.arbor.api.ModScreen screen) { }
+            public void openModsScreen() { }
+            public void closeScreen() { }
+        };
+        boolean threw = false;
+        try {
+            old.openScreen(ok);
+        } catch (UnsupportedOperationException e) {
+            threw = e.getMessage().contains("needs Arbor 0.7.0 or later");
+        }
+        check(threw, "Client.openScreen default throws a clear UnsupportedOperationException");
     }
 
     // ---- pure pieces ----

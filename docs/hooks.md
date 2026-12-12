@@ -409,6 +409,11 @@ then restores a rebound key from options.txt, and `save()` writes it back, with 
 - `Client.showActionBar`: `Hud.setOverlayMessage(Component, boolean animate)`.
 - Threading: calls from the client thread run at once; from another thread they go through
   `BlockableEventLoop.execute(Runnable)` (`Minecraft`'s executor).
+- `Client.openScreen(UiScreen)` (U1a, docs/ui.md): the same generated `ArborModScreen`; its `init()` rebuilds the widgets
+  from the node tree. Layouts are `LinearLayout.vertical()/horizontal()` (`spacing(int)`, `addChild`, `defaultCellSetting()`
+  with `LayoutSettings.alignHorizontallyCenter()`), `GridLayout` (`spacing`, `addChild(T, row, col)`), `FrameLayout`
+  (`setMinDimensions`, `addChild`), `SpacerElement(int, int)`; widgets are `StringWidget`, `Button`, `EditBox`
+  (`setHint`, `setResponder`, `setValue`, `setMaxLength`); a tree taller than the window goes in a `ScrollableLayout`.
 - `Client.openScreen(ModScreen)`: `Gui.setScreen(Screen)` (what `Minecraft.setScreenAndShow` calls; `null`
   closes), `Gui.screen()` to know whether the current screen is a mod screen (`closeScreen` only closes those).
   `Screen` is abstract with a protected `Screen(Component)` constructor and an empty protected `init()`;
