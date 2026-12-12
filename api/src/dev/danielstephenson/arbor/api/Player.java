@@ -79,6 +79,16 @@ public interface Player {
         throw new UnsupportedOperationException("awardRecipes needs Arbor 0.6.0 or later");
     }
 
+    /**
+     * Opens a server-driven screen on this player's client, built from the same tree as {@link Client#openScreen}
+     * (the handlers on {@code screen} are ignored; {@code events} gets what the player does). Only after the
+     * player's Arbor said hello. A newer screen past the per-player limit closes the older one. Without client
+     * support the result has a status such as NO_ARBOR instead of an exception.
+     */
+    default ScreenSession openScreen(UiScreen screen, ScreenEvents events) {
+        throw new UnsupportedOperationException("Player.openScreen needs Arbor 0.7.0 or later");
+    }
+
     /** The game object, for mods that accept a dependency on one game version. */
     Object handle();
 }

@@ -201,6 +201,34 @@ def place(c, pos):
     print("bot: placed on %d, %d, %d and %d, %d, %d" % (x, y - 2, z, x + 2, y - 1, z), flush=True)
 
 
+SB_CUSTOM_PAYLOAD = 22   # ServerboundCustomPayloadPacket in the play state: channel identifier, then the raw bytes
+
+
+_custom_n = [0]
+
+
+def custom(c, channel, data):
+    """Arbor's ids are arbor:<channel>/<random>-<n>, e.g. arbor:arbor/uievent/bot-3 for the channel arbor/uievent."""
+    _custom_n[0] += 1
+    c.send(SB_CUSTOM_PAYLOAD, string("arbor:arbor/%s/bot-%d" % (channel, _custom_n[0])) + data)
+
+
+def forge_ui(c):
+    """Server-screen abuse: say hello as an Arbor client, open /hello-ui, then send events the server must drop."""
+    custom(c, "hello", b"")
+    custom(c, "caps", b"ui=1")
+    c.send(SB_CHAT_COMMAND, string("hello-ui"))
+    time.sleep(1)
+    def event(session, seq):  # version 1, CLICK, session, seq, widget id "go", no value
+        return struct.pack(">BBII", 1, 1, session, seq) + struct.pack(">H", 2) + b"go" + b"\x00"
+    custom(c, "uievent", event(999999, 1))                # a session that was never opened
+    custom(c, "uievent", b"\x01" * 9000)                 # over the 8 KiB limit
+    custom(c, "uievent", b"\xff\x00\x01")                 # not a wire message at all
+    for seq in range(2, 80):                                    # a flood: the rate limit drops the rest
+        custom(c, "uievent", event(999999, seq))
+    print("bot: forged server-screen events sent", flush=True)
+
+
 def act2(c, pos):
     """Cancellable events: a chat message the example mod drops, and breaking a protected block."""
     x, y, z = (int(v // 1) for v in pos)
@@ -512,11 +540,15 @@ def main():
     placed = False
     home, going_home, asked_again, home_again_at, changed_dimension = None, False, False, None, False
     run_cmd, ran_at = options.get("run"), None
+    forged = "--forge-ui" not in flags
     while time.time() < end:
         if run_cmd and pos and ran_at is None and time.time() > loaded_at + 2:
             c.send(SB_CHAT_COMMAND, string(run_cmd))
             ran_at = time.time()
             print("bot: ran /%s" % run_cmd, flush=True)
+        if not forged and pos and time.time() > loaded_at + 3:
+            forge_ui(c)
+            forged = True
         if do_place and acted2 and not placed and time.time() > acted_at + PLACE_AFTER:
             place(c, pos)
             placed = True

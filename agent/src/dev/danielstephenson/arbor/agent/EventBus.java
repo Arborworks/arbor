@@ -70,6 +70,8 @@ final class EventBus implements ArborBridge.Sink {
     private volatile boolean inWorld;
     private final ClientKeys keys = new ClientKeys();
     private final ClientAccess client = new ClientAccess(() -> clientTicks, new ClientScreens());
+    private final ClientServerScreens serverScreens = new ClientServerScreens(client, network);
+    { network.onUiMessage(serverScreens::receive); }
     private final ClientScreens screens = client.screens();
     private final HudTextures hudTextures = new HudTextures(client::minecraft);
     { ModFailures.onFailed(hudTextures::releaseModLater); }
@@ -296,9 +298,11 @@ final class EventBus implements ArborBridge.Sink {
                 if (keys.any()) {
                     keys.poll(client.client(a));
                 }
+                serverScreens.tick();
             }
             case HookPoint.TITLE_SCREEN -> {
                 network.clientDisconnected();
+                serverScreens.disconnected();
                 GameCanvas.clearCaches();
                 hudTextures.releaseAll();
             }

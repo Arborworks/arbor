@@ -11,5 +11,6 @@ source "$REPO/scripts/client-steps-ui-images.sh"
 source "$REPO/scripts/client-steps-ui-canvas.sh"
 source "$REPO/scripts/client-steps-screen-hooks.sh"
 source "$REPO/scripts/client-steps-minimap.sh"
+source "$REPO/scripts/client-steps-server-screen.sh"
 source "$REPO/scripts/client-steps-mods-screen.sh"
 screen_hooks_title

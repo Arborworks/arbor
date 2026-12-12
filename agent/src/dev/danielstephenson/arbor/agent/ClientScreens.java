@@ -60,6 +60,14 @@ final class ClientScreens {
         return ui;
     }
 
+    /** Whether a server screen may open now: no screen is showing, or the one showing is an Arbor screen. */
+    boolean freeForServerScreen(Object minecraft) {
+        return GameAccess.unchecked("current screen", () -> {
+            Object current = Reflect.call(Facades.field(minecraft, "gui"), "screen");
+            return current == null || open.containsKey(current) || ui.owns(current);
+        });
+    }
+
     /** Closes the current screen if it is one of ours. */
     void close(Object minecraft) {
         GameAccess.unchecked("close mod screen", () -> {

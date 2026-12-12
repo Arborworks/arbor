@@ -49,6 +49,9 @@ final class Networking {
     static final String CAPS = "arbor/caps";
     /** Server to client: the feature policies ({@code p.minimap=off,...}), sent after every caps answer and on change. */
     static final String POLICY = "arbor/policy";
+    /** Server-driven screens (U3b): screen messages to the client, and the client's events back. */
+    static final String UI = "arbor/ui";
+    static final String UI_EVENT = "arbor/uievent";
     /** The registered item ids (sorted, comma separated), sent by the server on join and answered by the client. */
     static final String REGISTRY = "arbor/registry";
     /** Ticks a joining player gets to prove it has the server's registered items before it is removed. */
@@ -98,6 +101,18 @@ final class Networking {
         this.gameServer = gameServer;
         this.gameClient = gameClient;
         this.mods = mods;
+        ServerScreens.install(new ServerScreens(new ServerScreens.Transport() {
+            @Override public boolean hasArbor(Player player) { return arborPlayers.contains(player.uuid()); }
+            @Override public int uiVersion(Player player) { return Networking.this.uiVersion(player); }
+            @Override public boolean send(Player player, byte[] data) { return sendToPlayer(player, UI, data); }
+        }, System::nanoTime, ServerScreens.DEFAULT_MAX_OPEN));
+    }
+
+    /** The client side of server screens (set once by the event bus); it gets every {@code arbor/ui} message. */
+    private volatile java.util.function.Consumer<byte[]> uiMessages = d -> {};
+
+    void onUiMessage(java.util.function.Consumer<byte[]> receiver) {
+        this.uiMessages = receiver;
     }
 
     // ---- hooks ----
@@ -290,6 +305,7 @@ final class Networking {
             arborPlayers.remove(GameAccess.uuid(player));
             uiVersions.remove(GameAccess.uuid(player));
             arborHandles.remove(GameAccess.uuid(player));
+            ServerScreens.active().playerLeft(GameAccess.uuid(player));
         } catch (RuntimeException e) {
             // not a real player (tests); nothing to forget
         }
@@ -446,6 +462,10 @@ final class Networking {
             }
             return;
         }
+        if (channel.equals(UI_EVENT)) {
+            ServerScreens.active().fromClient(p, data);
+            return;
+        }
         List<BiConsumer<Player, Message>> handlers = fromPlayers.get(channel);
         if (handlers == null) {
             ModLoader.log("network: nobody listens on " + channel + " (from " + p.name() + ")");
@@ -492,6 +512,12 @@ final class Networking {
                     ModLoader.log("network: server feature policies: " + (told.isEmpty() ? "none" : told));
                 }
                 serverPolicies = Map.copyOf(told);
+            }
+            return;
+        }
+        if (channel.equals(UI)) {
+            if (serverHasArbor && serverUiVersion >= 1) {
+                uiMessages.accept(data);
             }
             return;
         }

@@ -16,7 +16,11 @@ import dev.danielstephenson.arbor.api.ModConfig;
 import dev.danielstephenson.arbor.api.ModContext;
 import dev.danielstephenson.arbor.api.ModLogger;
 import dev.danielstephenson.arbor.api.Player;
+import dev.danielstephenson.arbor.api.ScreenEvents;
+import dev.danielstephenson.arbor.api.ScreenSession;
 import dev.danielstephenson.arbor.api.Scheduler;
+import dev.danielstephenson.arbor.api.Ui;
+import dev.danielstephenson.arbor.api.UiScreen;
 import dev.danielstephenson.arbor.api.ServerStats;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
@@ -172,6 +176,19 @@ public final class HelloArbor implements ArborMod {
             String who = sender.args().has("name") ? sender.args().string("name") : sender.name();
             log.info("/hello run by " + sender.name() + (sender.args().has("name") ? " for " + who : ""));
             sender.reply(greeting + ", " + who + " (mods: " + String.join(", ", context.loadedMods()) + ")");
+        });
+        // /hello-ui: a server-driven screen (label, text field, buttons); the player's clicks come back here
+        commands.command("hello-ui").executes(sender -> {
+            Player player = sender.player().orElse(null);
+            if (player == null) {
+                sender.reply("Only a player can open a screen.");
+                return;
+            }
+            ScreenSession screen = player.openScreen(helloScreen("Type a name and press Say hello."), helloEvents(log));
+            log.info("ui-server: /hello-ui for " + player.name() + ": " + screen.status());
+            if (!screen.isOpen()) {
+                sender.reply("Server screens need Arbor on your client (" + screen.status() + ").");
+            }
         });
         // /arbortree: subcommands, nested subcommands, a Choice argument, per-literal permission and aliases
         // (proven by check.sh from the console and from a level-0 bot; each handler logs "cmd test: ...")
@@ -544,6 +561,41 @@ public final class HelloArbor implements ArborMod {
 
     private static String num(double d) {
         return String.format(Locale.ROOT, "%s", d);
+    }
+
+    /** The /hello-ui screen: a label, a text field and two buttons. Labels have no id, so a new label means a new tree. */
+    private static UiScreen helloScreen(String status) {
+        return UiScreen.builder("Hello from the server").root(Ui.column(
+                Ui.label(status),
+                Ui.textField("name", "Your name", "").width(180),
+                Ui.row(Ui.button("hello", "Say hello").width(86), Ui.button("close", "Close").width(86)))).build();
+    }
+
+    private static ScreenEvents helloEvents(ModLogger log) {
+        int[] greeted = {0};
+        return new ScreenEvents() {
+            @Override public void onSubmit(ScreenSession screen, String buttonId, Map<String, String> fields) {
+                if (buttonId.equals("close")) {
+                    screen.close();
+                    log.info("ui-server: close by " + screen.player().name());
+                    return;
+                }
+                String name = fields.getOrDefault("name", "").strip();
+                String who = name.isEmpty() ? screen.player().name() : name;
+                log.info("ui-server: click " + buttonId + " name=" + name + " by " + screen.player().name());
+                screen.player().sendMessage("Hello, " + who + "! (from the server screen)");
+                greeted[0]++;
+                screen.replace(helloScreen("Said hello " + greeted[0] + " time(s), last to " + who + "."));
+            }
+
+            @Override public void onClick(ScreenSession screen, String buttonId) {
+                onSubmit(screen, buttonId, Map.of());
+            }
+
+            @Override public void onClose(ScreenSession screen) {
+                log.info("ui-server: screen closed by the player " + screen.player().name());
+            }
+        };
     }
 
     private static void cmdTest(ModLogger log, dev.danielstephenson.arbor.api.CommandSender sender, String what) {

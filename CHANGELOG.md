@@ -48,6 +48,14 @@
   client mod draws a 32x32 corner map (key `N` asks the example server mod to flip the policy). Proven by `ModRobustnessTest`
   rows and `check.sh` on a real client (`scripts/client-steps-minimap.sh`, screenshot `docs/media/ui-minimap-core.png`).
 
+- **Server screens (U3b): `Player.openScreen(UiScreen, ScreenEvents)`.** A server mod can open a UI tree screen on one
+  player's Arbor client and receive its clicks and submitted text fields (`ScreenEvents`, `ScreenSession` with
+  `setText`, `replace`, `close` and a status such as `NO_ARBOR` for clients that cannot show it). The agent checks every
+  event (unknown or closed session, sequence, size, widget ids, 20 events a second, clamped values) and drops and logs
+  abusive input; the client closes the screen when a message does not decode. Compatibility: `openScreen` is a default
+  method that throws "needs Arbor 0.7.0 or later" on an older Arbor. The example mod gains `/hello-ui`. Proven by
+  `ServerScreensTest`, a real client (`scripts/client-steps-server-screen.sh`) and forged events against a real server
+  (`join_bot.py --forge-ui`). See docs/ui.md.
 - **Server screens, step 1 (U3a): wire codec and capability negotiation.** Internal groundwork, no screens open yet
   and no public API change. The agent gained a bounded binary codec for the server-driven screen messages (open,
   update, replace, close, and the click/change/submit/close events) with hard limits checked while reading (size,

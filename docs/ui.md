@@ -69,6 +69,7 @@ In the example client mod, key **Z** opens a screen with an image, a tooltip and
 (`docs/media/ui-images-tooltips.png`). Proof: `scripts/client-steps-ui-images.sh`.
 
 Not yet: `onClose`, native tab and list widgets, server-driven screens (U3).
+Not in U1a: `onClose`, sliders, toggles, cycle buttons, tabs, lists, images.
 
 ![UI demo screen](media/ui-demo-screen.png)
 ![After clicking a grid button](media/ui-demo-clicked.png)
@@ -165,3 +166,50 @@ should obey the policy and show the player why the feature is off, as the exampl
 The policy is advice enforced by the mod, not by the game: it works because the mod honours it.
 
 ![Corner map from Client.world()](media/ui-minimap-core.png)
+
+## Server-driven screens (U3b)
+
+A server mod can open a screen on one player's client with `Player.openScreen(UiScreen, ScreenEvents)`. The tree is the
+same `UiScreen` a client mod builds; the agent sends it on the `arbor/ui` channel and the client shows it with the U1
+builder. The player's actions come back as events on `arbor/uievent`.
+
+```java
+ScreenSession screen = player.openScreen(
+        UiScreen.builder("Hello from the server")
+                .root(Ui.column(Ui.textField("name", "", "Your name"), Ui.button("hello", "Say hello")))
+                .build(),
+        new ScreenEvents() {
+            @Override public void onSubmit(ScreenSession s, String id, Map<String, String> fields) {
+                player.sendMessage("Hello, " + fields.get("name") + "!");
+                s.close();
+            }
+        });
+if (!screen.isOpen()) {
+    player.sendMessage("This needs Arbor on your client (" + screen.status() + ").");
+}
+```
+
+`ScreenSession.status()` is `OPEN`, `CLOSED`, or why the screen did not open: `NO_ARBOR` (vanilla client, or no hello
+yet), `NO_UI_SUPPORT` (Arbor client without server screens), `REFUSED`, `RATE_LIMITED`. Nothing is shown and nothing
+crashes in those cases; a chat fallback is a later step (U3c).
+
+- **Events.** `ScreenEvents` has `onClick(session, buttonId)`, `onSubmit(session, buttonId, fields)` (a button press on
+  a screen with text fields carries every field's text; without fields it is a click), `onChange` and `onClose`.
+  `onClose` runs when the player closes the screen or leaves, not for the mod's own `close()`.
+- **Changing the screen.** `setText(fieldId, text)` sets a text field's text, `replace(UiScreen)` swaps the whole tree
+  (labels have no id on the wire, so changing a label means replacing), `close()` closes it. This client only applies
+  text updates of text fields; other update properties are ignored.
+- **When a screen opens.** Only after the Arbor hello, and only when no screen is open on the client or the open one is
+  an Arbor screen. At most one server screen is open per player; opening another closes the older one (`onClose`).
+- **What the server checks.** Every event is dropped, with one throttled log line, when the session is unknown or
+  closed, the sequence number is not increasing, the message is over 8 KiB or not decodable, the widget is not a
+  button (or field) of the screen, the player sends more than 20 events a second, or the player never said hello.
+  Field values are clamped to 256 characters. The client closes its screen and sends a close event when a message
+  from the server does not decode.
+- **Compatibility.** `openScreen` is a default method: on an older Arbor it throws `UnsupportedOperationException`
+  ("needs Arbor 0.7.0 or later").
+
+![A server screen on a real client, after Say hello](media/ui-server-screen.png)
+
+The example server mod has `/hello-ui`; `scripts/client-steps-server-screen.sh` runs it on a real client (type, press,
+replace, close) and `scripts/join_bot.py --forge-ui` sends forged events that the server must drop.

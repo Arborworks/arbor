@@ -124,7 +124,7 @@ final class ClientAccess {
     }
 
     /** Runs now on the client thread, else hands it to the game's own executor ({@code Minecraft.execute}). */
-    private void onClientThread(Runnable task) {
+    void onClientThread(Runnable task) {
         Object mc = requireMinecraft();
         if (Thread.currentThread() == clientThread) {
             task.run();
