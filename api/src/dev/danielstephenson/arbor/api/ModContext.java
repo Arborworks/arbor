@@ -35,6 +35,20 @@ public interface ModContext {
     /** This mod's data for one player, by UUID (side file, survives restarts; works while they are offline). */
     DataStore playerData(java.util.UUID player);
 
+    /**
+     * One more data file for this mod, by name ({@code arbor-data/<mod id>/<name>.properties}): split large
+     * data (claims, records) from {@link #serverData()} so each save writes only its own file. A name is
+     * 1 to 64 of {@code a-z 0-9 _ -}; {@code "server"} is the same store as {@link #serverData()}.
+     * The same name always returns the same store.
+     */
+    default DataStore data(String name) { throw new UnsupportedOperationException("no named data in this context"); }
+
+    /**
+     * The players this mod keeps {@link #playerData} for (online or not): one UUID per player whose data is
+     * not empty, so a mod can visit every player it knows, e.g. for offline upkeep. Names: {@link Server#playerId}.
+     */
+    default java.util.Set<java.util.UUID> knownPlayers() { return java.util.Set.of(); }
+
     /** Virtual content this mod defines: items backed by vanilla stand-ins (nothing is registered). */
     Content content();
 

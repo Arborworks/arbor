@@ -287,8 +287,10 @@ mod may leave `model` unset, so the item looks like its stand-in (with its name 
 Arbor does not rewrite stacks per player.
 
 `Scheduler` and `DataStore` use no game code: the scheduler runs from `server_tick`; data lives in
-`arbor-data/<mod id>/server.properties` and `arbor-data/<mod id>/players/<uuid>.properties`
-next to `mods/`, written through a temporary file and an atomic rename.
+`arbor-data/<mod id>/server.properties`, `arbor-data/<mod id>/<name>.properties` (`ModContext.data(name)`) and
+`arbor-data/<mod id>/players/<uuid>.properties` next to `mods/`, written through a temporary file and an atomic
+rename (`setAll`/`removeAll` change several keys in that one rename). A store that becomes empty deletes its file;
+`knownPlayers()` lists the player files that hold data.
 
 ## Stopping and reloading
 
