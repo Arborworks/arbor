@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Server screens, step 1 (U3a): wire codec and capability negotiation.** Internal groundwork, no screens open yet
+  and no public API change. The agent gained a bounded binary codec for the server-driven screen messages (open,
+  update, replace, close, and the click/change/submit/close events) with hard limits checked while reading (size,
+  depth, node count, string length, option counts, unknown node or message types, wrong version), so hostile or
+  broken input is refused with a reason. Arbor clients and servers now also exchange `ui=<version>` on a new
+  `arbor/caps` channel after the hello; vanilla clients, old Arbor clients and old servers ignore it and keep working
+  (the hello is unchanged). Proven by `UiWireTest` (round trips, malformed input, fuzz), `ModRobustnessTest` rows and `check.sh`.
 - **Recipes (A7): crafting recipes, with virtual results.** `Content.shaped(id, result, count, pattern, key)`,
   `shapeless(id, result, count, ingredients...)` and `recipe(id, RecipeSpec)` add crafting recipes; call them in
   `onLoad`. Each mod's recipes are written as vanilla recipe JSON into a data pack `arbor/<mod>` (under `arbor-packs/`

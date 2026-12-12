@@ -509,7 +509,8 @@ serverbound, `1048576` clientbound. Sending: `Identifier.parse`, `new DiscardedP
 `ClientPacketListener.send(Packet)`. Received payloads are handed to mods on the game thread
 (`BlockableEventLoop.execute(Runnable)` on the server / the `Minecraft` instance). Handshake: the server
 sends `arbor/hello` (its mod list) on join; an Arbor client answers with its own; only then is a player
-`hasArbor`. Proven on the real server and the real client (`scripts/run-test-client.sh`: hello both ways,
+`hasArbor`. After that, capabilities go on `arbor/caps` (client `ui=1`, server answers `ui=<agreed>`; internal, used by
+server-driven screens, docs/design/ui-track.md section 3.3); peers that do not know it ignore it. Proven on the real server and the real client (`scripts/run-test-client.sh`: hello both ways,
 ping, pong shown on the HUD); the scripted vanilla-protocol bot is never taken for an Arbor client.
 
 ## How a hook reaches a mod
