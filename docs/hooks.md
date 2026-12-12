@@ -107,6 +107,15 @@ example mod's `/hello` also lists the loaded mods:
   refused `damage` is "Target is invulnerable to the given damage type", the same as for the game's
   own refusal). The `float` goes to the bridge as a boxed value inside an `Object[]` (`HookPoint.At.CANCEL_ENTRY_FLOAT`).
   Entity classes that override `hurtServer` without calling `super` are not covered (not enumerated).
+  `DamageEvent.attacker()` is `DamageSource.getEntity()` (the causing entity, e.g. the shooter) and
+  `directAttacker()` is `DamageSource.getDirectEntity()` (e.g. the arrow); both are empty for environmental damage
+  (javap `-p`: both are public no-arg methods returning `Entity`, backed by the fields `causingEntity` and `directEntity`).
+  Proven by `check.sh`: `damage ArborBot 100 minecraft:player_attack by ArborBot` logs the player as both.
+- **Block events: dimension and chunk.** `BlockEvent.dimension()` is the acting player's level (`Entity.level()`,
+  `Level.dimension().identifier()`; block use, break and place all act in the player's own level) and
+  `chunk()` is `BlockPos.chunk(dimension)`: `Math.floorDiv(x, 16)` / `floorDiv(z, 16)`, the game's block-to-chunk
+  shift for negatives too (unit-tested in `DispatchSmokeTest`; `Location.chunk()` floors the doubles first).
+  Proven by `check.sh`: the break log line carries `in minecraft:overworld, chunk minecraft:overworld X, Z`.
 - **Item use.** `ServerPlayerGameMode.useItem` returns `InteractionResult.PASS` for spectators and
   cooldowns before doing anything; a cancel returns `FAIL` (the same static used by the block place
   hook) at entry, before the item's `use`, so nothing is consumed or thrown (proven: a snowball stays in the stack).
