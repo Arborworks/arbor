@@ -233,7 +233,10 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   [ "$(grep -c 'ArborBot respawned at minecraft:overworld' "$LOG")" = 2 ] || { echo "no second respawn" >&2; exit 1; }
   expect 'bot: sent respawn request' bot4.log "the respawn request"
   # Item use, allowed and refused
-  echo "kill @e[type=minecraft:slime]" >&3      # any that spawned before the rules took hold
+  # Slimes that spawned before the rules took hold, and the items the bot dropped when it died: it respawns on
+  # them, so it could pick a ruby back up into its hand while a later step expects the hand to hold what it gave.
+  echo "kill @e[type=!minecraft:player]" >&3
+  echo "clear ArborBot" >&3
   echo "give ArborBot minecraft:stone 1" >&3
   sleep 1
   cue use
