@@ -69,13 +69,13 @@ final class UiScreens {
             @Override public String put(String key, String value) {
                 String before = super.put(key, value);
                 if (!Objects.equals(before, value)) {
-                    applyConditions();
+                    onClientThread.accept(Session.this::applyConditions);   // widgets are only touched on the client thread
                 }
                 return before;
             }
         };
         /** Texture keys of the images this screen holds ({@link UiImages}); released when it closes. */
-        final java.util.Set<String> held = new java.util.LinkedHashSet<>();
+        volatile java.util.Set<String> held = new java.util.LinkedHashSet<>();
         /** Per widget of the current build: the conditions (all of them) that must hold for it to be enabled / visible. */
         final Map<Object, List<String>> enabledConds = new java.util.IdentityHashMap<>();
         final Map<Object, List<String>> visibleConds = new java.util.IdentityHashMap<>();
@@ -304,7 +304,26 @@ final class UiScreens {
         return true;
     }
 
+    /**
+     * Builds the widgets. The textures of this build are held in a fresh set; once it is done, those of the previous
+     * build that are no longer used are released (a texture used by both stays registered), and a failed build gives
+     * back everything it took, so rebuilds never add up toward the image limits.
+     */
     private void build(Object screen, Session s) throws ReflectiveOperationException {
+        java.util.Set<String> previous = s.held;
+        java.util.Set<String> next = new java.util.LinkedHashSet<>();
+        s.held = next;
+        try {
+            buildWidgets(screen, s);
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            images.release(screen, next);
+            throw e;
+        } finally {
+            images.release(screen, previous);
+        }
+    }
+
+    private void buildWidgets(Object screen, Session s) throws ReflectiveOperationException {
         Ctx c = new Ctx(screen, s);
         s.boxes.clear();
         synchronized (s.enabledConds) {

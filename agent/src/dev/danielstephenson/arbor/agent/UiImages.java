@@ -101,6 +101,9 @@ final class UiImages {
                 placeholder = true;
             }
         }
+        if (logged.size() > 256) {
+            logged.clear();   // bounded: at worst a message is logged again
+        }
         if (problem != null && logged.add(name + ":" + problem)) {
             ModLoader.log("UI image " + name + " not shown: " + problem + " (magenta placeholder used)");
         }
@@ -108,72 +111,125 @@ final class UiImages {
         if (held.contains(key)) {
             return id;
         }
-        if (!refs.containsKey(key)) {
+        boolean ready = refs.containsKey(key);
+        if (!ready) {
             try {
                 register(screen, id, placeholder ? null : png, w, h);
+                ready = true;
             } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
                 if (logged.add(name + ":decode")) {
                     ModLoader.log("UI image " + name + " could not be decoded: " + e + " (magenta placeholder used)");
                 }
-                if (!placeholder) {
-                    key = "placeholder-" + w + "x" + h;
-                    id = NAMESPACE + ":ui/" + key;
-                    if (held.contains(key)) {
-                        return id;
-                    }
-                    if (!refs.containsKey(key)) {
-                        try {
-                            register(screen, id, null, w, h);
-                        } catch (ReflectiveOperationException | RuntimeException | LinkageError e2) {
-                            ModLoader.log("UI image placeholder failed: " + e2);
-                        }
+                key = "placeholder-" + w + "x" + h;
+                id = NAMESPACE + ":ui/" + key;
+                if (held.contains(key)) {
+                    return id;
+                }
+                ready = refs.containsKey(key);
+                if (!ready && !placeholder) {
+                    try {
+                        register(screen, id, null, w, h);
+                        ready = true;
+                    } catch (ReflectiveOperationException | RuntimeException | LinkageError e2) {
+                        ModLoader.log("UI image placeholder failed: " + e2);
                     }
                 }
             }
         }
-        refs.merge(key, 1, Integer::sum);
-        held.add(key);
+        if (ready) {   // nothing registered means nothing to hold or release
+            refs.merge(key, 1, Integer::sum);
+            held.add(key);
+        }
         return id;
     }
 
     private void register(Object screen, String id, byte[] png, int w, int h) throws ReflectiveOperationException {
         Class<?> imageType = Reflect.gameClass(screen, "com.mojang.blaze3d.platform.NativeImage");
         Object shown = png == null ? checker(imageType, w, h) : scaled(imageType, Reflect.call(imageType, "read", png), w, h);
-        Class<?> textureType = Reflect.gameClass(screen, "net.minecraft.client.renderer.texture.DynamicTexture");
-        java.util.function.Supplier<String> label = () -> id;
-        Object texture = Reflect.create(textureType, label, shown);
-        Object manager = Reflect.call(Facades.field(screen, "minecraft"), "getTextureManager");
-        Class<?> identifier = Reflect.gameClass(screen, "net.minecraft.resources.Identifier");
-        Reflect.call(manager, "register", Reflect.call(identifier, "parse", id), texture);
+        try {
+            Class<?> textureType = Reflect.gameClass(screen, "net.minecraft.client.renderer.texture.DynamicTexture");
+            java.util.function.Supplier<String> label = () -> id;
+            Object texture = Reflect.create(textureType, label, shown);
+            try {
+                Object manager = Reflect.call(Facades.field(screen, "minecraft"), "getTextureManager");
+                Class<?> identifier = Reflect.gameClass(screen, "net.minecraft.resources.Identifier");
+                Reflect.call(manager, "register", Reflect.call(identifier, "parse", id), texture);
+            } catch (ReflectiveOperationException | RuntimeException e) {
+                closeQuietly(texture);
+                throw e;
+            }
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            closeQuietly(shown);   // harmless when the texture already closed it
+            throw e;
+        }
     }
 
-    /** {@code source} resampled (nearest neighbour) to {@code w} by {@code h}; closes {@code source} when it is replaced. */
+    private static void closeQuietly(Object closeable) {
+        try {
+            Reflect.call(closeable, "close");
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            // best effort
+        }
+    }
+
+    /**
+     * {@code source} resampled (nearest neighbour) to {@code w} by {@code h}; closes {@code source}. The pixel methods
+     * are resolved once as method handles, so the loop is reflection-free in the hot path. Worst case is the display
+     * limit of 1024 x 1024 = about 1.05 million (get + set) handle calls, a few tens of milliseconds, once per texture
+     * (textures are shared by hash and kept until the screen closes).
+     */
     private static Object scaled(Class<?> imageType, Object source, int w, int h) throws ReflectiveOperationException {
-        int sw = (Integer) Reflect.call(source, "getWidth");
-        int sh = (Integer) Reflect.call(source, "getHeight");
-        if (sw == w && sh == h) {
-            return source;
-        }
-        Object out = Reflect.create(imageType, w, h, true);
-        for (int y = 0; y < h; y++) {
-            for (int x = 0; x < w; x++) {
-                int p = (Integer) Reflect.call(source, "getPixel", Math.min(sw - 1, x * sw / w), Math.min(sh - 1, y * sh / h));
-                Reflect.call(out, "setPixel", x, y, p);
+        try {
+            int sw = (Integer) Reflect.call(source, "getWidth");
+            int sh = (Integer) Reflect.call(source, "getHeight");
+            if (sw == w && sh == h) {
+                return source;
             }
+            var lookup = java.lang.invoke.MethodHandles.publicLookup();
+            var get = lookup.unreflect(imageType.getMethod("getPixel", int.class, int.class));
+            var set = lookup.unreflect(imageType.getMethod("setPixel", int.class, int.class, int.class));
+            Object out = Reflect.create(imageType, w, h, true);
+            try {
+                for (int y = 0; y < h; y++) {
+                    int sy = Math.min(sh - 1, y * sh / h);
+                    for (int x = 0; x < w; x++) {
+                        int p = (int) get.invoke(source, Math.min(sw - 1, x * sw / w), sy);
+                        set.invoke(out, x, y, p);
+                    }
+                }
+            } catch (Throwable t) {
+                closeQuietly(out);
+                throw t;
+            }
+            closeQuietly(source);
+            return out;
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            closeQuietly(source);
+            throw e;
+        } catch (Throwable t) {
+            closeQuietly(source);
+            throw new IllegalStateException(t);
         }
-        Reflect.call(source, "close");
-        return out;
     }
 
     /** A magenta and black checker of 8-pixel squares, the look of a missing texture. */
     private static Object checker(Class<?> imageType, int w, int h) throws ReflectiveOperationException {
         Object out = Reflect.create(imageType, w, h, false);
-        for (int y = 0; y < h; y++) {
-            for (int x = 0; x < w; x++) {
-                Reflect.call(out, "setPixel", x, y, ((x / 8 + y / 8) & 1) == 0 ? 0xFFFF00FF : 0xFF000000);
+        try {
+            var set = java.lang.invoke.MethodHandles.publicLookup().unreflect(imageType.getMethod("setPixel", int.class, int.class, int.class));
+            for (int y = 0; y < h; y++) {
+                for (int x = 0; x < w; x++) {
+                    set.invoke(out, x, y, ((x / 8 + y / 8) & 1) == 0 ? 0xFFFF00FF : 0xFF000000);
+                }
             }
+            return out;
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            closeQuietly(out);
+            throw e;
+        } catch (Throwable t) {
+            closeQuietly(out);
+            throw new IllegalStateException(t);
         }
-        return out;
     }
 
     /** Lets go of the textures {@code held} by a closing screen; returns how many textures were released. */
