@@ -97,6 +97,14 @@ public interface Events {
     void onEntityInteract(Consumer<EntityInteract> listener);
 
     /**
+     * A player right-clicks an entity, before the entity or the held item reacts (see {@link EntityInteractEvent}).
+     * {@code event.cancel()} makes the game answer "nothing happened": no milking, shearing, saddling, trading or
+     * item-frame rotation. {@link #onEntityInteract} still fires first and also sees a cancelled click. The default
+     * does nothing, so existing {@code Events} implementations still compile.
+     */
+    default void onBeforeEntityInteract(Consumer<EntityInteractEvent> listener) {}
+
+    /**
      * A player right-clicks a block, before the game handles it (see {@link BlockInteractEvent}).
      * {@code event.cancel()} keeps doors, chests, levers and item use on the block from happening.
      * {@link #onBlockUse} does not fire for a cancelled click.

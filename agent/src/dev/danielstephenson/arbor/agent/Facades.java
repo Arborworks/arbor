@@ -11,6 +11,7 @@ import dev.danielstephenson.arbor.api.ChatMessage;
 import dev.danielstephenson.arbor.api.DamageEvent;
 import dev.danielstephenson.arbor.api.EntityDeath;
 import dev.danielstephenson.arbor.api.EntityInteract;
+import dev.danielstephenson.arbor.api.EntityInteractEvent;
 import dev.danielstephenson.arbor.api.EntityHandle;
 import dev.danielstephenson.arbor.api.EntityRef;
 import dev.danielstephenson.arbor.api.HudCanvas;
@@ -231,6 +232,24 @@ final class Facades {
             @Override public Player player() { return p; }
             @Override public ItemView item() { return item; }
             @Override public String hand() { return handName; }
+            @Override public void cancel() { cancelled = true; }
+            @Override public boolean isCancelled() { return cancelled; }
+        };
+    }
+
+    /** Before an entity interaction: subjects are the player and {@code Object[] {Entity, InteractionHand}}. */
+    static EntityInteractEvent beforeEntityInteract(Object player, Object extra) {
+        Object[] parts = (Object[]) extra;
+        Player p = player(player);
+        EntityHandle target = entityHandle(parts[0]);
+        ItemView item = GameAccess.itemView(GameAccess.itemInHand(player, parts[1]));
+        String handName = String.valueOf(call(parts[1], "name"));
+        return new EntityInteractEvent() {
+            private volatile boolean cancelled;
+            @Override public Player player() { return p; }
+            @Override public EntityHandle target() { return target; }
+            @Override public String hand() { return handName; }
+            @Override public ItemView item() { return item; }
             @Override public void cancel() { cancelled = true; }
             @Override public boolean isCancelled() { return cancelled; }
         };

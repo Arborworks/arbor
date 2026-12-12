@@ -40,6 +40,12 @@ final class ReachChecks {
         public float getYRot() { return 0; }
         public float getXRot() { return 0; }
         public Lvl level() { return new Lvl(dimension); }
+        public Object getItemInHand(Hand hand) { return new EmptyStack(); }
+    }
+
+    /** ItemStack stand-in: an empty stack. */
+    public static final class EmptyStack {
+        public boolean isEmpty() { return true; }
     }
 
     /** Level stand-in: dimension() and, for blocks, getBlockState(pos).getBlock(). */
@@ -91,6 +97,13 @@ final class ReachChecks {
                 e.cancel();
             }
         });
+        events.onBeforeEntityInteract(e -> {
+            seen.add("entity " + e.player().name() + " " + e.target().typeId() + " " + e.hand() + " " + e.item().count()
+                    + " tagged " + e.target().hasTag("no_touch"));
+            if (e.target().hasTag("no_touch")) {
+                e.cancel();
+            }
+        });
         List<PlayerMove> moves = new ArrayList<>();
         events.onPlayerMove(moves::add);
         Box area = Box.of(10, -64, 10, 5, 320, 5);   // corners in any order
@@ -112,6 +125,13 @@ final class ReachChecks {
         check(ArborBridge.cancel(HookPoint.BEFORE_BLOCK_INTERACT, steve, off), "off hand interaction cancelled by the listener");
         check(seen.equals(List.of("Steve minecraft:oak_trapdoor 3, -61, -7 minecraft:overworld MAIN_HAND",
                 "Steve minecraft:oak_trapdoor 3, -61, -7 minecraft:overworld OFF_HAND")), "interaction facade: " + seen);
+        seen.clear();
+        DispatchSmokeTest.FakeEntity cow = new DispatchSmokeTest.FakeEntity();
+        check(!ArborBridge.cancel(HookPoint.BEFORE_ENTITY_INTERACT, steve, new Object[] {cow, Hand.MAIN_HAND}), "entity interact allowed");
+        cow.addTag("no_touch");
+        check(ArborBridge.cancel(HookPoint.BEFORE_ENTITY_INTERACT, steve, new Object[] {cow, Hand.OFF_HAND}), "tagged entity interact cancelled");
+        check(seen.equals(List.of("entity Steve minecraft:pig MAIN_HAND 0 tagged false",
+                "entity Steve minecraft:pig OFF_HAND 0 tagged true")), "entity interaction facade: " + seen);
         seen.clear();
 
         check(!ArborBridge.cancel(HookPoint.BEFORE_CONTAINER_OPEN, steve, new Prov("Chest")), "chest allowed");
