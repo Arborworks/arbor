@@ -71,6 +71,7 @@ final class EventBus implements ArborBridge.Sink {
     private final ClientKeys keys = new ClientKeys();
     private final ClientAccess client = new ClientAccess(() -> clientTicks, new ClientScreens());
     private final ClientScreens screens = client.screens();
+    private final HudTextures hudTextures = new HudTextures(client::minecraft);
     private final ModRegistry modRegistry = new ModRegistry();
     private final RegisteredItems registeredItems = new RegisteredItems();
     private final ItemStandIns standIns = new ItemStandIns(registeredItems);
@@ -120,6 +121,7 @@ final class EventBus implements ArborBridge.Sink {
         converters.put(HookPoint.JOIN_WORLD, (a, b) -> client.client(gameClient));
         converters.put(HookPoint.LEAVE_WORLD, (a, b) -> client.client(a));
         client.modsScreen(modsMenu::screen);
+        client.policies(network::serverPolicy);
         network.registry(this::registryIds, scheduler.forMod("arbor"));
     }
 
@@ -389,7 +391,7 @@ final class EventBus implements ArborBridge.Sink {
         HudStack hudStack = value instanceof HudCanvas ? new HudStack() : null; // one per frame
         for (Listener l : ls) {
             try {
-                l.callback().accept(hudStack == null ? value : new StackedHud((HudCanvas) value, hudStack, l.modId()));
+                l.callback().accept(hudStack == null ? value : new StackedHud((HudCanvas) value, hudStack, l.modId(), hudTextures));
             } catch (Throwable t) {
                 ModFailures.report(l.modId(), event, t);
             } finally {

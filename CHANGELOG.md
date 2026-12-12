@@ -36,6 +36,18 @@
   with a readable `file: $.json.path: message` line while the rest load. The agent gained a small strict JSON reader
   (no dependency). Format: [docs/data-mods.md](docs/data-mods.md); example `examples/data-mod-hello`, proven on the
   real server by `scripts/run-test-server.sh`.
+- **Minimap core: `Client.world()`, `HudCanvas.image`, server feature policies.** Everything a client minimap mod
+  needs, with no new bytecode hook. `Client.world()` is a read-only view (position, yaw, dimension and
+  `topColor(x, z)`, the surface map colour of loaded chunks within 256 blocks; no caves, underground or entities, so no
+  X-ray). `HudCanvas.image(argb, w, h, x, y, scale)` draws a pixel array through a budgeted dynamic texture (at most
+  256x256, 4 slots per mod, uploaded only when the pixels change). A server can set feature policies
+  (`Network.setFeaturePolicy("minimap", "off")` or `config/arbor-policies.properties`), which Arbor clients read with
+  `Client.serverPolicy("minimap")`; a client mod should obey the policy and tell the player why a feature is off. The
+  policies ride on the existing `arbor/caps` reply, so old clients and servers ignore them. The new interface methods are
+  defaults that throw `UnsupportedOperationException("... needs Arbor 0.7.0 or later")` on an older Arbor. The example
+  client mod draws a 32x32 corner map (key `N` asks the example server mod to flip the policy). Proven by `ModRobustnessTest`
+  rows and `check.sh` on a real client (`scripts/client-steps-minimap.sh`, screenshot `docs/media/ui-minimap-core.png`).
+
 - **Server screens, step 1 (U3a): wire codec and capability negotiation.** Internal groundwork, no screens open yet
   and no public API change. The agent gained a bounded binary codec for the server-driven screen messages (open,
   update, replace, close, and the click/change/submit/close events) with hard limits checked while reading (size,

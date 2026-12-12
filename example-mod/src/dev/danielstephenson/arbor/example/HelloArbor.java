@@ -211,6 +211,16 @@ public final class HelloArbor implements ArborMod {
             boolean sent = context.network().sendToPlayer(p, "hello/pong", "pong for " + p.name() + " (server tick " + context.server().tickCount() + ")");
             log.info("pong sent to " + p.name() + ": " + sent);
         });
+        // Feature policy for the client minimap mod: off|surface (config minimap-policy, default surface); the
+        // client key N flips it, which re-sends the policy to every Arbor player.
+        String[] minimap = {context.config().get("minimap-policy", "surface")};
+        context.network().setFeaturePolicy("minimap", minimap[0]);
+        log.info("minimap policy set to " + minimap[0]);
+        context.network().onMessageFromPlayer("hello/minimap", (p, msg) -> {
+            minimap[0] = minimap[0].equals("off") ? "surface" : "off";
+            context.network().setFeaturePolicy("minimap", minimap[0]);
+            log.info("minimap policy flipped to " + minimap[0] + " by " + p.name());
+        });
         // A virtual item (design A0): an emerald with a name, a pack model and lore; nothing is registered,
         // so a vanilla client holds it and the world stays valid without this mod. /ruby [player] [count].
         ItemHandle ruby = context.content().item("hello-arbor:ruby", ItemSpec.stand("minecraft:emerald")

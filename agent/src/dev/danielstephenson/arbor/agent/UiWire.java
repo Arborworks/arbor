@@ -159,7 +159,7 @@ final class UiWire {
 
     /** The highest {@code ui} version in a capability string ({@code "ui=1,other=3"}), 0 when absent or unreadable. */
     static int parseUiVersion(String caps) {
-        if (caps == null || caps.length() > 256) {
+        if (caps == null || caps.length() > FeaturePolicies.MAX_CAPS_BYTES) {
             return 0;
         }
         for (String part : caps.split(",")) {

@@ -4,7 +4,7 @@
 # Mouse coordinates are for the harness window (Xvfb 1024x640, game window 854x480 at 85,80, GUI scale 2).
 client_click() { xdotool mousemove "$1" "$2"; sleep 0.5; xdotool click 1; }
 
-wait_client 'registered 7 mod key' 30
+wait_client 'registered 8 mod key' 30
 client_key u
 wait_client 'key ui-demo pressed' 20
 sleep 2

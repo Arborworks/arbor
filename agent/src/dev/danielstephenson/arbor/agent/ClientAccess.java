@@ -20,6 +20,7 @@ final class ClientAccess {
     private final LongSupplier ticks;
     private final ClientScreens screens;
     private volatile java.util.function.Supplier<ModScreen> modsScreen;
+    private volatile java.util.function.Function<String, java.util.Optional<String>> policies = k -> java.util.Optional.empty();
 
     ClientAccess(LongSupplier ticks, ClientScreens screens) {
         this.ticks = ticks;
@@ -37,6 +38,11 @@ final class ClientAccess {
     /** The Mods screen builder (set once by the event bus). */
     void modsScreen(java.util.function.Supplier<ModScreen> modsScreen) {
         this.modsScreen = modsScreen;
+    }
+
+    /** Where the server's feature policies come from (set once by the event bus). */
+    void policies(java.util.function.Function<String, java.util.Optional<String>> policies) {
+        this.policies = policies;
     }
 
     ClientScreens screens() {
@@ -66,6 +72,13 @@ final class ClientAccess {
                     throw new IllegalArgumentException("screen is null");
                 }
                 return screens.ui().open(minecraft(), screen, ClientAccess.this::client, ClientAccess.this::onClientThread);
+            }
+            @Override public java.util.Optional<dev.danielstephenson.arbor.api.ClientWorld> world() {
+                return java.util.Optional.ofNullable(ClientWorldView.of(minecraft()));
+            }
+            @Override public java.util.Optional<String> serverPolicy(String key) {
+                FeaturePolicies.checkKey(key);
+                return policies.apply(key);
             }
             @Override public void openModsScreen() { openScreen(modsScreen.get()); }
             @Override public void closeScreen() { onClientThread(() -> screens.close(minecraft())); }

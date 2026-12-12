@@ -36,4 +36,30 @@ public interface Client {
      * screen), or to the game when there was none.
      */
     void closeScreen();
+
+    /**
+     * A read-only view of the world the player is in, or empty on the title screen or while joining. See
+     * {@link ClientWorld} for what it does and does not show. A mod that shows this to the player should first
+     * ask {@link #serverPolicy} whether the server allows it.
+     *
+     * @throws UnsupportedOperationException on a loader older than Arbor 0.7.0
+     */
+    default java.util.Optional<ClientWorld> world() {
+        throw new UnsupportedOperationException("Client.world() needs Arbor 0.7.0 or later");
+    }
+
+    /**
+     * What the server said about a feature (see {@link Network#setFeaturePolicy}), e.g. {@code serverPolicy("minimap")}
+     * is {@code "off"} or {@code "surface"}. Empty when the server did not say: it is vanilla, it runs an Arbor
+     * without policies, it has no policy for that key, or the client is not connected. A mod that has a policy key
+     * should obey it: when the value turns the feature off (or to a level the mod does not have), stop doing it and
+     * tell the player that the server turned it off, so it does not look like a bug. The value can change while the
+     * player is connected, so ask again each time (it is cheap). Keys and values are lower-case
+     * {@code [a-z0-9_.-]}, at most 24 characters.
+     *
+     * @throws UnsupportedOperationException on a loader older than Arbor 0.7.0
+     */
+    default java.util.Optional<String> serverPolicy(String key) {
+        throw new UnsupportedOperationException("Client.serverPolicy(String) needs Arbor 0.7.0 or later");
+    }
 }

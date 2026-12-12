@@ -42,7 +42,9 @@ final class Networking {
     /**
      * Capabilities, after the hello (kept apart so an old peer, which reads the hello as a mod id list, is not
      * confused): the client sends {@code ui=<highest version>} once the server's hello arrived, the server answers
-     * with the version both speak ({@code ui=0}: none). An old peer ignores the channel.
+     * with the version both speak ({@code ui=0}: none) and the server's feature policies ({@code p.minimap=off}, see
+     * {@link FeaturePolicies}); the server sends the full set again whenever a policy changes. An old peer ignores
+     * the channel or the entries it does not know.
      */
     static final String CAPS = "arbor/caps";
     /** The registered item ids (sorted, comma separated), sent by the server on join and answered by the client. */
@@ -83,6 +85,12 @@ final class Networking {
     /** Client side: the server screen wire version agreed with the server (0: none). */
     private volatile int serverUiVersion;
     private volatile List<String> serverMods = List.of();
+    /** Server side: the feature policies sent to Arbor clients; the game handle of each Arbor player to resend to. */
+    private final FeaturePolicies policies = new FeaturePolicies();
+    private final Map<UUID, Object> arborHandles = new ConcurrentHashMap<>();
+    private volatile boolean policyFileRead;
+    /** Client side: the policies of the server we are connected to. */
+    private volatile Map<String, String> serverPolicies = Map.of();
 
     Networking(Supplier<Object> gameServer, Supplier<Object> gameClient, Supplier<List<String>> mods) {
         this.gameServer = gameServer;
@@ -279,6 +287,7 @@ final class Networking {
             registryOk.remove(GameAccess.uuid(player));
             arborPlayers.remove(GameAccess.uuid(player));
             uiVersions.remove(GameAccess.uuid(player));
+            arborHandles.remove(GameAccess.uuid(player));
         } catch (RuntimeException e) {
             // not a real player (tests); nothing to forget
         }
@@ -288,6 +297,7 @@ final class Networking {
     void clientDisconnected() {
         serverHasArbor = false;
         serverUiVersion = 0;
+        serverPolicies = Map.of();
         serverMods = List.of();
     }
 
@@ -304,6 +314,48 @@ final class Networking {
     /** Server side: the server-screen wire version agreed with this player (0: none, e.g. vanilla or old Arbor client). */
     int uiVersion(Player player) {
         return uiVersions.getOrDefault(player.uuid(), 0);
+    }
+
+    /** Client side: the server's policy for {@code key}, empty when it said nothing. */
+    java.util.Optional<String> serverPolicy(String key) {
+        return java.util.Optional.ofNullable(serverPolicies.get(key));
+    }
+
+    /** Server side: sets a feature policy and sends the new set to every Arbor player. */
+    void setPolicy(String key, String value) {
+        readPolicyFile();
+        policies.set(key, value);
+        ModLoader.log("network: feature policy " + key + "=" + value);
+        policiesChanged();
+    }
+
+    void clearPolicy(String key) {
+        readPolicyFile();
+        policies.clear(key);
+        ModLoader.log("network: feature policy " + key + " cleared");
+        policiesChanged();
+    }
+
+    private void policiesChanged() {
+        arborHandles.forEach((id, handle) -> {
+            Integer ui = uiVersions.get(id);
+            if (ui != null) { // answered the caps already; the others get the set with their answer
+                sendCaps(handle, ui);
+            }
+        });
+    }
+
+    private void sendCaps(Object player, int ui) {
+        send(player, CAPS, FeaturePolicies.encode(ui, policies.snapshot()).getBytes(StandardCharsets.UTF_8), false);
+    }
+
+    /** {@code config/arbor-policies.properties} in the server folder, read once, before the first policy is used. */
+    private synchronized void readPolicyFile() {
+        if (!policyFileRead) {
+            policyFileRead = true;
+            policies.load(java.nio.file.Path.of("config", "arbor-policies.properties"),
+                    msg -> ModLoader.log("network: policy file: " + msg));
+        }
     }
 
     /** Client side: the server-screen wire version agreed with the server (0: none). */
@@ -333,6 +385,7 @@ final class Networking {
         }
         if (channel.equals(HELLO)) {
             if (arborPlayers.add(p.uuid())) {
+                arborHandles.put(p.uuid(), player);
                 ModLoader.log("network: " + p.name() + " runs Arbor (client mods: " + new String(data, StandardCharsets.UTF_8) + ")");
                 playerReady.forEach(l -> safely("player ready", () -> l.accept(p)));
             }
@@ -341,9 +394,10 @@ final class Networking {
         if (channel.equals(CAPS)) {
             if (arborPlayers.contains(p.uuid())) { // only after the hello
                 int agreed = UiWire.negotiate(UiWireLimits.VERSION, UiWire.parseUiVersion(
-                        data.length > 256 ? "" : new String(data, StandardCharsets.UTF_8)));
+                        data.length > FeaturePolicies.MAX_CAPS_BYTES ? "" : new String(data, StandardCharsets.UTF_8)));
+                readPolicyFile();
                 uiVersions.put(p.uuid(), agreed);
-                send(player, CAPS, ("ui=" + agreed).getBytes(StandardCharsets.UTF_8), false);
+                sendCaps(player, agreed);
                 ModLoader.log("network: " + p.name() + " server screens: " + (agreed == 0 ? "not supported" : "wire version " + agreed));
             }
             return;
@@ -380,8 +434,13 @@ final class Networking {
         }
         if (channel.equals(CAPS)) {
             if (serverHasArbor) { // only after the server's hello
-                serverUiVersion = UiWire.negotiate(UiWireLimits.VERSION,
-                        UiWire.parseUiVersion(data.length > 256 ? "" : new String(data, StandardCharsets.UTF_8)));
+                String caps = data.length > FeaturePolicies.MAX_CAPS_BYTES ? "" : new String(data, StandardCharsets.UTF_8);
+                serverUiVersion = UiWire.negotiate(UiWireLimits.VERSION, UiWire.parseUiVersion(caps));
+                Map<String, String> told = FeaturePolicies.parse(caps);
+                if (!told.equals(serverPolicies)) {
+                    ModLoader.log("network: server feature policies: " + (told.isEmpty() ? "none" : told));
+                }
+                serverPolicies = Map.copyOf(told);
                 ModLoader.log("network: server screens with this server: " + (serverUiVersion == 0 ? "not supported" : "wire version " + serverUiVersion));
             }
             return;
@@ -541,6 +600,8 @@ final class Networking {
                 });
             }
             @Override public boolean serverHasArbor() { return serverHasArbor; }
+            @Override public void setFeaturePolicy(String key, String value) { net.setPolicy(key, value); }
+            @Override public void clearFeaturePolicy(String key) { net.clearPolicy(key); }
             @Override public boolean sendToServer(String channel, byte[] data) {
                 checkChannel(channel);
                 return net.sendToServer(channel, data);
