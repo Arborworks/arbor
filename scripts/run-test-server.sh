@@ -329,6 +329,27 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   wait_for 'ArborBot interacts with minecraft:pig ' 60
   echo "damage @e[tag=arbortest,limit=1] 100 minecraft:player_attack by ArborBot" >&3
   wait_for 'entity died: minecraft:pig .*killer ArborBot, minecraft:player_attack' 60
+  # Cancellable entity interaction: the bot right-clicks a pig holding a name tag. The mod refuses the pig
+  # tagged arbor_hands_off (it stays unnamed) and allows the other (the game names it).
+  echo "item replace entity ArborBot weapon.mainhand with minecraft:name_tag[custom_name=Fido]" >&3
+  for who in arbor_hands_off arbor_free; do
+    pigs=$(grep -c 'added (pig)' bot4.log || true)
+    echo "execute at ArborBot run summon minecraft:pig ~1 ~ ~ {Tags:[\"$who\"]}" >&3
+    for _ in $(seq 1 60); do [ "$(grep -c 'added (pig)' bot4.log || true)" -gt "$pigs" ] && break; sleep 1; done
+    sleep 1
+    cue interact
+  done
+  wait_for 'refused ArborBot interacting with minecraft:pig .* with minecraft:name_tag [(]MAIN_HAND[)]' 60
+  wait_for 'allowed ArborBot interacting with minecraft:pig .* with minecraft:name_tag [(]MAIN_HAND[)]' 60
+  sleep 1
+  echo "execute unless entity @e[tag=arbor_hands_off,name=Fido] run say ENTITY_REFUSED_UNNAMED" >&3
+  echo "execute if entity @e[tag=arbor_free,name=Fido] run say ENTITY_ALLOWED_NAMED" >&3
+  wait_for 'ENTITY_REFUSED_UNNAMED' 60
+  wait_for 'ENTITY_ALLOWED_NAMED' 60
+  echo "proof: a cancelled entity interaction left the pig unnamed, the allowed one named it (onBeforeEntityInteract)"
+  echo "kill @e[tag=arbor_hands_off]" >&3
+  echo "kill @e[tag=arbor_free]" >&3
+  echo "clear ArborBot" >&3
   # Server reach: refusable block interaction, areas from the throttled move check, boss bar and sidebar.
   # Blocks next to the bot (the bot clicks the top face; interaction range is 4.5 blocks): a lever (allowed),
   # an oak trapdoor (the test config refuses it) and an acacia trapdoor (allowed, a control for the refused one).

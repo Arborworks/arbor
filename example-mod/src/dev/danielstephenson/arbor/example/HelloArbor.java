@@ -343,6 +343,16 @@ public final class HelloArbor implements ArborMod {
                 log.info(e.player().name() + " interacts with " + what);
             }
         });
+        // A refusable entity click: a tag marks what this mod protects (the shape a claims mod or a taming mod uses)
+        events.onBeforeEntityInteract(e -> {
+            String what = e.target().typeId() + " " + e.target().uuid() + " with " + e.item().id() + " (" + e.hand() + ")";
+            if (e.target().hasTag("arbor_hands_off")) {
+                e.cancel();
+                log.info("refused " + e.player().name() + " interacting with " + what);
+            } else {
+                log.info("allowed " + e.player().name() + " interacting with " + what);
+            }
+        });
         String denyContainer = context.config().get("deny-container-title", "");
         events.onBeforeContainerOpen(e -> {
             if (!denyContainer.isEmpty() && e.title().equals(denyContainer)) {

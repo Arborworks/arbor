@@ -109,6 +109,8 @@ public record HookPoint(String owner, String method, String descriptor, At at, S
     public static final String BEFORE_ITEM_USE = "before_item_use";
     /** A player interacts with an entity. */
     public static final String ENTITY_INTERACT = "entity_interact";
+    /** Cancellable: a player right-clicks an entity ({@code Player.interactOn}), before the entity or the item reacts. */
+    public static final String BEFORE_ENTITY_INTERACT = "before_entity_interact";
     /** Cancellable: a player right-clicks a block ({@code useItemOn}), before anything is used or placed. */
     public static final String BEFORE_BLOCK_INTERACT = "before_block_interact";
     /** Cancellable: a player is about to open a menu ({@code ServerPlayer.openMenu}). */
@@ -298,6 +300,13 @@ public record HookPoint(String owner, String method, String descriptor, At at, S
             new HookPoint("net/minecraft/world/entity/player/Player", "interactOn",
                     "(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/InteractionHand;Lnet/minecraft/world/phys/Vec3;)"
                             + "Lnet/minecraft/world/InteractionResult;", At.ENTRY, ENTITY_INTERACT, 0, 1),
+            // Player.interactOn(Entity=1, InteractionHand=2, Vec3): the same method, refusable. this = the player,
+            // the extra is Object[] {entity, hand}; cancel = InteractionResult.FAIL (nothing happened)
+            new HookPoint("net/minecraft/world/entity/player/Player", "interactOn",
+                    "(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/InteractionHand;Lnet/minecraft/world/phys/Vec3;)"
+                            + "Lnet/minecraft/world/InteractionResult;",
+                    At.CANCEL_ENTRY_SLOTS, BEFORE_ENTITY_INTERACT, 0, NONE,
+                    "1,2;net/minecraft/world/InteractionResult.FAIL:Lnet/minecraft/world/InteractionResult$Fail;"),
             // useItemOn(ServerPlayer=1, Level=2, ItemStack=3, InteractionHand=4, BlockHitResult=5): the same
             // method as block_use. Cancel = FAIL at entry, the value the game itself returns first when the
             // block's feature is disabled (before the block, the item or any other check ran).

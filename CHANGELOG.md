@@ -15,6 +15,14 @@
   `setInvulnerable(boolean)` and scoreboard tags (`tags()`, `addTag`, `removeTag`, `hasTag`). `Server.entity(UUID)`,
   `Server.entitiesNear(Location, radius)` and `Server.spawn(typeId, Location)` return them; all three are default methods
   (empty), so existing `Server` implementations still compile. `check.sh` proves each on a real server.
+- **Cancellable entity interact (A3):** `Events.onBeforeEntityInteract(Consumer<EntityInteractEvent>)` fires when a player
+  right-clicks an entity (`Player.interactOn`), before the entity or the held item reacts. `EntityInteractEvent` gives
+  `player()`, `target()` (an `EntityHandle`), `hand()` and `item()`; `cancel()` makes the game answer "nothing happened"
+  (no milking, shearing, saddling, name tags, trading or item-frame rotation). The method is a default no-op, so existing
+  `Events` implementations still compile. `onEntityInteract` (observe only) is unchanged and still fires first.
+  `ItemUseEvent.target()` was not added: an item used on an entity never reaches `ServerPlayerGameMode.useItem` (the game
+  handles it in `interactOn`), so `onBeforeItemUse` cannot know an entity; use `onBeforeEntityInteract`. `check.sh`
+  proves a cancelled and an allowed name-tag click on a real server.
 
 ## 0.4.0 (2026-12-11)
 

@@ -17,6 +17,7 @@ import dev.danielstephenson.arbor.api.Events;
 import dev.danielstephenson.arbor.api.DamageEvent;
 import dev.danielstephenson.arbor.api.EntityDeath;
 import dev.danielstephenson.arbor.api.EntityInteract;
+import dev.danielstephenson.arbor.api.EntityInteractEvent;
 import dev.danielstephenson.arbor.api.HudCanvas;
 import dev.danielstephenson.arbor.api.KeyBinding;
 import dev.danielstephenson.arbor.api.ItemUseEvent;
@@ -90,6 +91,7 @@ final class EventBus implements ArborBridge.Sink {
         converters.put(HookPoint.ENTITY_DEATH, Facades::entityDeath);
         converters.put(HookPoint.BEFORE_ITEM_USE, Facades::beforeItemUse);
         converters.put(HookPoint.ENTITY_INTERACT, Facades::entityInteract);
+        converters.put(HookPoint.BEFORE_ENTITY_INTERACT, Facades::beforeEntityInteract);
         converters.put(HookPoint.BEFORE_BLOCK_INTERACT, Facades::beforeBlockInteract);
         converters.put(HookPoint.PLAYER_MOVED, (a, b) -> b);
         converters.put(HookPoint.BEFORE_CONTAINER_OPEN, Facades::beforeContainerOpen);
@@ -151,6 +153,9 @@ final class EventBus implements ArborBridge.Sink {
             @Override public void onEntityDeath(Consumer<EntityDeath> l) { add(HookPoint.ENTITY_DEATH, modId, l); }
             @Override public void onBeforeItemUse(Consumer<ItemUseEvent> l) { add(HookPoint.BEFORE_ITEM_USE, modId, l); }
             @Override public void onEntityInteract(Consumer<EntityInteract> l) { add(HookPoint.ENTITY_INTERACT, modId, l); }
+            @Override public void onBeforeEntityInteract(Consumer<EntityInteractEvent> l) {
+                add(HookPoint.BEFORE_ENTITY_INTERACT, modId, l);
+            }
             @Override public void onBeforeBlockInteract(Consumer<BlockInteractEvent> l) {
                 add(HookPoint.BEFORE_BLOCK_INTERACT, modId, l);
             }
