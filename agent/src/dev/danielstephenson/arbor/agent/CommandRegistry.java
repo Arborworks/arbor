@@ -247,7 +247,7 @@ final class CommandRegistry {
 
     /** Called with the game's Commands object; adds every registered command to its dispatcher. */
     void install(Object gameCommands) {
-        if (commands.isEmpty()) {
+        if (commands.isEmpty() && aliases.isEmpty()) {
             return;
         }
         try {
@@ -259,11 +259,16 @@ final class CommandRegistry {
                 registered.put(e.getKey(), register.invoke(dispatcher, tree(g, e.getKey(), e.getValue())));
             }
             int aliased = 0;
+            Object root = dispatcher.getClass().getMethod("getRoot").invoke(dispatcher);
             for (Alias a : aliases) {
+                if (!registered.containsKey(a.alias()) && g.child.invoke(root, a.alias()) != null) {
+                    // A game command of that name: registering would merge into (and change) the game's node.
+                    ModLoader.log("mod " + a.modId() + ": alias /" + a.alias() + " is a game command, ignored");
+                    continue;
+                }
                 Object target = registered.get(a.target());
                 if (target == null) {
-                    target = dispatcher.getClass().getMethod("getRoot").invoke(dispatcher);
-                    target = g.child.invoke(target, a.target()); // a game or other command: alias it too
+                    target = g.child.invoke(root, a.target()); // a game or other command: alias it too
                 }
                 if (target == null) {
                     ModLoader.log("mod " + a.modId() + ": alias /" + a.alias() + " of unknown command /" + a.target() + ", ignored");
