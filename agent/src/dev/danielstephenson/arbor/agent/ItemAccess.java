@@ -62,8 +62,64 @@ final class ItemAccess {
             if (spec.maxStack() > 0) {
                 Reflect.call(stack, "set", components.getField("MAX_STACK_SIZE").get(null), spec.maxStack());
             }
+            for (String[] c : foodComponents(spec)) {
+                Object type = components.getField(c[0]).get(null);
+                Reflect.call(stack, "set", type, parse(gameObject, type, c[1]));
+            }
             return stack;
         });
+    }
+
+    /**
+     * The food and profile components of a spec, as {@code {DataComponents field, JSON}} pairs. They are decoded
+     * with the game's own codecs ({@link #parse}), so the stack carries exactly what a data pack would give it.
+     * Every id and the texture were checked by the spec's constructors, so no value needs escaping.
+     */
+    static List<String[]> foodComponents(ItemSpec spec) {
+        List<String[]> out = new ArrayList<>();
+        ItemSpec.Food food = spec.food();
+        if (food != null) {
+            out.add(new String[] {"FOOD", "{\"nutrition\":" + food.nutrition() + ",\"saturation\":" + food.saturation()
+                    + ",\"can_always_eat\":" + food.alwaysEdible() + "}"});
+            StringBuilder consumable = new StringBuilder("{\"consume_seconds\":").append(food.seconds())
+                    .append(",\"animation\":\"").append(food.drink() ? "drink" : "eat").append('"');
+            if (food.drink()) {
+                consumable.append(",\"sound\":\"minecraft:entity.generic.drink\",\"has_consume_particles\":false");
+            }
+            if (!food.effects().isEmpty()) {
+                consumable.append(",\"on_consume_effects\":[");
+                for (int i = 0; i < food.effects().size(); i++) {
+                    ItemSpec.Effect e = food.effects().get(i);
+                    consumable.append(i == 0 ? "" : ",").append("{\"type\":\"minecraft:apply_effects\",\"effects\":[{\"id\":\"")
+                            .append(e.id()).append("\",\"duration\":").append(e.seconds() * 20L).append(",\"amplifier\":")
+                            .append(e.amplifier()).append("}],\"probability\":").append(e.chance()).append('}');
+                }
+                consumable.append(']');
+            }
+            out.add(new String[] {"CONSUMABLE", consumable.append('}').toString()});
+            if (food.remainder() != null) {
+                out.add(new String[] {"USE_REMAINDER", "{\"id\":\"" + food.remainder() + "\"}"});
+            }
+        }
+        if (spec.profileTexture() != null) {
+            out.add(new String[] {"PROFILE", "{\"properties\":[{\"name\":\"textures\",\"value\":\"" + spec.profileTexture() + "\"}]}"});
+        }
+        return out;
+    }
+
+    /** {@code type.codec().parse(RegistryOps over JsonOps, json).getOrThrow()}; a bad value says which component. */
+    private static Object parse(Object gameObject, Object type, String json) throws ReflectiveOperationException {
+        Object level = Reflect.call(gameObject, "level");
+        Object jsonOps = Reflect.gameClass(gameObject, "com.mojang.serialization.JsonOps").getField("INSTANCE").get(null);
+        Object ops = Reflect.call(Reflect.call(level, "registryAccess"), "createSerializationContext", jsonOps);
+        Object element = Reflect.call(Reflect.gameClass(gameObject, "com.google.gson.JsonParser"), "parseString", json);
+        Object result = Reflect.call(Reflect.call(type, "codec"), "parse", ops, element);
+        Object error = Reflect.call(result, "error");
+        if ((Boolean) Reflect.call(error, "isPresent")) {
+            throw new IllegalArgumentException("component " + type + " " + json + ": "
+                    + Reflect.call(Reflect.call(error, "get"), "message"));
+        }
+        return Reflect.call(Reflect.call(result, "result"), "get");
     }
 
     /** Puts the stack in the player's inventory; what does not fit is dropped (the game's own method). */

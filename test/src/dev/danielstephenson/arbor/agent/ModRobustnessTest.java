@@ -1,5 +1,6 @@
 package dev.danielstephenson.arbor.agent;
 
+import dev.danielstephenson.arbor.api.ItemSpec;
 import dev.danielstephenson.arbor.api.ModContext;
 import dev.danielstephenson.arbor.api.ModInfo;
 import dev.danielstephenson.arbor.api.ModLogger;
@@ -40,6 +41,7 @@ public final class ModRobustnessTest {
         resolver();
         services();
         data();
+        food();
         realJars(testMods);
         generatedJars();
         System.out.println("ModRobustnessTest: PASS");
@@ -322,6 +324,55 @@ public final class ModRobustnessTest {
             if (descriptor != null) {
                 put(out, ModDescriptor.FILE, descriptor.getBytes());
             }
+        }
+    }
+
+    /** A6: food specs are checked, and become exactly the vanilla component JSON the game's codecs decode. */
+    private static void food() {
+        ItemSpec plain = ItemSpec.stand("minecraft:paper").name("Pie");
+        check(plain.food() == null && plain.profileTexture() == null && ItemAccess.foodComponents(plain).isEmpty(),
+                "no food, no food components");
+        check(new ItemSpec("minecraft:paper", "Pie", null, null, List.of(), 0).equals(plain), "the 0.5 constructor still works");
+        ItemSpec pie = plain.food(6, 4.5f).alwaysEdible().eatSeconds(2).useRemainder("minecraft:bowl")
+                .consumeEffect("minecraft:speed", 30, 0).consumeEffect("minecraft:luck", 5, 1, 0.5f)
+                .model("minecraft:player_head").profileTexture("dGV4dHVyZQ==");
+        List<String> json = new ArrayList<>();
+        for (String[] c : ItemAccess.foodComponents(pie)) {
+            json.add(c[0] + "=" + c[1]);
+        }
+        check(json.equals(List.of(
+                "FOOD={\"nutrition\":6,\"saturation\":4.5,\"can_always_eat\":true}",
+                "CONSUMABLE={\"consume_seconds\":2.0,\"animation\":\"eat\",\"on_consume_effects\":["
+                        + "{\"type\":\"minecraft:apply_effects\",\"effects\":[{\"id\":\"minecraft:speed\",\"duration\":600,\"amplifier\":0}],\"probability\":1.0},"
+                        + "{\"type\":\"minecraft:apply_effects\",\"effects\":[{\"id\":\"minecraft:luck\",\"duration\":100,\"amplifier\":1}],\"probability\":0.5}]}",
+                "USE_REMAINDER={\"id\":\"minecraft:bowl\"}",
+                "PROFILE={\"properties\":[{\"name\":\"textures\",\"value\":\"dGV4dHVyZQ==\"}]}")), "food component JSON: " + json);
+        String drink = ItemAccess.foodComponents(plain.food(0, 0).drink()).get(1)[1];
+        check(drink.contains("\"animation\":\"drink\"") && drink.contains("entity.generic.drink"), "drink: " + drink);
+        check(pie.food().effects().size() == 2 && plain.food(1, 1).food().seconds() == ItemSpec.Food.DEFAULT_SECONDS, "defaults");
+        String[][] bad = {{"needs food first"}, {"nutrition"}, {"saturation"}, {"seconds"}, {"remainder"}, {"effect id"},
+                {"effect seconds"}, {"amplifier"}, {"chance"}, {"texture"}, {"infinite saturation"}};
+        List<Runnable> attempts = List.of(
+                () -> plain.alwaysEdible(),
+                () -> plain.food(-1, 0),
+                () -> plain.food(1, -1),
+                () -> plain.food(1, 1).eatSeconds(0),
+                () -> plain.food(1, 1).useRemainder("Bowl"),
+                () -> plain.food(1, 1).consumeEffect("speed\"", 1, 0),
+                () -> plain.food(1, 1).consumeEffect("minecraft:speed", 0, 0),
+                () -> plain.food(1, 1).consumeEffect("minecraft:speed", 1, 256),
+                () -> plain.food(1, 1).consumeEffect("minecraft:speed", 1, 0, 1.5f),
+                () -> plain.profileTexture("not\"base64"),
+                () -> plain.food(1, Float.POSITIVE_INFINITY));
+        for (int i = 0; i < attempts.size(); i++) {
+            boolean refused;
+            try {
+                attempts.get(i).run();
+                refused = false;
+            } catch (IllegalArgumentException | IllegalStateException e) {
+                refused = true;
+            }
+            check(refused, "bad food spec refused: " + bad[i][0]);
         }
     }
 
