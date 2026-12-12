@@ -1,5 +1,8 @@
-# check.sh's client steps: keys, chat, action bar, mod screens and rebinding, the UI tree demo, then the Mods screen,
+# check.sh's client steps: keys, chat, action bar, mod screens and rebinding, the UI tree demo and widgets, then the Mods screen,
 # HUD anchors and join/leave events (which ends by disconnecting to the title screen).
 source "$REPO/scripts/client-steps-keys-screens.sh"
 source "$REPO/scripts/client-steps-ui-layout.sh"
+source "$REPO/scripts/client-steps-ui-list.sh"
+source "$REPO/scripts/client-steps-ui-slider.sh"
+source "$REPO/scripts/client-steps-ui-toggle-cycle.sh"
 source "$REPO/scripts/client-steps-mods-screen.sh"

@@ -414,6 +414,15 @@ then restores a rebound key from options.txt, and `save()` writes it back, with 
   with `LayoutSettings.alignHorizontallyCenter()`), `GridLayout` (`spacing`, `addChild(T, row, col)`), `FrameLayout`
   (`setMinDimensions`, `addChild`), `SpacerElement(int, int)`; widgets are `StringWidget`, `Button`, `EditBox`
   (`setHint`, `setResponder`, `setValue`, `setMaxLength`); a tree taller than the window goes in a `ScrollableLayout`.
+- UI tree widgets (U1b, docs/ui.md): `Checkbox.builder(Component, Font).selected(boolean).onValueChange(Checkbox.OnValueChange).build()`
+  (`onValueChange(Checkbox, boolean)`, a `Proxy`), `CycleButton.builder(Function, T).withValues(Collection).create(x, y, w, h, Component,
+  CycleButton.OnValueChange)` (`onValueChange(CycleButton, T)`), `ItemDisplayWidget(Minecraft, x, y, w, h, Component, ItemStack,
+  boolean, boolean)` with a stack from `BuiltInRegistries.ITEM.getValue(Identifier.tryParse(id))`, `AbstractWidget.active`
+  (a selected tab button is inactive) and `setMessage(Component)`. `AbstractSliderButton` is abstract (`updateMessage()`,
+  `applyValue()`, protected `value` and `setValue(double)`), so the agent generates `ArborSlider` beside it
+  (`SliderClassGenerator`): the constructor stores two `Consumer` fields before calling `super(x, y, w, h, Component,
+  double)`, `updateMessage()` and `applyValue()` call them, and `arborValue()`, `arborRaw(double)`, `arborSet(double)` give
+  reflection access to `value`/`setValue`. TransformCheck verifies the class against the client jar.
 - `Client.openScreen(ModScreen)`: `Gui.setScreen(Screen)` (what `Minecraft.setScreenAndShow` calls; `null`
   closes), `Gui.screen()` to know whether the current screen is a mod screen (`closeScreen` only closes those).
   `Screen` is abstract with a protected `Screen(Component)` constructor and an empty protected `init()`;

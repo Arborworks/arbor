@@ -7,14 +7,19 @@ import dev.danielstephenson.arbor.api.HudCanvas.Anchor;
 import dev.danielstephenson.arbor.api.ModContext;
 import dev.danielstephenson.arbor.api.ModLogger;
 import dev.danielstephenson.arbor.api.ModScreen;
+import dev.danielstephenson.arbor.api.ListItem;
+import dev.danielstephenson.arbor.api.Node;
+import dev.danielstephenson.arbor.api.Tab;
 import dev.danielstephenson.arbor.api.Ui;
 import dev.danielstephenson.arbor.api.UiScreen;
+import java.util.List;
 
 /**
  * The example client mod: logs when the client has loaded, at the title screen, every N ticks and on
  * stop; shows a line of text in the top-left corner of the in-game HUD; registers two keys (they appear
  * in Controls under "Hello Arbor"): one writes to the chat and the action bar, one opens a small screen
- * with text and buttons; a third key opens a declarative UI-tree screen (a row, a grid, a text field, buttons).
+ * with text and buttons; a third key opens a declarative UI-tree screen (a row, a grid, a text field, buttons); a fourth opens a
+ * second one with tabs, a list, item icons, a slider, a toggle and a cycle button.
  */
 public final class HelloArborClient implements ArborMod {
 
@@ -106,6 +111,11 @@ public final class HelloArborClient implements ArborMod {
                     log.info("key ui-demo pressed");
                     client.openScreen(uiDemo(log));
                 });
+        events.registerKey("ui-widgets", "Open the UI widgets demo", context.config().get("ui-widgets-key", "I"),
+                "Hello Arbor", client -> {
+                    log.info("key ui-widgets pressed");
+                    client.openScreen(uiWidgets(log));
+                });
     }
 
     /** A mod screen: a title, two lines of text and two buttons. */
@@ -146,6 +156,35 @@ public final class HelloArborClient implements ArborMod {
                     log.info("ui-demo: click hello name=" + state.text("name"));
                     client.showMessage("hello " + state.text("name") + " (from the UI tree demo)");
                 })
+                .onClick("close", (client, state) -> {
+                    log.info("ui-demo: click close");
+                    client.closeScreen();
+                })
+                .build();
+    }
+
+    /**
+     * The second UI demo: tabs (a shop with item icons and a list, a settings tab with a slider, a toggle and a
+     * cycle button); every event is logged as {@code ui-demo: ...}.
+     */
+    private static UiScreen uiWidgets(ModLogger log) {
+        Node shop = Ui.column(
+                Ui.row(Ui.itemIcon("minecraft:diamond", 1), Ui.itemIcon("minecraft:golden_apple", 3),
+                        Ui.itemIcon("minecraft:arbor_nonexistent", 1)),
+                Ui.list("rows", List.of(new ListItem("row1", "Wheat"), new ListItem("row2", "Iron ingot"),
+                        new ListItem("row3", "Emerald")), -1).width(150));
+        Node settings = Ui.column(
+                Ui.slider("qty", "Quantity", 0, 10, 1, 3).width(150),
+                Ui.toggle("flag", "Notify me", false),
+                Ui.cycle("mode", "Mode", List.of("Easy", "Normal", "Hard"), 1).width(150));
+        return UiScreen.builder("UI widgets demo")
+                .root(Ui.column(Ui.tabs("tabs", new Tab("shop", "Shop", shop), new Tab("settings", "Settings", settings)),
+                        Ui.spacer(0, 4), Ui.button("close", "Close").width(90)))
+                .onChange("tabs", (client, state) -> log.info("ui-demo: tab " + state.text("tabs")))
+                .onChange("rows", (client, state) -> log.info("ui-demo: select " + state.text("rows")))
+                .onChange("qty", (client, state) -> log.info("ui-demo: slider qty=" + state.text("qty")))
+                .onChange("flag", (client, state) -> log.info("ui-demo: toggle flag=" + state.flag("flag")))
+                .onChange("mode", (client, state) -> log.info("ui-demo: cycle mode=" + state.text("mode")))
                 .onClick("close", (client, state) -> {
                     log.info("ui-demo: click close");
                     client.closeScreen();

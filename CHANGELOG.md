@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **UI tree (U1b): slider, toggle, cycle, tabs, list, item icons.** `Ui.slider/toggle/cycle/list/tabs/itemIcon` (with
+  `Tab` and `ListItem`) join the declarative screens; `UiState` gains `flag`, `index`, `setNumber`, `setFlag`,
+  `setIndex`, and `onChange` works for every widget with an id. The agent builds `Checkbox`, `CycleButton`,
+  `ItemDisplayWidget` and a generated `AbstractSliderButton` subclass; tabs and lists are built from buttons. New
+  limits: 256 options or rows, 16 tabs, icon counts 1 to 99. Compatibility: all additions are default methods that
+  throw "needs Arbor 0.7.0 or later" on an older Arbor. The example client mod gains a `ui-widgets` key (I). `check.sh`
+  proves slider, toggle, cycle, tabs, list and icons on a real client (`scripts/client-steps-ui-*.sh`). See docs/ui.md.
 - **UI tree (U1a): `Client.openScreen(UiScreen)`.** Screens are described with `Ui.column/row/grid/frame/label/button/
   textField/spacer`; the agent builds real `LinearLayout`/`GridLayout`/`Button`/`EditBox` widgets from the tree, scrolls
   it when it does not fit, and checks limits (depth 12, 2000 nodes, unique ids). `UiState` reads field values;
