@@ -99,6 +99,8 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   wait_for '/hello run by ArborBot' 30
   wait_for 'ArborBot used block at' 30
   wait_for 'ArborBot broke block at' 30
+  wait_for 'ArborBot broke block at -\?[0-9]*, -[0-9]*, -\?[0-9]* in minecraft:overworld, chunk minecraft:overworld -\?[0-9]*, -\?[0-9]*$' 30
+  echo "proof: BlockEvent.dimension() and chunk() in the break log"
   wait_for '/hello run by ArborBot for Alex' 30
   wait_for 'kept block at .*-62.* ArborBot may not break it' 30
   wait_for 'dropped chat from ArborBot' 30
@@ -225,6 +227,8 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   wait_for 'ArborBot respawned at minecraft:overworld' 60
   # PlayerDeath.killer: the damage source's causing entity is a player (here the bot itself)
   echo "damage ArborBot 100 minecraft:player_attack by ArborBot" >&3
+  wait_for 'damage to ArborBot by attacker minecraft:player [0-9a-f-]*, direct minecraft:player [0-9a-f-]*$' 60
+  echo "proof: DamageEvent.attacker() and directAttacker() are the player for a player_attack hit"
   wait_for 'ArborBot died: .*(minecraft:player_attack), killer ArborBot' 60
   echo "proof: PlayerDeath.killer is empty for /kill and the player for a player's damage"
   sleep 1

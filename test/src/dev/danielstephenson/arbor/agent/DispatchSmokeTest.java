@@ -208,6 +208,14 @@ public final class DispatchSmokeTest {
             ArborBridge.fireIfTrue(false, HookPoint.BLOCK_BREAK, new FakeGameMode(), new FakeBlockPos()); // must not fire
             ArborBridge.fireIfTrue(true, HookPoint.BLOCK_BREAK, new FakeGameMode(), new FakeBlockPos());
             ArborBridge.fire(HookPoint.CHAT_MESSAGE, new FakeListener(), new FakeChat());
+            // ChunkPos: floor division by 16, also for negative coordinates
+            check(new dev.danielstephenson.arbor.api.BlockPos(-1, 64, -16).chunk("minecraft:overworld")
+                    .equals(new dev.danielstephenson.arbor.api.ChunkPos("minecraft:overworld", -1, -1)), "block -1,-16 is chunk -1,-1");
+            check(new dev.danielstephenson.arbor.api.BlockPos(-17, 0, 15).chunk("minecraft:the_nether")
+                    .equals(new dev.danielstephenson.arbor.api.ChunkPos("minecraft:the_nether", -2, 0)), "block -17,15 is chunk -2,0");
+            check(new dev.danielstephenson.arbor.api.BlockPos(16, 0, 31).chunk("d").equals(new dev.danielstephenson.arbor.api.ChunkPos("d", 1, 1)), "block 16,31 is chunk 1,1");
+            check(new dev.danielstephenson.arbor.api.Location("d", -0.5, 70, -16.5, 0f, 0f).chunk()
+                    .equals(new dev.danielstephenson.arbor.api.ChunkPos("d", -1, -2)), "location -0.5,-16.5 is chunk -1,-2");
             // Cancellable events (the smoke config protects y <= -62 and blocks the word "forbidden")
             check(!ArborBridge.cancel(HookPoint.BEFORE_BLOCK_BREAK, new FakeGameMode(), new FakeBlockPos(-61)), "break allowed");
             check(ArborBridge.cancel(HookPoint.BEFORE_BLOCK_BREAK, new FakeGameMode(), new FakeBlockPos(-62)), "break cancelled");

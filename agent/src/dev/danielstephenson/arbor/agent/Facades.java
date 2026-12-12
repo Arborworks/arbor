@@ -104,7 +104,11 @@ final class Facades {
         EntityRef ref = entity(entity);
         String type = GameAccess.damageTypeId(parts[0]);
         float amount = (Float) parts[1];
+        Optional<EntityRef> attacker = Optional.ofNullable(entity(call(parts[0], "getEntity")));
+        Optional<EntityRef> direct = Optional.ofNullable(entity(call(parts[0], "getDirectEntity")));
         return new DamageEvent() {
+            @Override public Optional<EntityRef> attacker() { return attacker; }
+            @Override public Optional<EntityRef> directAttacker() { return direct; }
             private volatile boolean cancelled;
             @Override public EntityRef entity() { return ref; }
             @Override public float amount() { return amount; }
@@ -254,6 +258,7 @@ final class Facades {
             private volatile boolean cancelled;
             @Override public Player player() { return e.player(); }
             @Override public BlockPos pos() { return e.pos(); }
+            @Override public String dimension() { return e.dimension(); }
             @Override public void cancel() { cancelled = true; }
             @Override public boolean isCancelled() { return cancelled; }
         };
@@ -266,6 +271,7 @@ final class Facades {
             private volatile boolean cancelled;
             @Override public Player player() { return e.player(); }
             @Override public BlockPos pos() { return e.pos(); }
+            @Override public String dimension() { return e.dimension(); }
             @Override public void cancel() { cancelled = true; }
             @Override public boolean isCancelled() { return cancelled; }
         };
@@ -389,6 +395,7 @@ final class Facades {
         return new BlockEvent() {
             @Override public Player player() { return p; }
             @Override public BlockPos pos() { return pos; }
+            @Override public String dimension() { return p.location().dimension(); }
         };
     }
 

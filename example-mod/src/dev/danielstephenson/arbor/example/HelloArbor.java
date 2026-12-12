@@ -107,6 +107,10 @@ public final class HelloArbor implements ArborMod {
                 return;
             }
             String who = e.entity().player().orElseThrow().name();
+            if (e.attacker().isPresent() || e.directAttacker().isPresent()) {
+                log.info("damage to " + who + " by attacker " + e.attacker().map(Object::toString).orElse("none")
+                        + ", direct " + e.directAttacker().map(Object::toString).orElse("none"));
+            }
             if (e.damageType().equals("minecraft:generic") && e.amount() > maxGenericDamage) {
                 e.cancel();
                 log.info("cancelled " + e.amount() + " " + e.damageType() + " damage to " + who + " ("
@@ -131,7 +135,8 @@ public final class HelloArbor implements ArborMod {
         events.onServerStopping(server -> log.info("server stopping after " + server.tickCount() + " ticks"));
         if (logBlocks) {
             events.onBlockUse(e -> log.info(e.player().name() + " used block at " + e.pos()));
-            events.onBlockBreak(e -> log.info(e.player().name() + " broke block at " + e.pos()));
+            events.onBlockBreak(e -> log.info(e.player().name() + " broke block at " + e.pos()
+                    + " in " + e.dimension() + ", chunk " + e.chunk()));
         }
         events.onChat(msg -> log.info("chat from " + msg.player().name() + ": " + msg.text()));
         events.onBeforeBlockBreak(e -> {
