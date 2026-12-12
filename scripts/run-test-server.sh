@@ -709,6 +709,35 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   echo "deop ArborBot" >&3
   wait_for 'Made ArborBot no longer a server operator' 60
   echo "proof: at level 2 the admin literal is in the client's tree and runs"
+  # Permissions (A9): a node-gated command is refused for a level-0 bot, allowed by a properties override, refused by a deny
+  cue "cmd permtest"
+  sleep 2
+  ! grep -q 'perm test: ran by ArborBot' "$LOG" || { echo "permtest ran for a level-0 bot with no override" >&2; exit 1; }
+  echo "proof: /permtest (node hello-arbor.permtest, default level 2) is refused for a level-0 bot"
+  mkdir -p config
+  printf 'player.ArborBot = hello-arbor.permtest\nthis line is malformed\n' > config/arbor-permissions.properties
+  sleep 2
+  cue "cmd permtest"
+  wait_for 'perm test: ran by ArborBot' 60
+  grep -q 'arbor-permissions.properties line 2' "$LOG" || { echo "the malformed line was not logged" >&2; exit 1; }
+  echo "proof: a properties override lets the level-0 bot run /permtest; the malformed line was logged and skipped"
+  cue "cmd permcheck"
+  wait_for 'perm check: ArborBot hello-arbor.permtest=true hello-arbor.open=true' 60
+  printf 'player.ArborBot = -hello-arbor.permtest\n' > config/arbor-permissions.properties
+  sleep 2
+  cue "cmd permtest"
+  sleep 2
+  [ "$(grep -c 'perm test: ran by ArborBot' "$LOG")" = 1 ] || { echo "the deny override did not refuse /permtest" >&2; exit 1; }
+  echo "proof: a deny override (-node) refuses it again without a restart"
+  # Rich text (A9): a Text with colour, a click event and a hover reaches the bot as a real component
+  cue "cmd richtest"
+  wait_for 'rich test: sent rich-test \[click me\] and \[docs\]' 60
+  for _ in $(seq 1 30); do grep -q 'chat component:.*run_command' bot4.log && break; sleep 1; done
+  expect 'chat component:.*"command": "/?hello Clicked"' bot4.log "the run_command click event in the chat component"
+  expect 'chat component:.*open_url' bot4.log "the open_url click event"
+  expect 'chat component:.*show_text' bot4.log "the hover event"
+  expect 'chat component:.*"bold": 1' bot4.log "bold"
+  echo "proof: Text with colour, bold, a run_command click and a hover arrived at the bot: $(grep -m1 'chat component:.*run_command' bot4.log | cut -c1-200)"
   # Round 4 hooks (dsh-link): advancement, world saved, server stats, empty server.
   echo "advancement grant ArborBot only minecraft:story/mine_stone" >&3
   wait_for 'ArborBot earned advancement minecraft:story/mine_stone (title "Stone Age")' 60

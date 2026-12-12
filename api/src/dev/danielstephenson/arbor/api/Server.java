@@ -29,6 +29,11 @@ public interface Server {
     /** A system line in every player's chat (and the server log). */
     void broadcast(String message);
 
+    /** Rich text to every player (and the console log as plain text). */
+    default void broadcast(Text message) {
+        throw new UnsupportedOperationException("broadcast(Text) needs Arbor 0.7.0 or later");
+    }
+
     /** The block id at a location ("minecraft:stone", "minecraft:air"), or empty if the dimension is unknown. */
     Optional<String> blockAt(Location location);
 

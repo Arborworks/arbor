@@ -575,6 +575,14 @@ final class EventBus implements ArborBridge.Sink {
             GameAccess.broadcast(s, message);
         }
 
+        @Override public void broadcast(dev.danielstephenson.arbor.api.Text text) {
+            Object s = gameServer;
+            if (s == null) {
+                throw new IllegalStateException("the server has not started yet");
+            }
+            GameAccess.broadcastComponent(s, GameText.component(s, text));
+        }
+
         @Override public ServerStats stats() { return ServerReach.stats(gameServer, startedNanos); }
         @Override public BossBar bossBar(String id) { return bossBars.bar(id); }
         @Override public Sidebar sidebar() { return sidebar; }

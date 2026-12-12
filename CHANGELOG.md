@@ -22,6 +22,21 @@
   are default methods that throw "needs Arbor 0.7.0 or later" on an older Arbor. Drawing is clipped to the canvas
   rectangle by the game's scissor (U2b below). The example client mod gains a `canvas-demo` key (V), its seventh;
   `check.sh` proves it on a real client (`scripts/client-steps-ui-canvas.sh`). See docs/ui.md.
+- **Permissions and rich text (A9).** `Player.hasPermission(node)` / `hasPermission(node, defaultLevel)` and
+  `CommandBuilder.permission(node, defaultLevel)` (also `CommandSender.hasPermission(node, level)`): a node defaults
+  from the operator level (an undeclared node needs level 2) and `config/arbor-permissions.properties` overrides it per
+  player name or uuid and per group (`player.Alice = shop.use, -shop.admin, mail.*`, `group.staff = ...`,
+  `group.staff.members = Bob, Carol`; `-` denies, a trailing `.*` is a wildcard, the group `default` holds everyone).
+  The file is re-read when it changes, so no restart; a missing file means defaults and a malformed line is logged and
+  skipped. A permissions mod replaces all of this by shipping a `PermissionProvider` through ServiceLoader. A command's
+  node is checked each time it runs; the command tree a client already holds is refreshed on rejoin. `Text` is a
+  builder (literal, colour name or `#rrggbb`, bold/italic/underline, click runCommand/suggestCommand/openUrl (http and
+  https only), hover text, append) that `Player.sendMessage(Text)`, `CommandSender.reply(Text)` and
+  `Server.broadcast(Text)` turn into the game's chat component by reflection (no game types in the API).
+  Compatibility: every new method is a default method that throws `UnsupportedOperationException("... needs Arbor 0.7.0
+  or later")` on an older agent. `check.sh` proves on a real server that a node-gated command is refused for a
+  level-0 bot, allowed after a properties override, refused again after a deny, and that a click/hover message reaches
+  the bot with its `run_command` event.
 - **UI tree (U1b): slider, toggle, cycle, tabs, list, item icons.** `Ui.slider/toggle/cycle/list/tabs/itemIcon` (with
   `Tab` and `ListItem`) join the declarative screens; `UiState` gains `flag`, `index`, `setNumber`, `setFlag`,
   `setIndex`, and `onChange` works for every widget with an id. The agent builds `Checkbox`, `CycleButton`,

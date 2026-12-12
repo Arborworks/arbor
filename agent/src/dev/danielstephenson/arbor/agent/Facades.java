@@ -59,6 +59,15 @@ final class Facades {
             @Override public void sendMessage(String message) { GameAccess.sendSystem(handle, message, false); }
             @Override public void sendActionBar(String message) { GameAccess.sendSystem(handle, message, true); }
             @Override public void sendTitle(String title, String subtitle) { GameAccess.sendTitle(handle, title, subtitle); }
+            @Override public void sendMessage(dev.danielstephenson.arbor.api.Text text) {
+                GameAccess.sendComponent(handle, GameText.component(handle, text));
+            }
+            @Override public boolean hasPermission(String node) {
+                return Permissions.checkPlayer(handle, node, Permissions.defaultLevel(node));
+            }
+            @Override public boolean hasPermission(String node, int defaultLevel) {
+                return Permissions.checkPlayer(handle, node, defaultLevel);
+            }
             @Override public int permissionLevel() { return GameAccess.permissionLevel(handle); }
             @Override public dev.danielstephenson.arbor.api.ItemView heldItem() {
                 return GameAccess.itemView(GameAccess.mainHandItem(handle));
