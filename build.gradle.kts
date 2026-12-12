@@ -8,7 +8,7 @@ subprojects {
     // Coordinates for mods in other repos: a composite build (includeBuild of an arbor checkout)
     // substitutes compileOnly("dev.danielstephenson.arbor:api") with this build's :api.
     group = "dev.danielstephenson.arbor"
-    version = "0.4.1-SNAPSHOT"
+    version = "0.5.0"
 
     extensions.configure<JavaPluginExtension> {
         sourceSets.named("main") {
