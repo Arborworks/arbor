@@ -147,6 +147,21 @@ The tree is literal -> each argument in order; every node from the last required
 `executes`, which is how optional arguments work. Brigadier's `then` builds the child at once, so
 the chain is built from the last node back.
 
+Subcommands, aliases and choices (A4) use the same calls plus `ArgumentBuilder.redirect(CommandNode)`,
+`CommandNode.getChild/getRequirement/getCommand`, `RequiredArgumentBuilder.suggests(SuggestionProvider)`,
+`SuggestionsBuilder.getRemainingLowerCase/suggest/buildFuture`, `LiteralMessage` and
+`SimpleCommandExceptionType.create()`. A subcommand is a literal child of the command's literal node (children are
+built first, since `then` builds at once) with its own `requires` for its permission level; the game leaves it out of the
+tree it sends to a player below the level, so tab completion shows only the literals that player may run. An alias is
+`literal(alias)` with the target's requirement and command copied onto it, plus `redirect(target)`: `/alias rest` parses
+`rest` against the target's children, and bare `/alias` runs the target's own handler (a redirect does not copy either).
+A `Choice` argument is `StringArgumentType.word()` with a `SuggestionProvider` (a `Proxy` over Brigadier's interface).
+The game did not register that provider by name, so `ClientboundCommandsPacket` writes `minecraft:ask_server` for it:
+the client asks on tab and the answer is the words starting with what was typed. The check against the set happens
+when the command runs, before the mod's handler: a word not in the set (case ignored; the listed spelling is passed on)
+throws a `CommandSyntaxException` that the game prints in red. It is not in the parser because a custom `ArgumentType`
+has no entry in the game's argument type registry and could not be sent to clients.
+
 ### Server reach: block interaction, containers, moves, boss bars, sidebar
 
 - **Block interaction (`before_block_interact`).** `ServerPlayerGameMode.useItemOn` (javap -c) begins

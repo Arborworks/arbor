@@ -199,7 +199,7 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   BOT_PID=$!
   wait_for 'Hi there, ArborBot' 30
   sleep 2
-  wait_bot() { for _ in $(seq 1 "$2"); do grep -q -- "$1" bot4.log && return 0; sleep 1; done; echo "timed out waiting for the bot: $1" >&2; exit 1; }
+  wait_bot() { for _ in $(seq 1 "$2"); do grep -q -- "$1" bot4.log && return 0; sleep 1; done; echo "timed out waiting for the bot: $1" >&2; tail -5 bot4.log >&2; exit 1; }
   cue() { echo "tellraw ArborBot \"arbor-cue $1\"" >&3; }
   health() { echo "data get entity ArborBot Health" >&3; }
   # Damage: survival, no natural regeneration so health stays as the hits left it.
@@ -450,6 +450,73 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   echo "arborsideoff" >&3
   wait_bot "objective 'arbor_sidebar' method 1" 60
   echo "proof: per-player sidebars: ArborBot and ArborTwo each saw only their own lines, the shared sidebar came back on clear"
+  # Commands (A4): literal subcommands, nested literals, a Choice argument, per-literal permission, aliases, and the
+  # tree the client got. The console is level 4; ArborBot is level 0.
+  cmdlog() { grep -c -- "cmd test: $1" "$LOG" || true; }
+  echo "arbortree" >&3
+  wait_for 'cmd test: root, no subcommand' 60
+  echo "arbortree tame" >&3
+  wait_for 'cmd test: tame by Server' 60
+  echo "arbortree rename Fido" >&3
+  wait_for 'cmd test: rename to Fido' 60
+  echo "arbortree mode SIT" >&3
+  wait_for 'cmd test: mode sit$' 60
+  echo "arbortree mode wild lots of words" >&3
+  wait_for 'cmd test: mode wild note lots of words' 60
+  echo "arbortree config set speed 5 fast" >&3
+  wait_for 'cmd test: config set speed = 5 fast' 60
+  echo "arbortree config get color" >&3
+  wait_for 'cmd test: config get color' 60
+  echo "arbortree admin wipe" >&3
+  wait_for 'cmd test: admin wipe by Server' 60
+  echo "atree tame" >&3
+  wait_for 'cmd test: tame by Server' 60
+  echo "at config get speed" >&3
+  wait_for 'cmd test: config get speed' 60
+  roots=$(cmdlog 'root, no subcommand')
+  echo "at" >&3
+  for _ in $(seq 1 30); do [ "$(cmdlog 'root, no subcommand')" -gt "$roots" ] && break; sleep 1; done
+  [ "$(cmdlog 'root, no subcommand')" -gt "$roots" ] || { echo "the alias /at did not run the root handler" >&2; exit 1; }
+  echo "proof: literal subcommands, args under a literal, two-level literals (config set/get), alias via the builder (atree) and via Commands.alias (at) all ran from the console"
+  echo "arbortree mode jump" >&3
+  wait_for "Unknown kind 'jump', expected one of: wild, tame, sit" 60
+  echo "arbortree config set weight 3" >&3
+  wait_for "Unknown key 'weight', expected one of: speed, color" 60
+  sleep 1
+  ! grep -q 'cmd test: mode jump\|cmd test: config set weight' "$LOG" || { echo "a refused choice still ran its handler" >&2; exit 1; }
+  echo "proof: a word outside the Choice is refused with the game's error and the handler does not run"
+  # The bot (level 0): runs the open literals and aliases, is refused the level-2 literal, and its tree lacks it.
+  cue "cmd arbortree rename Rex"
+  wait_for 'cmd test: rename to Rex' 60
+  cue "cmd at config set color red"
+  wait_for 'cmd test: config set color = red' 60
+  cue "cmd arbortree admin wipe"
+  cue "cmd arbortree mode fly"
+  wait_bot 'bot: ran /arbortree mode fly' 30
+  wait_bot "Unknown kind 'fly'" 30
+  sleep 2
+  ! grep -q 'admin wipe by ArborBot' "$LOG" || { echo "a level-0 player ran a level-2 subcommand" >&2; exit 1; }
+  cue "tree arbortree atree tame rename config mode admin wipe"
+  wait_bot 'bot: command tree lacks admin,wipe$' 30
+  wait_bot 'bot: command tree has arbortree,atree,tame,rename,config,mode$' 30
+  echo "proof: a level-0 player ran subcommands and the alias, was refused /arbortree admin wipe, and the command tree sent to it has the open literals and aliases but not admin or wipe"
+  # Tab completion of a Choice argument: the client asks the server, the answer is the set filtered by the typed prefix.
+  cue "suggest arbortree mode~"
+  wait_bot 'bot: suggestions: sit,tame,wild$' 30
+  cue "suggest arbortree mode S"
+  wait_bot 'bot: suggestions: sit$' 30
+  cue "suggest arbortree config set~"
+  wait_bot 'bot: suggestions: color,speed$' 30
+  echo "proof: tab completion of Choice arguments: sit, tame, wild (sorted by the game); the prefix S gives sit; config set gives color, speed"
+  # Operator: the same literal now shows in the tree and runs.
+  echo "op ArborBot" >&3
+  for _ in $(seq 1 30); do cue "tree admin wipe"; sleep 1; grep -q 'bot: command tree has admin,wipe$' bot4.log && break; done
+  grep -q 'bot: command tree has admin,wipe$' bot4.log || { echo "the operator's command tree has no admin literal" >&2; exit 1; }
+  cue "cmd arbortree admin wipe"
+  wait_for 'cmd test: admin wipe by ArborBot' 60
+  echo "deop ArborBot" >&3
+  wait_for 'Made ArborBot no longer a server operator' 60
+  echo "proof: at level 2 the admin literal is in the client's tree and runs"
   # Round 4 hooks (dsh-link): advancement, world saved, server stats, empty server.
   echo "advancement grant ArborBot only minecraft:story/mine_stone" >&3
   wait_for 'ArborBot earned advancement minecraft:story/mine_stone (title "Stone Age")' 60

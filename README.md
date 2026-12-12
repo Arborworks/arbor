@@ -77,9 +77,25 @@ commands.command("poke").permission(2)                                          
         .executes(sender -> sender.reply("poked " + sender.args().player("target").name()));
 ```
 Argument types: `WORD`, `TEXT` (rest of the line), `INTEGER`, `PLAYER` (name or selector; the
-game reports "No player was found" itself). Permission levels are the game's operator levels 0-4;
+game reports "No player was found" itself), and `ArgType.choice("a", "b")`: one of a fixed set of words,
+tab-completed from the set; anything else gets a red error and the handler does not run (a static method
+returning a `Choice`, so the `ArgType` enum is unchanged for existing mods). Permission levels are the game's operator levels 0-4;
 players below the level do not even see the command. In a handler, `sender.player()` is the player
 who ran it (empty for the console) and `sender.hasPermission(level)` checks a level.
+
+Subcommands and aliases (`/pets tame`, `/pets rename <name>`, `/nations config set <key> <value>`): each literal
+is a real word in the client's tab completion, can have its own arguments, `permission(level)` and handler (players
+below the level do not see it) and can nest further literals. A node has either arguments or subcommands.
+```java
+commands.command("pets")
+        .literal("tame", c -> c.executes(sender -> sender.reply("tamed")))                        // /pets tame
+        .literal("rename", c -> c.argument("name", ArgType.WORD).executes(sender -> ...))         // /pets rename <name>
+        .literal("mode", c -> c.argument("kind", ArgType.choice("follow", "stay")).executes(...)) // /pets mode follow|stay
+        .literal("admin", c -> c.permission(2).literal("reset", r -> r.executes(...)))            // /pets admin reset
+        .alias("pet")                                       // /pet = /pets
+        .register();                                        // or .executes(handler) for a handler on the bare /pets
+commands.alias("p", "pets");                                // another alias (the target can be any command)
+```
 
 Players, messages, teleport:
 ```java
