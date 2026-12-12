@@ -196,7 +196,9 @@ wait_for 'Done (' 240
 python3 -I "$BOT" "$PORT" ArborBot 12 --items > bot6.log 2>&1 &
 BOT_PID=$!
 wait_for 'refusing ArborBot at login, before any item is sent: This server needs the Arbor client with its registered items (hello-registry:gem,block hello-registry:marble)' 30
-wait_for 'ArborBot (.*) lost connection: This server needs the Arbor client' 10
+# The reason is proven by the refusal line above; the vanilla disconnect line races and sometimes says only
+# "Disconnected", so wait for the disconnect itself.
+wait_for 'ArborBot (.*) lost connection: ' 10
 wait "$BOT_PID" || true
 cat bot6.log
 ! grep -q 'ArborBot joined the game' console6.log || { echo "the refused client joined the game" >&2; exit 1; }
