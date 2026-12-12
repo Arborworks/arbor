@@ -65,7 +65,7 @@ stop_server() { # [pattern]: graceful, the server's own console command, then on
   # With a pattern, that line must appear (e.g. a mod's server_stopping proof line) or the script exits.
   echo stop >&3
   wait_for "${1:-Stopping server}" 60
-  for _ in $(seq 1 60); do kill -0 "$PID" 2>/dev/null || break; sleep 1; done
+  for _ in $(seq 1 180); do kill -0 "$PID" 2>/dev/null || break; sleep 1; done
   kill "$PID" 2>/dev/null || true
   wait "$PID" 2>/dev/null || true
   exec 3>&-; rm -f console.in

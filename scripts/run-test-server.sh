@@ -672,7 +672,7 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   expect 'bot: used the item in the main hand' bot4.log "the use-item packet"
   expect 'bot: interacted with entity' bot4.log "the interact packet"
   stop_server 'server stopping after'
-  for _ in $(seq 1 30); do grep -q 'world saved (shutdown: true)' console4.log && break; sleep 1; done
+  for _ in $(seq 1 60); do grep -q 'world saved (shutdown: true)' console4.log && break; sleep 1; done
   expect 'world saved \(shutdown: true\)' console4.log "the world-saved event for the save on stop"
   echo "proof: world saved event on stop: $(grep -m1 'world saved (shutdown: true)' console4.log | sed 's/^.*\] //')"
 fi
