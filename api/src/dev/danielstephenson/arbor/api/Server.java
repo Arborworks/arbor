@@ -20,6 +20,12 @@ public interface Server {
 
     Optional<Player> player(UUID uuid);
 
+    /**
+     * The id of a player who has joined this server before, found by name (case-insensitive) in the server's
+     * user cache, online or not. Empty for a name the server has never seen. Does not ask Mojang.
+     */
+    Optional<UUID> playerId(String name);
+
     /** A system line in every player's chat (and the server log). */
     void broadcast(String message);
 

@@ -12,7 +12,7 @@ agent reads the game version and only hooks versions it knows (26.4 gets its own
 - Server: 23 events (7 of them cancellable: block break/place/interact, chat, entity damage, item use, container open),
   including player death and respawn, entity death, entity interaction, player moves and areas, boss bars and a
   sidebar that vanilla clients show, and item access on
-  `Player` (`heldItem()` with the `arbor_id` custom-data key, `give`, `take`), commands with arguments and permission levels,
+  `Player` (`heldItem()` with the `arbor_id` custom-data key, `give`, `take`, `takeArbor`, `countArbor`, `shrinkHeld`), commands with arguments and permission levels,
   per-mod config, a tick scheduler, persistent per-player and per-server data, messages (chat,
   action bar, title), teleport across dimensions and permission checks, all proven on a real
   26.3 server by `./check.sh` with a scripted test client.

@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## 0.4.0 (2026-12-11)
+
+- **Arbor desktop app (Windows):** (`arbor-app.ps1` in the dist zip): `-Install` puts Arbor in `%LOCALAPPDATA%\Arbor` with a desktop and Start-menu icon; a click adds or refreshes the launcher installation "Arbor (Minecraft 26.3)", selects it and opens the official Minecraft Launcher. Other installations are kept as they are, with a backup; `-Uninstall` removes it again.
+- **API gaps found by the first ported mods:** `Player.takeArbor(arborId, count)` / `countArbor(arborId)` remove and
+  count virtual items by their `arbor_id` (plain stacks of the stand-in item are never taken, which `take` could not
+  promise); `Player.shrinkHeld(count)` removes from the main-hand stack; `PlayerDeath.killer()` is the player who
+  caused the death (projectiles count as their owner); `Server.playerId(name)` finds a player who has joined before,
+  online or not, from the user cache (case-insensitive). `PlayerDeath` gained a fourth record component; its old
+  three-argument constructor stays (source compatible; mods that read it are unaffected, a mod that was compiled
+  against 0.3.0 and calls the old canonical constructor still links). `check.sh` proves each on a real server.
 - **Docs:** README, getting-started, mod-metadata and registries-phase0 now reflect lossless registered items and `registerBlock` (0.3.0).
 - **Test client script:** `run-test-client.sh` no longer depends on the order of the server mod list in the network hello check.
 - **HUD stacking:** HUD text and fills that several mods draw at the same spot are stacked per frame (`HudStack`, `StackedHud`) instead of overlapping; bottom anchors stack upward.

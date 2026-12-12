@@ -42,6 +42,8 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
 fi
 rm -f "$DIR"/mods/*.jar   # this script owns the folder: only the mods below
 cp build/jars/hello-arbor.jar "$DIR/mods/"
+# A player who joined before and is offline now, for the name -> id lookup proof (server.playerId).
+printf '[{"name":"OldTimer","uuid":"00000000-0000-4000-8000-00000000a7b9","expiresOn":"2099-01-01 00:00:00 +0000"}]\n' > "$DIR/usercache.json"
 # Proves the per-mod config file is read: the join greeting comes from here.
 # protect-at-or-below-y=-62: the flat world's dirt; the bot may break the grass at -61, not the dirt under it.
 # deny-place-at-or-above-y=-60: placing on top of the grass is refused, placing lower is allowed.
@@ -217,10 +219,18 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   echo "proof: health is still 16.0 after the cancelled 8.0 damage"
   # Death and respawn
   echo "kill ArborBot" >&3
-  wait_for 'ArborBot died: .*(minecraft:generic_kill)' 60
+  wait_for 'ArborBot died: .*(minecraft:generic_kill), killer none' 60
   sleep 1
   cue respawn
   wait_for 'ArborBot respawned at minecraft:overworld' 60
+  # PlayerDeath.killer: the damage source's causing entity is a player (here the bot itself)
+  echo "damage ArborBot 100 minecraft:player_attack by ArborBot" >&3
+  wait_for 'ArborBot died: .*(minecraft:player_attack), killer ArborBot' 60
+  echo "proof: PlayerDeath.killer is empty for /kill and the player for a player's damage"
+  sleep 1
+  cue respawn
+  for _ in $(seq 1 60); do [ "$(grep -c 'ArborBot respawned at minecraft:overworld' "$LOG")" = 2 ] && break; sleep 1; done
+  [ "$(grep -c 'ArborBot respawned at minecraft:overworld' "$LOG")" = 2 ] || { echo "no second respawn" >&2; exit 1; }
   expect 'bot: sent respawn request' bot4.log "the respawn request"
   # Item use, allowed and refused
   echo "kill @e[type=minecraft:slime]" >&3      # any that spawned before the rules took hold
@@ -256,6 +266,38 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   wait_for 'hand of ArborBot: ItemView\[id=minecraft:stick, count=1, arborId=Optional\[demo:wand\]\]' 60
   cue use
   wait_for 'ArborBot uses minecraft:stick x1 (MAIN_HAND), arbor id demo:wand' 60
+  # Arbor-id items: take/count by arbor_id never touch plain stand-ins; shrinkHeld; offline name lookup
+  echo "arbortakeid ArborBot 1 demo:wand" >&3
+  wait_for 'took 1 of arbor id demo:wand' 60
+  echo "arborhand ArborBot" >&3
+  wait_for 'hand of ArborBot: ItemView\[id=minecraft:air, count=0, ' 60
+  echo "clear ArborBot" >&3
+  echo 'give ArborBot minecraft:gold_nugget[custom_data={arbor_id:"demo:coin"}] 3' >&3
+  echo "give ArborBot minecraft:gold_nugget 5" >&3
+  sleep 1
+  echo "arborcountid ArborBot demo:coin" >&3
+  wait_for 'counted 3 of arbor id demo:coin' 60
+  echo "arbortakeid ArborBot 10 demo:coin" >&3
+  wait_for 'took 3 of arbor id demo:coin' 60
+  echo "arbortakeid ArborBot 10 demo:coin" >&3
+  wait_for 'took 0 of arbor id demo:coin' 60
+  echo "arbortake ArborBot 99 minecraft:gold_nugget" >&3
+  wait_for 'took 5 of minecraft:gold_nugget from ArborBot' 60
+  echo "proof: takeArbor took only the 3 virtual coins; the 5 plain nuggets stayed for take"
+  echo "give ArborBot minecraft:stone 4" >&3
+  sleep 1
+  echo "arborshrink ArborBot 3" >&3
+  wait_for 'shrank held by 3' 60
+  echo "arborhand ArborBot" >&3
+  wait_for 'hand of ArborBot: ItemView\[id=minecraft:stone, count=1, ' 60
+  echo "arborknown arborbot" >&3
+  wait_for 'known player arborbot: Optional\[[0-9a-f-]*\]' 60
+  echo "arborknown OLDTIMER" >&3
+  wait_for 'known player OLDTIMER: Optional\[00000000-0000-4000-8000-00000000a7b9\]' 60
+  echo "arborknown NobodyHere" >&3
+  wait_for 'known player NobodyHere: Optional.empty' 60
+  echo "proof: playerId finds an online player and an offline cached one, case-insensitively, and none for a stranger"
+  echo "clear ArborBot" >&3
   # Entities: interact, then a pig killed by the bot's damage source
   echo "execute at ArborBot run summon minecraft:pig ~1 ~ ~ {Tags:[\"arbortest\"]}" >&3
   wait_bot 'bot: entity [0-9]* added (pig)' 60

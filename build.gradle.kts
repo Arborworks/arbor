@@ -8,7 +8,7 @@ subprojects {
     // Coordinates for mods in other repos: a composite build (includeBuild of an arbor checkout)
     // substitutes compileOnly("dev.danielstephenson.arbor:api") with this build's :api.
     group = "dev.danielstephenson.arbor"
-    version = "0.3.1-SNAPSHOT"
+    version = "0.4.0"
 
     extensions.configure<JavaPluginExtension> {
         sourceSets.named("main") {
@@ -99,7 +99,7 @@ val dist by tasks.registering(Zip::class) {
     from(project(":example-client-mod").tasks.named("jar")) { into("$root/examples") }
     from(project(":mods:playtest-probe").tasks.named("jar")) { into("$root/examples") }
     from("dist") {
-        include("start-server.bat", "arbor-launcher-args.ps1", "README-INSTALL.md")
+        include("start-server.bat", "arbor-launcher-args.ps1", "arbor-app.ps1", "arbor.ico", "arbor.png", "README-INSTALL.md")
         into(root)
     }
     from("dist") {

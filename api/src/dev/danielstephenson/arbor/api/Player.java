@@ -49,6 +49,20 @@ public interface Player {
     int take(String itemId, int count);
 
     /**
+     * Removes up to {@code count} items whose {@code arbor_id} is {@code arborId} (for example
+     * {@code "my-mod:coin"}; see {@link ItemView#ARBOR_ID_KEY}) from the main slots, whatever vanilla item stands
+     * in for them, and returns how many were removed. Plain stacks of the stand-in item without that arbor_id
+     * are never touched (unlike {@link #take}, which matches the vanilla id only).
+     */
+    int takeArbor(String arborId, int count);
+
+    /** How many items with this {@code arbor_id} are in the main slots (not armor or offhand). */
+    int countArbor(String arborId);
+
+    /** Removes up to {@code count} from the stack in the main hand and returns how many were removed (0 when empty). */
+    int shrinkHeld(int count);
+
+    /**
      * A sidebar only this player sees (packets to this player's connection only; the shared scoreboard
      * and other players are untouched). It takes the slot from {@link Server#sidebar()} for this player
      * until {@link Sidebar#clear()}, which gives the slot back to the shared sidebar if it is showing.

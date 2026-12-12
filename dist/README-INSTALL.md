@@ -10,7 +10,8 @@ What is in this folder:
 | --- | --- |
 | `arbor-agent.jar`, `arbor-bridge.jar` | Arbor. Keep them together in one folder. |
 | `start-server.sh`, `start-server.bat` | Start a dedicated server with Arbor (Linux/macOS, Windows). |
-| `arbor-launcher-args.ps1`, `arbor-launcher-args.py` | Print the exact text to paste into the official launcher. |
+| `arbor-app.ps1`, `arbor.ico`, `arbor.png` | The Arbor desktop app for Windows (section B): a clickable Arbor icon. |
+| `arbor-launcher-args.ps1`, `arbor-launcher-args.py` | Print the exact text to paste into the official launcher (section C, by hand). |
 | `examples/` | Optional example mods: `hello-arbor.jar` (server), `hello-arbor-client.jar` (client), `playtest-probe.jar` (developer tool, skip it). |
 | `mods/` | Server mods go here. |
 | `LICENSE`, `README-INSTALL.md` | MIT licence, this file. |
@@ -41,7 +42,31 @@ If you already have your own start command, add this one argument before `-jar`:
 (The part after `=` is the mods folder. Paths with spaces work in a script or a shell when the whole
 argument is in double quotes.)
 
-## B. The official Minecraft Launcher (Windows, also macOS/Linux)
+## B. The Arbor desktop app (Windows, easiest)
+
+An **Arbor** icon on your desktop and in the Start menu. Clicking it opens the official Minecraft
+Launcher with the installation **Arbor (Minecraft 26.3)** already selected; press **Play**. It uses your
+normal launcher and Microsoft login, and your other installations and worlds are left alone.
+
+1. Unzip this distribution anywhere. In PowerShell, in that folder, run once:
+
+        powershell -ExecutionPolicy Bypass -File .\arbor-app.ps1 -Install
+
+   It copies Arbor to `%LOCALAPPDATA%\Arbor`, adds the two shortcuts, and opens the launcher.
+2. Client mods go in `%LOCALAPPDATA%\Arbor\client-game\mods` (that installation's own game folder:
+   fresh settings, no worlds of your own).
+3. Each click of the icon adds or refreshes the launcher installation and marks it as the last used one.
+   The launcher rewrites its installation list while it is open, so the first time (or after an
+   Arbor update moves things) the app asks you to close the launcher and click again. Before the first
+   change it saves `launcher_profiles.json.before-arbor` next to the launcher's file, and
+   `launcher_profiles.json.arbor-backup` before every later one.
+
+**Remove it:** close the launcher, then run
+`powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Arbor\arbor-app.ps1" -Uninstall`. It deletes the
+launcher installation and the shortcuts and keeps the `%LOCALAPPDATA%\Arbor` folder (worlds and mod data
+of that installation) for you to delete when you are sure.
+
+## C. The official Minecraft Launcher, by hand (Windows, also macOS/Linux)
 
 Do this once. It makes a separate installation, so your normal Minecraft is not touched.
 

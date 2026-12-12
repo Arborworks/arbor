@@ -56,6 +56,9 @@ final class Facades {
             }
             @Override public void give(String itemId, int count) { GameAccess.give(handle, itemId, count); }
             @Override public int take(String itemId, int count) { return GameAccess.take(handle, itemId, count); }
+            @Override public int takeArbor(String arborId, int count) { return GameAccess.takeArbor(handle, arborId, count); }
+            @Override public int countArbor(String arborId) { return GameAccess.countArbor(handle, arborId); }
+            @Override public int shrinkHeld(int count) { return GameAccess.shrinkHeld(handle, count); }
             @Override public dev.danielstephenson.arbor.api.Sidebar sidebar() { return SIDEBARS.of(handle); }
             @Override public Object handle() { return handle; }
             @Override public boolean equals(Object o) { return o instanceof Player p && p.handle() == handle; }
@@ -81,7 +84,10 @@ final class Facades {
 
     /** Player death: subjects are the ServerPlayer and the DamageSource. */
     static PlayerDeath playerDeath(Object serverPlayer, Object source) {
-        return new PlayerDeath(player(serverPlayer), GameAccess.deathMessage(serverPlayer), GameAccess.damageTypeId(source));
+        Object attacker = call(source, "getEntity");
+        Player killer = attacker != null && GameAccess.isServerPlayer(attacker) ? player(attacker) : null;
+        return new PlayerDeath(player(serverPlayer), GameAccess.deathMessage(serverPlayer),
+                GameAccess.damageTypeId(source), Optional.ofNullable(killer));
     }
 
     /**

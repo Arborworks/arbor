@@ -25,7 +25,7 @@ trap 'arbor_cleanup; rm -rf "$WORK"' EXIT
 unzip -q "$ZIP" -d "$WORK"
 DIR=$(echo "$WORK"/arbor-*)
 for f in arbor-agent.jar arbor-bridge.jar start-server.sh start-server.bat arbor-launcher-args.py \
-         arbor-launcher-args.ps1 README-INSTALL.md LICENSE examples/hello-arbor.jar examples/hello-arbor-client.jar; do
+         arbor-launcher-args.ps1 arbor-app.ps1 arbor.ico README-INSTALL.md LICENSE examples/hello-arbor.jar examples/hello-arbor-client.jar; do
   [ -f "$DIR/$f" ] || { echo "the zip lacks $f" >&2; exit 1; }
 done
 [ -x "$DIR/start-server.sh" ] || { echo "start-server.sh is not executable in the zip" >&2; exit 1; }

@@ -311,6 +311,52 @@ final class GameAccess {
 
     /** Removes up to {@code count} of the item from the 36 main inventory slots; returns how many. */
     static int take(Object player, String itemId, int count) {
+        return takeMatching(player, count, stack -> itemId(stack).equals(itemId));
+    }
+
+    /**
+     * Removes up to {@code count} items whose {@code arbor_id} equals {@code arborId} (whatever their vanilla
+     * stand-in is); stacks without that arbor_id are never touched.
+     */
+    static int takeArbor(Object player, String arborId, int count) {
+        return takeMatching(player, count, stack -> hasArborId(stack, arborId));
+    }
+
+    /** How many items with this {@code arbor_id} are in the 36 main inventory slots. */
+    static int countArbor(Object player, String arborId) {
+        return unchecked("countArbor", () -> {
+            int total = 0;
+            for (Object stack : (Iterable<?>) Reflect.call(Reflect.call(player, "getInventory"), "getNonEquipmentItems")) {
+                if (!(Boolean) Reflect.call(stack, "isEmpty") && hasArborId(stack, arborId)) {
+                    total += (Integer) Reflect.call(stack, "getCount");
+                }
+            }
+            return total;
+        });
+    }
+
+    /** Removes up to {@code count} from the main-hand stack; returns how many. */
+    static int shrinkHeld(Object player, int count) {
+        if (count < 1) {
+            return 0;
+        }
+        return unchecked("shrinkHeld", () -> {
+            Object stack = Reflect.call(player, "getMainHandItem");
+            if ((Boolean) Reflect.call(stack, "isEmpty")) {
+                return 0;
+            }
+            int n = Math.min(count, (Integer) Reflect.call(stack, "getCount"));
+            Reflect.call(stack, "shrink", n);
+            Reflect.call(Reflect.call(player, "getInventory"), "setChanged");
+            return n;
+        });
+    }
+
+    private static boolean hasArborId(Object stack, String arborId) {
+        return arborId.equals(arborId(stack, dev.danielstephenson.arbor.api.ItemView.ARBOR_ID_KEY).orElse(null));
+    }
+
+    private static int takeMatching(Object player, int count, java.util.function.Predicate<Object> matches) {
         if (count < 1) {
             return 0;
         }
@@ -321,7 +367,7 @@ final class GameAccess {
                 if (taken >= count) {
                     break;
                 }
-                if ((Boolean) Reflect.call(stack, "isEmpty") || !itemId(stack).equals(itemId)) {
+                if ((Boolean) Reflect.call(stack, "isEmpty") || !matches.test(stack)) {
                     continue;
                 }
                 int n = Math.min(count - taken, (Integer) Reflect.call(stack, "getCount"));
@@ -332,6 +378,35 @@ final class GameAccess {
                 Reflect.call(inventory, "setChanged");
             }
             return taken;
+        });
+    }
+
+    /**
+     * The id of a player who has joined before, from the server's user cache (case-insensitive), or empty.
+     * Online players are found first through the player list.
+     */
+    static java.util.Optional<java.util.UUID> knownPlayerId(Object server, String name) {
+        if (name == null || name.isBlank()) {
+            return java.util.Optional.empty();
+        }
+        Object online = playerByName(server, name);
+        if (online != null) {
+            return java.util.Optional.of(uuid(online));
+        }
+        // UserNameToIdResolver.get(String) asks Mojang on a miss, so the cache's own name map is read instead.
+        return unchecked("CachedUserNameToIdResolver.profilesByName", () -> {
+            Object cache = Reflect.call(Reflect.call(server, "services"), "nameToIdCache");
+            java.lang.reflect.Field field = cache.getClass().getDeclaredField("profilesByName");
+            field.setAccessible(true);
+            Object info = ((java.util.Map<?, ?>) field.get(cache)).get(name.toLowerCase(java.util.Locale.ROOT));
+            if (info == null) {
+                return java.util.Optional.<java.util.UUID>empty();
+            }
+            java.lang.reflect.Method accessor = info.getClass().getDeclaredMethod("nameAndId");
+            accessor.setAccessible(true);
+            Object nameAndId = accessor.invoke(info);
+            java.lang.reflect.Method id = nameAndId.getClass().getDeclaredMethod("id");
+            return java.util.Optional.of((java.util.UUID) id.invoke(nameAndId));
         });
     }
 }
