@@ -9,6 +9,15 @@
   throws "needs Arbor 0.7.0 or later" on an older Arbor; `ModScreen` is unchanged. The example client mod gains a
   `ui-demo` key (U) and `check.sh` proves the screen on a real client (`scripts/client-steps-ui-layout.sh`). See docs/ui.md.
 
+- **Screen hooks (U4a): `ClientEvents.onScreenBuilt(ScreenKind, ScreenBuildContext)`.** A client mod can add buttons to
+  the title, pause and options screens (`ScreenKind.TITLE`, `PAUSE`, `OPTIONS`). `ScreenBuildContext.addButton(label,
+  corner, width, onClick)` places the button in a screen corner and slides it past any vanilla widget it would overlap;
+  it returns false when no free spot exists. The Arbor Mods button now uses the same path, and a new internal hook
+  `options_screen_built` covers `OptionsScreen.init`. Compatibility: `onScreenBuilt` is a default method that throws
+  "needs Arbor 0.7.0 or later" on an older Arbor. The example client mod adds a "UI demo" button to all three screens
+  (config `screen-buttons`), and `check.sh` proves presence, clicking and no overlap on a real client
+  (`scripts/client-steps-screen-hooks.sh`). Only buttons are supported in this step; Ui nodes are not. See docs/ui.md.
+
 ## 0.6.0 (2026-12-12)
 
 - **Recipes (A7): crafting recipes, with virtual results.** `Content.shaped(id, result, count, pattern, key)`,

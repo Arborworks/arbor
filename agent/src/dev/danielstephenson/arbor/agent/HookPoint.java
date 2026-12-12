@@ -169,6 +169,8 @@ public record HookPoint(String owner, String method, String descriptor, At at, S
     public static final String TITLE_SCREEN_BUILT = "title_screen_built";
     /** Internal: {@code PauseScreen.init} finished; the agent adds the Mods button. */
     public static final String PAUSE_SCREEN_BUILT = "pause_screen_built";
+    /** Internal: {@code OptionsScreen.init} finished; the agent runs the screen-built listeners. */
+    public static final String OPTIONS_SCREEN_BUILT = "options_screen_built";
     /** {@code ClientPacketListener.handleLogin} finished: the client joined a world or server. */
     public static final String JOIN_WORLD = "join_world";
     /** {@code Minecraft.disconnect}: the client left its world or server. */
@@ -432,6 +434,8 @@ public record HookPoint(String owner, String method, String descriptor, At at, S
                     At.VOID_RETURN, TITLE_SCREEN_BUILT, 0),
             new HookPoint("net/minecraft/client/gui/screens/PauseScreen", "init", "()V",
                     At.VOID_RETURN, PAUSE_SCREEN_BUILT, 0),
+            new HookPoint("net/minecraft/client/gui/screens/options/OptionsScreen", "init", "()V",
+                    At.VOID_RETURN, OPTIONS_SCREEN_BUILT, 0),
             // handleLogin(ClientboundLoginPacket): builds the ClientLevel, calls Minecraft.setLevel, creates
             // the LocalPlayer; the hook is at its end (it gets the listener; the agent uses the client it knows).
             new HookPoint("net/minecraft/client/multiplayer/ClientPacketListener", "handleLogin",

@@ -419,7 +419,7 @@ Arbor):
 | **U3e** (optional) | Images in server screens: pack/vanilla ids first; bounded upload only after the owner agrees | `-abuse.sh` image cases |
 | **U2a** | `UiCanvas` + `canvas` node + `onScreenDraw`: fill/outline/text/texture/item | `client-steps-ui-canvas.sh` screenshots; budget test |
 | **U2b** | `entity` drawing (spike) and scissor/pose | spike report, then script |
-| **U4a** | `onScreenBuilt(kind, ...)` generalizing the Mods button hooks; add widget to TITLE/PAUSE/OPTIONS | script per screen; hook rows verified by `TransformCheck` |
+| **U4a** (done) | `onScreenBuilt(kind, ...)` generalizing the Mods button hooks; add widget to TITLE/PAUSE/OPTIONS | script per screen; hook rows verified by `TransformCheck` |
 | **U4b** | Hide/move vanilla widgets by message key; HUD element hooks (single-call-site ones only) | scripts; `TransformCheck` |
 | **U5a** | Theme file + panel/label/button sprites for U1 widgets; a Mods screen picker | screenshots of two themes; unit tests of the parser |
 

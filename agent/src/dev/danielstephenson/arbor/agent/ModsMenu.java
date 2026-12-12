@@ -2,6 +2,7 @@ package dev.danielstephenson.arbor.agent;
 
 import dev.danielstephenson.arbor.api.Client;
 import dev.danielstephenson.arbor.api.ModScreen;
+import dev.danielstephenson.arbor.api.ScreenBuildContext;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -11,14 +12,12 @@ import java.util.function.Supplier;
 /**
  * Arbor's Mods screen and the "Mods" button that opens it. The button is added to the title screen and
  * the pause menu right after their {@code init()} built the vanilla widgets (hooks {@code title_screen_built}
- * and {@code pause_screen_built}), in the top-left corner where neither screen has a widget; the screen
- * itself is an ordinary {@link ModScreen}, built fresh on each open.
+ * and {@code pause_screen_built}), in the top-left corner through {@link ScreenHooks} (the same path mods use);
+ * the screen itself is an ordinary {@link ModScreen}, built fresh on each open.
  */
 final class ModsMenu {
     static final String LABEL = "Mods";
     private static final int BUTTON_WIDTH = 76;
-    private static final int BUTTON_HEIGHT = 20;
-    private static final int MARGIN = 4;
 
     private final ModRegistry registry;
     private final ClientAccess client;
@@ -34,14 +33,12 @@ final class ModsMenu {
     }
 
     /** Hook {@code title_screen_built} / {@code pause_screen_built}: {@code screen} just finished its init(). */
-    void addButton(Object screen, boolean pause) {
+    void addButton(ScreenHooks.Build build, boolean pause) {
         try {
-            if (pause && !Boolean.TRUE.equals(Reflect.call(screen, "showsPauseMenu"))) {
+            if (pause && !Boolean.TRUE.equals(Reflect.call(build.screen(), "showsPauseMenu"))) {
                 return; // the pause screen without its menu: no widgets to sit beside
             }
-            Object mc = client.minecraft();
-            client.screens().addButton(screen, label(), MARGIN, MARGIN, BUTTON_WIDTH, BUTTON_HEIGHT,
-                    () -> client.client(mc).openModsScreen());
+            build.addButton(label(), ScreenBuildContext.Corner.TOP_LEFT, BUTTON_WIDTH, c -> c.openModsScreen());
         } catch (ReflectiveOperationException | RuntimeException e) {
             ModLoader.log("could not add the Mods button: " + e);
         }
