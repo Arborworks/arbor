@@ -453,6 +453,17 @@ whoever edits `Networking` next.
 
 ## 8. Open questions for the owner
 
+**Decided (owner, 2026-12-12):**
+
+- Q1: separate `Ui.*` + `UiScreen`; `ModScreen` stays as sugar over the tree.
+- Q2/Q5: any server mod may open a screen once the hello completes, but only when the player has no screen open
+  (or the open screen is another Arbor screen); never over chat or a focused text field.
+- Q3: images are limited to vanilla ids, the accepted server resource pack and client-mod-jar images; no PNG upload
+  (U3e is dropped).
+- Q4: chat fallback (U3c) first; chest (U3d) after the server-menu spike.
+
+Still open:
+
 1. **Naming/entry point:** is `Ui.*` + `UiScreen` right, or should the declarative tree live inside `ModScreen` itself (one concept, bigger class)?
 2. **Server screens: who may open them?** Allow any server mod, or only when the player accepted the server's Arbor handshake
    once (a one-time prompt "this server can show custom screens")? Default proposed: allowed once the hello completes.
