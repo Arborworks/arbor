@@ -125,6 +125,7 @@
       {"name": "handle", "params": [], "returns": "Object", "default": false, "static": false},
       {"name": "openModsScreen", "params": [], "returns": "void", "default": false, "static": false},
       {"name": "openScreen", "params": [{"name": "screen", "type": "ModScreen"}], "returns": "void", "default": false, "static": false},
+      {"name": "openScreen", "params": [{"name": "screen", "type": "UiScreen"}], "returns": "UiHandle", "default": true, "static": false},
       {"name": "showActionBar", "params": [{"name": "text", "type": "String"}], "returns": "void", "default": false, "static": false},
       {"name": "showMessage", "params": [{"name": "text", "type": "String"}], "returns": "void", "default": false, "static": false},
       {"name": "tickCount", "params": [], "returns": "long", "default": false, "static": false}
@@ -136,6 +137,7 @@
       {"name": "onHudText", "params": [{"name": "listener", "type": "Consumer<HudCanvas>"}], "returns": "void", "default": false, "static": false},
       {"name": "onJoinWorld", "params": [{"name": "listener", "type": "Consumer<Client>"}], "returns": "void", "default": false, "static": false},
       {"name": "onLeaveWorld", "params": [{"name": "listener", "type": "Consumer<Client>"}], "returns": "void", "default": false, "static": false},
+      {"name": "onScreenBuilt", "params": [{"name": "kind", "type": "ScreenKind"}, {"name": "listener", "type": "Consumer<ScreenBuildContext>"}], "returns": "void", "default": true, "static": false},
       {"name": "onTitleScreen", "params": [{"name": "listener", "type": "Consumer<Client>"}], "returns": "void", "default": false, "static": false},
       {"name": "registerConfigScreen", "params": [{"name": "screen", "type": "Supplier<ModScreen>"}], "returns": "void", "default": false, "static": false},
       {"name": "registerKey", "params": [{"name": "id", "type": "String"}, {"name": "label", "type": "String"}, {"name": "defaultKey", "type": "String"}, {"name": "category", "type": "String"}, {"name": "onPressed", "type": "Consumer<Client>"}], "returns": "KeyBinding", "default": false, "static": false},
@@ -354,6 +356,11 @@
       {"name": "id", "params": [], "returns": "String", "default": false, "static": false},
       {"name": "isDown", "params": [], "returns": "boolean", "default": false, "static": false}
     ]},
+    {"name": "ListItem", "kind": "record", "components": [{"name": "id", "type": "String"}, {"name": "text", "type": "String"}], "methods": [
+      {"name": "equals", "params": [{"name": "o", "type": "Object"}], "returns": "boolean", "default": false, "static": false},
+      {"name": "hashCode", "params": [], "returns": "int", "default": false, "static": false},
+      {"name": "toString", "params": [], "returns": "String", "default": false, "static": false}
+    ]},
     {"name": "Location", "kind": "record", "components": [{"name": "dimension", "type": "String"}, {"name": "x", "type": "double"}, {"name": "y", "type": "double"}, {"name": "z", "type": "double"}, {"name": "yaw", "type": "float"}, {"name": "pitch", "type": "float"}], "methods": [
       {"name": "blockPos", "params": [], "returns": "BlockPos", "default": false, "static": false},
       {"name": "chunk", "params": [], "returns": "ChunkPos", "default": false, "static": false},
@@ -430,6 +437,14 @@
       {"name": "sendToServer", "params": [{"name": "channel", "type": "String"}, {"name": "data", "type": "byte[]"}], "returns": "boolean", "default": false, "static": false},
       {"name": "serverHasArbor", "params": [], "returns": "boolean", "default": false, "static": false}
     ]},
+    {"name": "Node", "kind": "record", "components": [{"name": "kind", "type": "Kind"}, {"name": "id", "type": "String"}, {"name": "text", "type": "String"}, {"name": "hint", "type": "String"}, {"name": "columns", "type": "int"}, {"name": "width", "type": "int"}, {"name": "height", "type": "int"}, {"name": "children", "type": "List<Node>"}, {"name": "min", "type": "double"}, {"name": "max", "type": "double"}, {"name": "step", "type": "double"}, {"name": "value", "type": "double"}, {"name": "options", "type": "List<String>"}, {"name": "keys", "type": "List<String>"}, {"name": "selected", "type": "int"}], "methods": [
+      {"name": "equals", "params": [{"name": "o", "type": "Object"}], "returns": "boolean", "default": false, "static": false},
+      {"name": "hasId", "params": [], "returns": "boolean", "default": false, "static": false},
+      {"name": "hashCode", "params": [], "returns": "int", "default": false, "static": false},
+      {"name": "height", "params": [{"name": "pixels", "type": "int"}], "returns": "Node", "default": false, "static": false},
+      {"name": "toString", "params": [], "returns": "String", "default": false, "static": false},
+      {"name": "width", "params": [{"name": "pixels", "type": "int"}], "returns": "Node", "default": false, "static": false}
+    ]},
     {"name": "PistonMoveEvent", "kind": "interface", "extends": ["Cancellable"], "methods": [
       {"name": "destroyed", "params": [], "returns": "List<BlockPos>", "default": false, "static": false},
       {"name": "dimension", "params": [], "returns": "String", "default": false, "static": false},
@@ -481,6 +496,16 @@
       {"name": "runEvery", "params": [{"name": "periodTicks", "type": "long"}, {"name": "task", "type": "Runnable"}], "returns": "Task", "default": false, "static": false},
       {"name": "runLater", "params": [{"name": "delayTicks", "type": "long"}, {"name": "task", "type": "Runnable"}], "returns": "Task", "default": false, "static": false}
     ]},
+    {"name": "ScreenBuildContext", "kind": "interface", "methods": [
+      {"name": "addButton", "params": [{"name": "label", "type": "String"}, {"name": "corner", "type": "Corner"}, {"name": "width", "type": "int"}, {"name": "onClick", "type": "Consumer<Client>"}], "returns": "boolean", "default": false, "static": false},
+      {"name": "height", "params": [], "returns": "int", "default": false, "static": false},
+      {"name": "kind", "params": [], "returns": "ScreenKind", "default": false, "static": false},
+      {"name": "width", "params": [], "returns": "int", "default": false, "static": false}
+    ]},
+    {"name": "ScreenKind", "kind": "enum", "constants": ["TITLE", "PAUSE", "OPTIONS"], "methods": [
+      {"name": "valueOf", "params": [{"name": "name", "type": "String"}], "returns": "ScreenKind", "default": false, "static": true},
+      {"name": "values", "params": [], "returns": "ScreenKind[]", "default": false, "static": true}
+    ]},
     {"name": "Server", "kind": "interface", "methods": [
       {"name": "blockAt", "params": [{"name": "location", "type": "Location"}], "returns": "Optional<String>", "default": false, "static": false},
       {"name": "bossBar", "params": [{"name": "id", "type": "String"}], "returns": "BossBar", "default": false, "static": false},
@@ -516,6 +541,52 @@
       {"name": "lines", "params": [{"name": "lines", "type": "List<String>"}], "returns": "Sidebar", "default": false, "static": false},
       {"name": "lines", "params": [{"name": "lines", "type": "String[]"}], "returns": "Sidebar", "default": true, "static": false},
       {"name": "title", "params": [{"name": "title", "type": "String"}], "returns": "Sidebar", "default": false, "static": false}
+    ]},
+    {"name": "Tab", "kind": "record", "components": [{"name": "id", "type": "String"}, {"name": "title", "type": "String"}, {"name": "content", "type": "Node"}], "methods": [
+      {"name": "equals", "params": [{"name": "o", "type": "Object"}], "returns": "boolean", "default": false, "static": false},
+      {"name": "hashCode", "params": [], "returns": "int", "default": false, "static": false},
+      {"name": "toString", "params": [], "returns": "String", "default": false, "static": false}
+    ]},
+    {"name": "Ui", "kind": "class", "methods": [
+      {"name": "button", "params": [{"name": "id", "type": "String"}, {"name": "label", "type": "String"}], "returns": "Node", "default": false, "static": true},
+      {"name": "column", "params": [{"name": "children", "type": "Node[]"}], "returns": "Node", "default": false, "static": true},
+      {"name": "cycle", "params": [{"name": "id", "type": "String"}, {"name": "label", "type": "String"}, {"name": "options", "type": "List<String>"}, {"name": "initial", "type": "int"}], "returns": "Node", "default": false, "static": true},
+      {"name": "frame", "params": [{"name": "child", "type": "Node"}], "returns": "Node", "default": false, "static": true},
+      {"name": "grid", "params": [{"name": "columns", "type": "int"}, {"name": "children", "type": "Node[]"}], "returns": "Node", "default": false, "static": true},
+      {"name": "itemIcon", "params": [{"name": "itemId", "type": "String"}, {"name": "count", "type": "int"}], "returns": "Node", "default": false, "static": true},
+      {"name": "label", "params": [{"name": "text", "type": "String"}], "returns": "Node", "default": false, "static": true},
+      {"name": "list", "params": [{"name": "id", "type": "String"}, {"name": "items", "type": "List<ListItem>"}, {"name": "selected", "type": "int"}], "returns": "Node", "default": false, "static": true},
+      {"name": "row", "params": [{"name": "children", "type": "Node[]"}], "returns": "Node", "default": false, "static": true},
+      {"name": "slider", "params": [{"name": "id", "type": "String"}, {"name": "label", "type": "String"}, {"name": "min", "type": "double"}, {"name": "max", "type": "double"}, {"name": "step", "type": "double"}, {"name": "initial", "type": "double"}], "returns": "Node", "default": false, "static": true},
+      {"name": "spacer", "params": [{"name": "width", "type": "int"}, {"name": "height", "type": "int"}], "returns": "Node", "default": false, "static": true},
+      {"name": "tabs", "params": [{"name": "id", "type": "String"}, {"name": "tabs", "type": "Tab[]"}], "returns": "Node", "default": false, "static": true},
+      {"name": "textField", "params": [{"name": "id", "type": "String"}, {"name": "hint", "type": "String"}, {"name": "initial", "type": "String"}], "returns": "Node", "default": false, "static": true},
+      {"name": "toggle", "params": [{"name": "id", "type": "String"}, {"name": "label", "type": "String"}, {"name": "initial", "type": "boolean"}], "returns": "Node", "default": false, "static": true}
+    ]},
+    {"name": "UiHandle", "kind": "interface", "methods": [
+      {"name": "close", "params": [], "returns": "void", "default": false, "static": false},
+      {"name": "replaceRoot", "params": [{"name": "root", "type": "Node"}], "returns": "void", "default": false, "static": false},
+      {"name": "state", "params": [], "returns": "UiState", "default": false, "static": false}
+    ]},
+    {"name": "UiLimits", "kind": "class"},
+    {"name": "UiScreen", "kind": "class", "methods": [
+      {"name": "builder", "params": [{"name": "title", "type": "String"}], "returns": "Builder", "default": false, "static": true},
+      {"name": "changeHandler", "params": [{"name": "id", "type": "String"}], "returns": "BiConsumer<Client, UiState>", "default": false, "static": false},
+      {"name": "clickHandler", "params": [{"name": "id", "type": "String"}], "returns": "BiConsumer<Client, UiState>", "default": false, "static": false},
+      {"name": "root", "params": [], "returns": "Node", "default": false, "static": false},
+      {"name": "title", "params": [], "returns": "String", "default": false, "static": false},
+      {"name": "validate", "params": [{"name": "root", "type": "Node"}], "returns": "Map<String, Kind>", "default": false, "static": true}
+    ]},
+    {"name": "UiState", "kind": "interface", "methods": [
+      {"name": "flag", "params": [{"name": "id", "type": "String"}], "returns": "boolean", "default": true, "static": false},
+      {"name": "index", "params": [{"name": "id", "type": "String"}], "returns": "int", "default": true, "static": false},
+      {"name": "number", "params": [{"name": "id", "type": "String"}], "returns": "double", "default": true, "static": false},
+      {"name": "set", "params": [{"name": "id", "type": "String"}, {"name": "value", "type": "String"}], "returns": "void", "default": false, "static": false},
+      {"name": "setFlag", "params": [{"name": "id", "type": "String"}, {"name": "value", "type": "boolean"}], "returns": "void", "default": true, "static": false},
+      {"name": "setIndex", "params": [{"name": "id", "type": "String"}, {"name": "index", "type": "int"}], "returns": "void", "default": true, "static": false},
+      {"name": "setNumber", "params": [{"name": "id", "type": "String"}, {"name": "value", "type": "double"}], "returns": "void", "default": true, "static": false},
+      {"name": "snapshot", "params": [], "returns": "Map<String, String>", "default": false, "static": false},
+      {"name": "text", "params": [{"name": "id", "type": "String"}], "returns": "String", "default": false, "static": false}
     ]},
     {"name": "WorldSaved", "kind": "record", "components": [{"name": "shutdown", "type": "boolean"}], "methods": [
       {"name": "equals", "params": [{"name": "o", "type": "Object"}], "returns": "boolean", "default": false, "static": false},
