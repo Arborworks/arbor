@@ -127,6 +127,8 @@ public record HookPoint(String owner, String method, String descriptor, At at, S
     public static final String PLAYER_MOVED = "player_moved";
     /** Internal: a new command tree exists (server start and /reload); the agent registers commands. */
     public static final String COMMANDS_CREATED = "commands_created";
+    /** Internal (A7): PackRepository.discoverAvailable's map of found packs; mod recipe packs are added to it. */
+    public static final String PACKS_DISCOVERED = "packs_discovered";
 
     // Network (internal, both sides; see Networking)
     /** {@code DiscardedPayload} decoder, before it skips the payload bytes. */
@@ -337,6 +339,12 @@ public record HookPoint(String owner, String method, String descriptor, At at, S
             new HookPoint("net/minecraft/server/PlayerAdvancements", "award",
                     "(Lnet/minecraft/advancements/AdvancementHolder;Ljava/lang/String;)Z",
                     At.BEFORE_CALL, ADVANCEMENT, 0, 1, "net/minecraft/advancements/AdvancementRewards.grant"),
+            // PackRepository.discoverAvailable()Map (server start, every /reload): local 1 is the TreeMap every
+            // RepositorySource filled, right before ImmutableMap.copyOf(it) freezes it; mod recipe packs go in here.
+            // Only in the server table: the client's resource-pack repository is the same class.
+            new HookPoint("net/minecraft/server/packs/repository/PackRepository", "discoverAvailable",
+                    "()Ljava/util/Map;", At.BEFORE_CALL, PACKS_DISCOVERED, 1, 0,
+                    "com/google/common/collect/ImmutableMap.copyOf"),
             new HookPoint("net/minecraft/commands/Commands", "<init>",
                     "(Lnet/minecraft/commands/Commands$CommandSelection;Lnet/minecraft/commands/CommandBuildContext;)V",
                     At.VOID_RETURN, COMMANDS_CREATED, 0),

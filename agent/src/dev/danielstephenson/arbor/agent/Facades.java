@@ -62,6 +62,7 @@ final class Facades {
             @Override public int countArbor(String arborId) { return GameAccess.countArbor(handle, arborId); }
             @Override public int shrinkHeld(int count) { return GameAccess.shrinkHeld(handle, count); }
             @Override public dev.danielstephenson.arbor.api.Sidebar sidebar() { return SIDEBARS.of(handle); }
+            @Override public int awardRecipes(String... recipeIds) { return GameAccess.awardRecipes(handle, recipeIds); }
             @Override public Object handle() { return handle; }
             @Override public boolean equals(Object o) { return o instanceof Player p && p.handle() == handle; }
             @Override public int hashCode() { return System.identityHashCode(handle); }

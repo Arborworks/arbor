@@ -121,6 +121,35 @@ expect 'duration: 600, [^}]*id: "?minecraft:speed' pie.line "the pie's 30-second
   expect '"?minecraft:profile"?: \{.*textures' pie.line "the pie's profile texture"
   expect '"?minecraft:item_model"?: "minecraft:player_head"' pie.line "the pie's head model"
   echo "proof: the pie's food, consumable, use_remainder and profile components are vanilla data"
+  # Recipes (A7): the mod's data pack is enabled, its recipes decoded (a bad component would drop the recipe),
+  # and Player.awardRecipes taught the pie recipe on /pie.
+  expect 'recipes of hello-arbor: 3 in data pack arbor/hello-arbor' console.log "the recipe data pack"
+  wait_for 'ArborBot learned 1 pie recipe' 30
+  echo "datapack list enabled" >&3
+  wait_for 'data pack.* enabled: .*arbor/hello-arbor' 30
+  echo "recipe give ArborBot hello-arbor:ruby_from_emerald" >&3
+  wait_for 'Unlocked 1 recipe' 30
+  echo "recipe give ArborBot hello-arbor:quick_bread" >&3
+  for _ in $(seq 1 30); do [ "$(grep -c 'Unlocked 1 recipe' console.log)" -ge 2 ] && break; sleep 1; done
+  [ "$(grep -c 'Unlocked 1 recipe' console.log)" -ge 2 ] || { echo "the bread recipe was not given" >&2; exit 1; }
+  ! grep -E "Couldn't (parse|load).*hello-arbor|Parsing error.*hello-arbor" console.log || { echo "a recipe failed to load" >&2; exit 1; }
+  # A crafter makes the ruby from the recipe (emerald + redstone): the crafted stack must carry the virtual item's
+  # components, exactly as /ruby gives them.
+  echo "forceload add 0 0" >&3
+  echo "setblock 0 100 0 minecraft:crafter[orientation=up_north]" >&3
+  echo "item replace block 0 100 0 container.0 with minecraft:emerald" >&3
+  echo "item replace block 0 100 0 container.1 with minecraft:redstone" >&3
+  echo "setblock 0 99 0 minecraft:redstone_block" >&3
+  sleep 2
+  echo "data get entity @e[type=minecraft:item,x=0,y=100,z=0,distance=..8,limit=1]" >&3
+  wait_for 'has the following entity data: {.*hello-arbor:ruby' 30
+  grep -E 'has the following entity data: \{.*hello-arbor:ruby' console.log | tail -1 > crafted.line
+  expect 'id: "minecraft:emerald"' crafted.line "the crafted ruby's stand-in"
+  expect '"minecraft:item_name": "Ruby"' crafted.line "the crafted ruby's name"
+  expect '"minecraft:lore": \["Made by hello-arbor.", "A virtual item."\]' crafted.line "the crafted ruby's lore"
+  expect '"minecraft:max_stack_size": 16' crafted.line "the crafted ruby's max stack size"
+  echo "kill @e[type=minecraft:item,x=0,y=100,z=0,distance=..8]" >&3
+  echo "proof: 3 recipes in data pack arbor/hello-arbor, decoded by the game and given to ArborBot; a crafter made a ruby with its components"
   wait_for 'ArborBot places a block at -\?[0-9]*, -61, ' 30
   wait_for 'kept ArborBot from placing a block at -\?[0-9]*, -60, .*(y >= -60)' 30
   # Back from another dimension: move the bot to the Nether; the bot then runs /back.
@@ -201,7 +230,13 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   ! grep -q '\[arbor' console3.log || { echo "the plain game ran the agent (an [arbor line)" >&2; exit 1; }
   # Offline DNS makes the game's Minecraft Services Discovery warn ("Failed to connect", UnknownHostException
   # for discovery.minecraftservices.com, "Services are unavailable"); that is the network, not the world, so skip it.
+  # Removing Arbor drops its recipe pack: vanilla warns "Missing data pack arbor/<mod>" once and logs
+  # "Tried to load unrecognized recipe: ... removed now." for each mod recipe a player knew, then drops them.
+  # Both are expected one-time cleanup; anything else still fails.
+  expect 'Missing data pack arbor/hello-arbor' console3.log "the plain game noticed the recipe pack is gone"
+  expect 'unrecognized recipe: .*hello-arbor:ruby_from_emerald\] removed now' console3.log "the plain game dropped the known mod recipes"
   ! grep -vE 'Minecraft Services Discovery|minecraftservices\.com|MinecraftClientException: Services are unavailable' console3.log \
+    | grep -vE 'Missing data pack arbor/|Tried to load unrecognized recipe: ResourceKey\[minecraft:recipe / [a-z0-9_.-]+:[a-z0-9_./-]+\] removed now\.' \
     | grep -E 'ERROR|Exception|Failed to|Missing' || { echo "the plain game logged errors" >&2; exit 1; }
   stop_server
   echo "proof: mod removed, plain game loaded the world: ruby is an ordinary emerald with vanilla components"

@@ -70,6 +70,7 @@ final class EventBus implements ArborBridge.Sink {
     private final RegisteredItems registeredItems = new RegisteredItems();
     private final ItemStandIns standIns = new ItemStandIns(registeredItems);
     private final RegisteredBlocks registeredBlocks = new RegisteredBlocks();
+    private final RecipePacks recipePacks = new RecipePacks();
     private final ModsMenu modsMenu = new ModsMenu(modRegistry, client, network::serverMods, network::serverHasArbor);
 
     EventBus(CommandRegistry commands) {
@@ -120,6 +121,11 @@ final class EventBus implements ArborBridge.Sink {
     /** Blocks mods register for real (EXPERIMENTAL); opened by the {@code registries_open} hook after the items. */
     RegisteredBlocks registeredBlocks() {
         return registeredBlocks;
+    }
+
+    /** Mod recipes (A7); added to the server's data packs by the {@code packs_discovered} hook. */
+    RecipePacks recipePacks() {
+        return recipePacks;
     }
 
     /** Items mods register for real (design A1); opened by the {@code registries_open} hook. */
@@ -328,6 +334,10 @@ final class EventBus implements ArborBridge.Sink {
             }
             case HookPoint.COMMANDS_CREATED -> {
                 commands.install(a);
+                return null;
+            }
+            case HookPoint.PACKS_DISCOVERED -> {
+                recipePacks.discovered(a, b);
                 return null;
             }
             default -> { }

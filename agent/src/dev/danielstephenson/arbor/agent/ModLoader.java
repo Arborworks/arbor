@@ -57,6 +57,8 @@ final class ModLoader {
         this.bus = bus;
         this.commands = commands;
         bus.modList(this::loadedMods);
+        bus.recipePacks().configure(modsDir.toAbsolutePath().normalize().resolveSibling("arbor-packs"),
+                id -> java.util.Optional.ofNullable(items.byId(id)));
     }
 
     /** The data folder's name before the project was renamed to Arbor (12-2026). */
@@ -253,7 +255,7 @@ final class ModLoader {
         var scheduler = bus.scheduler().forMod(id);
         Path modData = dataDir.resolve(id);
         var network = bus.network(id);
-        var content = new VirtualItems(id, items, logger, bus.registeredItems(), bus.registeredBlocks(),
+        var content = new VirtualItems(id, items, logger, bus.registeredItems(), bus.registeredBlocks(), bus.recipePacks(),
                 experimental.getOrDefault(id, java.util.Set.of()).contains(VirtualItems.EXPERIMENTAL_REGISTRIES));
         var modServices = services.forMod(id);
         return new ModContext() {

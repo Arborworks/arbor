@@ -42,6 +42,7 @@ A release candidate may be dry-run but is never listed as supported.
 | `before_entity_damage` (cancellable) | `net.minecraft.world.entity.LivingEntity` | `hurtServer(ServerLevel, DamageSource, float)Z` | method entry: `if (ArborBridge.cancelWithAmount(...)) return false;` | `this`, local 2 (`DamageSource`), local 3 (the float amount) |
 | `entity_death` | `net.minecraft.world.entity.LivingEntity` | `die(DamageSource)V` | before its call to `handleKillingBlow()`, i.e. after the `isRemoved() \|\| dead` guard | `this` and local 1; players never get here (`ServerPlayer.die` has its own body) |
 | `before_item_use` (cancellable) | `net.minecraft.server.level.ServerPlayerGameMode` | `useItem(ServerPlayer, Level, ItemStack, InteractionHand)InteractionResult` | method entry: `if (ArborBridge.cancel(...)) return InteractionResult.FAIL;` | local 1 (`ServerPlayer`) and local 4 (`InteractionHand`); the stack is `getItemInHand(hand)` |
+| `packs_discovered` | `net.minecraft.server.packs.repository.PackRepository` | `discoverAvailable()Map` | before its call to `ImmutableMap.copyOf(Map)` | local 1 (the `TreeMap` of pack id -> `Pack` being built) and `this`; Arbor puts `arbor/<mod>` into the map, so `/reload` rediscovers it and `/datapack` lists it |
 | `entity_interact` | `net.minecraft.world.entity.player.Player` | `interactOn(Entity, InteractionHand, Vec3)InteractionResult` | method entry (`ServerGamePacketListenerImpl.handleInteract` calls it for the right-click packet; attacks are another packet) | `this` and local 1 (the target `Entity`) |
 | `before_entity_interact` (cancellable) | `net.minecraft.world.entity.player.Player` | `interactOn(Entity, InteractionHand, Vec3)InteractionResult` (the method `entity_interact` hooks; `ServerPlayer` does not override it) | method entry: `if (ArborBridge.cancel(...)) return InteractionResult.FAIL;`, after `entity_interact` | `this` (the player) and `Object[] {local 1 Entity, local 2 InteractionHand}`; the held stack is `getItemInHand(hand)`. `FAIL` is returned before `Entity.interact` and `ItemStack.interactLivingEntity`, so nothing is milked, sheared, named, saddled or traded |
 | `before_block_interact` (cancellable) | `net.minecraft.server.level.ServerPlayerGameMode` | `useItemOn(ServerPlayer, Level, ItemStack, InteractionHand, BlockHitResult)InteractionResult` (the method `block_use` hooks) | method entry: `if (ArborBridge.cancel(...)) return InteractionResult.FAIL;`, before `block_use` | local 1 (`ServerPlayer`) and `Object[] {local 2 Level, local 4 InteractionHand, local 5 BlockHitResult}` |
@@ -280,10 +281,13 @@ reflection; all names read with javap from the 26.3 server jar (details and how 
 | `ItemSpec.useRemainder` | `DataComponents.USE_REMAINDER` (`{"id": item}`, same codec route) |
 | `ItemSpec.profileTexture` | `DataComponents.PROFILE` (`{"properties":[{"name":"textures","value":base64}]}`, same codec route); shown when the model is `minecraft:player_head` |
 
+| give | `Player.getInventory()`, `Inventory.placeItemBackInInventory(ItemStack, Prediction)` with `Prediction.SERVER_ONLY` |
+| `Content.recipe / shaped / shapeless` | a directory pack under `arbor-packs/<mod>` added in `PackRepository.discoverAvailable()` (hook `packs_discovered`): `new PackLocationInfo(id, Component, PackSource.BUILT_IN, Optional.empty())`, `new PathPackResources$PathResourcesSupplier(Path)`, `Pack.readMetaAndCreate(info, supplier, PackType.SERVER_DATA, new PackSelectionConfig(true, Pack$Position.TOP, false))`; files are vanilla recipe JSON (`minecraft:crafting_shaped` / `crafting_shapeless`), a virtual result carries the components `give` sets |
+| `Player.awardRecipes(ids)` | `ServerPlayer.level().getServer().getRecipeManager().byKey(ResourceKey.create(Registries.RECIPE, Identifier))`, then `ServerPlayer.awardRecipes(Collection<RecipeHolder<?>>)` |
+
 **Food on a vanilla client (probe, 2026-12-12).** A paper stand-in with `item_model` `minecraft:player_head` and a
 `profile` shows as the head in a plain 26.3 client (no agent), is eaten with right click, feeds, applies its effects and
 leaves its remainder: `ARBOR_CLIENT_VANILLA=1 ARBOR_CLIENT_STEPS=scripts/client-steps-food.sh scripts/run-test-client.sh`.
-| give | `Player.getInventory()`, `Inventory.placeItemBackInInventory(ItemStack, Prediction)` with `Prediction.SERVER_ONLY` |
 
 **Models are optional (owner decision, 2026-12-07).** `ItemSpec.model` points at a model in a resource
 pack. A client without that pack (the player declined it, or the server pushes none), and every client
