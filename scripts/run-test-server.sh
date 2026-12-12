@@ -184,10 +184,17 @@ expect 'duration: 600, [^}]*id: "?minecraft:speed' pie.line "the pie's 30-second
   echo "setblock 4 100 0 minecraft:crafter[orientation=up_north]" >&3
   echo "item replace block 4 100 0 container.0 with minecraft:amethyst_block" >&3
   echo "item replace block 4 100 0 container.1 with minecraft:gold_ingot" >&3
-  echo "setblock 4 99 0 minecraft:redstone_block" >&3
-  sleep 2
-  echo "data get entity @e[type=minecraft:item,x=4,y=100,z=0,distance=..8,limit=1]" >&3
-  wait_for 'has the following entity data: {.*data-hello:gem' 30
+  # Same re-pulse-and-ask loop as the ruby crafter above: one pulse can miss a freshly placed crafter.
+  for _ in $(seq 1 10); do
+    echo "setblock 4 99 0 minecraft:air" >&3
+    sleep 1
+    echo "setblock 4 99 0 minecraft:redstone_block" >&3
+    sleep 2
+    echo "data get entity @e[type=minecraft:item,x=4,y=100,z=0,distance=..8,limit=1]" >&3
+    sleep 1
+    grep -qE 'has the following entity data: \{.*data-hello:gem' console.log && break
+  done
+  wait_for 'has the following entity data: {.*data-hello:gem' 10
   grep -E 'has the following entity data: \{.*data-hello:gem' console.log | tail -1 > crafted-gem.line
   expect '"minecraft:item_name": "Data Gem"' crafted-gem.line "the crafted data gem's name"
   echo "kill @e[type=minecraft:item,x=4,y=100,z=0,distance=..8]" >&3

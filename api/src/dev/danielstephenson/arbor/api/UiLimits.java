@@ -18,4 +18,13 @@ public final class UiLimits {
     public static final int MAX_ID = 64;
     /** What a widget id looks like. */
     public static final String ID_PATTERN = "[a-z0-9_.-]{1,64}";
+
+    /** Most options of a cycle, rows of a list, or tabs (tabs: {@link #MAX_TABS}). */
+    public static final int MAX_OPTIONS = 256;
+    /** Most tabs in one tab bar. */
+    public static final int MAX_TABS = 16;
+    /** Largest stack count of an item icon. */
+    public static final int MAX_ICON_COUNT = 99;
+    /** What an item id of an item icon looks like ({@code minecraft:stick}; the namespace is optional). */
+    public static final String ITEM_ID_PATTERN = "([a-z0-9_.-]{1,64}:)?[a-z0-9_./-]{1,128}";
 }

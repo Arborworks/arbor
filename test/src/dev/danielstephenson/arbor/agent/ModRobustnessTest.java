@@ -116,6 +116,51 @@ public final class ModRobustnessTest {
             threw = e.getMessage().contains("needs Arbor 0.7.0 or later");
         }
         check(threw, "Client.openScreen default throws a clear UnsupportedOperationException");
+        uiWidgets();
+    }
+
+    private static void uiWidgets() {
+        var w = Ui.column(Ui.slider("qty", "Qty", 0, 10, 1, 3), Ui.toggle("flag", "F", true),
+                Ui.cycle("mode", "M", java.util.List.of("a", "b"), 1),
+                Ui.list("rows", java.util.List.of(new dev.danielstephenson.arbor.api.ListItem("r1", "One")), -1),
+                Ui.tabs("tabs", new dev.danielstephenson.arbor.api.Tab("t1", "T1", Ui.label("x")),
+                        new dev.danielstephenson.arbor.api.Tab("t2", "T2", Ui.itemIcon("minecraft:diamond", 2))));
+        var ids = UiScreen.validate(w);
+        check(ids.get("qty") == dev.danielstephenson.arbor.api.Node.Kind.SLIDER && ids.size() == 5, "widget ids (slider, toggle, cycle, list, tabs) are collected: " + ids.keySet());
+        check(rejects(() -> Ui.slider("s", "S", 5, 5, 1, 5)), "slider with min >= max is rejected");
+        check(rejects(() -> Ui.slider("s", "S", 0, 10, 0, 5)), "slider with step 0 is rejected");
+        check(rejects(() -> Ui.slider("s", "S", 0, 10, 20, 5)), "slider with step > range is rejected");
+        check(rejects(() -> Ui.slider("s", "S", 0, 10, 1, 11)), "slider initial outside the range is rejected");
+        check(rejects(() -> Ui.slider("s", "S", 0, Double.NaN, 1, 1)), "slider with NaN is rejected");
+        check(rejects(() -> Ui.cycle("c", "C", java.util.List.of(), 0)), "cycle without options is rejected");
+        check(rejects(() -> Ui.cycle("c", "C", java.util.List.of("a"), 1)), "cycle initial index out of range is rejected");
+        check(rejects(() -> Ui.list("l", java.util.List.of(new dev.danielstephenson.arbor.api.ListItem("a", "x")), 1)),
+                "list selection out of range is rejected");
+        check(rejects(() -> UiScreen.validate(Ui.column(Ui.button("t1", "x"), Ui.tabs("tb",
+                new dev.danielstephenson.arbor.api.Tab("t1", "T", Ui.label("x")))))), "tab key clashing with an id is rejected");
+        check(rejects(() -> UiScreen.validate(Ui.list("l", java.util.List.of(new dev.danielstephenson.arbor.api.ListItem("a", "x"),
+                new dev.danielstephenson.arbor.api.ListItem("a", "y")), -1))), "duplicate row keys are rejected");
+        check(rejects(() -> Ui.tabs("t")), "tabs without a tab is rejected");
+        check(rejects(() -> Ui.itemIcon("Not An Id", 1)), "item icon with a bad item id is rejected");
+        check(rejects(() -> Ui.itemIcon("minecraft:stone", UiLimits.MAX_ICON_COUNT + 1)), "item icon count over the limit is rejected");
+        check(rejects(() -> Ui.itemIcon("minecraft:stone", 0)), "item icon count 0 is rejected");
+        check(UiScreen.builder("t").root(w).onChange("qty", (c, s) -> { }).onChange("tabs", (c, s) -> { }).build() != null,
+                "onChange accepts slider and tabs");
+        check(rejects(() -> UiScreen.builder("t").root(w).onClick("qty", (c, s) -> { }).build()), "onClick on a slider is rejected");
+        var n = Ui.slider("s", "S", 0, 1, 0.25, 0);
+        check(UiScreens.snap(n, 0.3) == 0.25 && UiScreens.snap(n, 5) == 1.0 && UiScreens.snap(n, -3) == 0.0, "slider values snap and clamp");
+        check(UiScreens.snap(Ui.slider("s", "S", 0, 10, 3, 0), 10) == 9.0, "a last partial step stays inside the range");
+        check(UiScreens.formatNumber(7).equals("7") && UiScreens.formatNumber(2.5).equals("2.5"), "slider values print without a trailing .0");
+        var state = new dev.danielstephenson.arbor.api.UiState() {
+            public String text(String id) { return ""; }
+            public void set(String id, String value) { }
+            public java.util.Map<String, String> snapshot() { return java.util.Map.of(); }
+        };
+        boolean[] threw = {false, false, false};
+        try { state.flag("a"); } catch (UnsupportedOperationException e) { threw[0] = e.getMessage().contains("needs Arbor 0.7.0 or later"); }
+        try { state.index("a"); } catch (UnsupportedOperationException e) { threw[1] = true; }
+        try { state.setNumber("a", 1); } catch (UnsupportedOperationException e) { threw[2] = true; }
+        check(threw[0] && threw[1] && threw[2], "UiState widget methods default to a clear UnsupportedOperationException");
     }
 
     // ---- pure pieces ----

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **UI tree (U1b): slider, toggle, cycle, tabs, list, item icons.** `Ui.slider/toggle/cycle/list/tabs/itemIcon` (with
+  `Tab` and `ListItem`) join the declarative screens; `UiState` gains `flag`, `index`, `setNumber`, `setFlag`,
+  `setIndex`, and `onChange` works for every widget with an id. The agent builds `Checkbox`, `CycleButton`,
+  `ItemDisplayWidget` and a generated `AbstractSliderButton` subclass; tabs and lists are built from buttons. New
+  limits: 256 options or rows, 16 tabs, icon counts 1 to 99. Compatibility: all additions are default methods that
+  throw "needs Arbor 0.7.0 or later" on an older Arbor. The example client mod gains a `ui-widgets` key (I). `check.sh`
+  proves slider, toggle, cycle, tabs, list and icons on a real client (`scripts/client-steps-ui-*.sh`). See docs/ui.md.
 - **Data mods (D1): a mod with no code.** A folder in `mods/` (or a jar) with an `arbor-mod.json` defines virtual
   items, shaped and shapeless recipes, simple commands (reply text, permission level, give an item) and event rules
   (cancel a block break of X in dimension Y, a join message, give an item), all through the existing API; no new game

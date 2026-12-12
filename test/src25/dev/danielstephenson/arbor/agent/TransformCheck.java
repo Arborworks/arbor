@@ -134,6 +134,19 @@ public final class TransformCheck {
         {"org/joml/Matrix3x2f", "scale", "(FF)Lorg/joml/Matrix3x2f;"},
         {"net/minecraft/client/gui/components/Button$OnPress", "onPress",
             "(Lnet/minecraft/client/gui/components/Button;)V"},
+        {"net/minecraft/client/gui/components/Checkbox", "builder", null},
+        {"net/minecraft/client/gui/components/Checkbox$Builder", "selected", null},
+        {"net/minecraft/client/gui/components/Checkbox$Builder", "onValueChange", null},
+        {"net/minecraft/client/gui/components/Checkbox$Builder", "build", null},
+        {"net/minecraft/client/gui/components/Checkbox$OnValueChange", "onValueChange", null},
+        {"net/minecraft/client/gui/components/CycleButton", "builder", null},
+        {"net/minecraft/client/gui/components/CycleButton$Builder", "withValues", null},
+        {"net/minecraft/client/gui/components/CycleButton$Builder", "create", null},
+        {"net/minecraft/client/gui/components/CycleButton$OnValueChange", "onValueChange", null},
+        {"net/minecraft/client/gui/components/ItemDisplayWidget", "<init>", null},
+        {"net/minecraft/client/gui/components/AbstractWidget", "active", "Z"},
+        {"net/minecraft/client/gui/components/AbstractWidget", "setMessage", null},
+        {"net/minecraft/client/gui/components/AbstractSliderButton", "setValue", "(D)V"},
         {"net/minecraft/network/chat/Component", "literal", "(Ljava/lang/String;)Lnet/minecraft/network/chat/MutableComponent;"},
     };
 
@@ -158,6 +171,20 @@ public final class TransformCheck {
                 + " extends Screen, init() -> ArborBridge (" + errors.size() + " verify error(s))");
         errors.stream().limit(3).forEach(e -> System.out.println("     " + e.getMessage()));
         if (!errors.isEmpty() || !shape) {
+            failures++;
+        }
+        byte[] sliderBytes = SliderClassGenerator.bytes();
+        ClassFile sliderCf = ClassFile.of(ClassFile.ClassHierarchyResolverOption.of(resolver.orElse(ClassHierarchyResolver.of(
+                java.util.Set.of(), java.util.Map.of(
+                        java.lang.constant.ClassDesc.of("net.minecraft.client.gui.components.ArborSlider"),
+                        java.lang.constant.ClassDesc.of("net.minecraft.client.gui.components.AbstractSliderButton"))))));
+        List<VerifyError> sliderErrors = sliderCf.verify(sliderBytes);
+        boolean sliderShape = cf.parse(sliderBytes).superclass().orElseThrow().asInternalName()
+                .equals("net/minecraft/client/gui/components/AbstractSliderButton");
+        System.out.println((sliderErrors.isEmpty() && sliderShape ? "ok   " : "FAIL ") + "generated ArborSlider extends AbstractSliderButton ("
+                + sliderErrors.size() + " verify error(s))");
+        sliderErrors.stream().limit(3).forEach(e -> System.out.println("     " + e.getMessage()));
+        if (!sliderErrors.isEmpty() || !sliderShape) {
             failures++;
         }
         int missing = 0;
