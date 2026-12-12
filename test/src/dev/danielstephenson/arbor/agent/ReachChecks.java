@@ -62,6 +62,32 @@ final class ReachChecks {
         public Object getBlock() { return this; }
     }
 
+    /** BlockPos stand-in (also a mutable one: the fields can change after the hook). */
+    public static final class Pos {
+        int x, y, z;
+        Pos(int x, int y, int z) { this.x = x; this.y = y; this.z = z; }
+        public int getX() { return x; }
+        public int getY() { return y; }
+        public int getZ() { return z; }
+    }
+
+    /** Vec3, Direction, ServerExplosion and PistonStructureResolver stand-ins for the world protection events. */
+    public static final class Vec { public double x() { return 5.5; } public double y() { return 64; } public double z() { return -2.5; } }
+    public static final class Dir { public String getName() { return "east"; } }
+    public static final class Blast {
+        public Lvl level() { return new Lvl("minecraft:overworld"); }
+        public Vec center() { return new Vec(); }
+        public float radius() { return 4f; }
+        public Object getDirectSourceEntity() { return null; }
+    }
+    public static final class Resolver {
+        final Dir dir;
+        Resolver(Dir dir) { this.dir = dir; }
+        public Dir getPushDirection() { return dir; }
+        public List<Object> getToPush() { return List.of(new Pos(1, 2, 3), new Pos(2, 2, 3)); }
+        public List<Object> getToDestroy() { return List.of(new Pos(3, 2, 3)); }
+    }
+
     /** MinecraftServer stand-in: getPlayerList().getPlayers(). */
     public static final class Srv {
         final List<Object> players = new ArrayList<>();
@@ -179,7 +205,59 @@ final class ReachChecks {
         check(!area.contains(new BlockPos(4, 0, 6)), "outside the box");
         check(GameSidebar.unique(java.util.Arrays.asList("a", "b", "a", null, null)).equals(List.of("a", "b", "a ", " ", "  ")),
                 "sidebar lines: equal ones kept apart");
+        worldProtection();
         System.out.println("ReachChecks: PASS");
+    }
+
+    /** A8: explosion list edits and cancel, the piston gate, and fire (a reused mutable position is copied). */
+    private static void worldProtection() {
+        EventBus bus = new EventBus(new CommandRegistry());
+        Events events = bus.events("world-smoke");
+        List<String> seen = new ArrayList<>();
+        events.onBeforeExplosion(e -> {
+            seen.add("boom " + e.dimension() + " " + e.center().blockPos() + " r" + e.radius() + " " + e.blocks());
+            e.blocks().removeIf(b -> b.y() < 0);
+            if (e.blocks().size() == 1) {
+                e.cancel();
+            }
+        });
+        events.onBeforePistonMove(e -> {
+            seen.add("piston " + e.pos() + " " + e.direction() + " " + e.extending() + " " + e.moved() + " " + e.destroyed());
+            if (e.moved().size() == 2) {
+                e.cancel();
+            }
+        });
+        events.onBeforeFireSpread(e -> {
+            seen.add(e.kind() + " " + e.pos() + " " + e.blockId() + " " + e.from().map(Object::toString).orElse("-"));
+            if (e.pos().x() == 7) {
+                e.cancel();
+            }
+        });
+        ArborBridge.install(bus);
+
+        List<Object> blocks = new ArrayList<>(List.of(new Pos(1, 1, 1), new Pos(2, -5, 2), new Pos(3, 3, 3)));
+        ArborBridge.fire(HookPoint.BEFORE_EXPLOSION, new Blast(), blocks);
+        check(blocks.size() == 2 && ((Pos) blocks.get(1)).x == 3, "explosion: the removed block is out of the game's list");
+        check(seen.get(0).equals("boom minecraft:overworld 5, 64, -3 r4.0 [1, 1, 1, 2, -5, 2, 3, 3, 3]"), "explosion facade: " + seen);
+        blocks.remove(0);
+        ArborBridge.fire(HookPoint.BEFORE_EXPLOSION, new Blast(), blocks);
+        check(blocks.isEmpty(), "explosion: cancel clears the game's list");
+
+        Dir east = new Dir();
+        Object[] args = {new Lvl("minecraft:overworld"), new Pos(0, 2, 3), east};
+        check(ArborBridge.gate(1, HookPoint.BEFORE_PISTON_MOVE, new Resolver(east), args) == 0, "piston: cancelled gate gives 0");
+        check(seen.get(2).equals("piston 0, 2, 3 east true [1, 2, 3, 2, 2, 3] [3, 2, 3]"), "piston facade: " + seen.get(2));
+        check(ArborBridge.gate(1, HookPoint.BEFORE_FIRE_IGNITE, new Object(),
+                new Object[] {new Lvl("minecraft:overworld"), new Pos(7, 1, 1), new Pos(6, 1, 1)}) == 0, "fire: cancelled gate gives 0");
+        Pos moving = new Pos(8, 1, 1);
+        check(ArborBridge.gate(5, HookPoint.BEFORE_FIRE_IGNITE, new Object(),
+                new Object[] {new Lvl("minecraft:overworld"), moving, new Pos(6, 1, 1)}) == 5, "fire: allowed gate keeps the odds");
+        moving.x = 7;   // the game reuses the position: the event must have copied it
+        check(ArborBridge.cancel(HookPoint.BEFORE_FIRE_BURN, new Object(), new Object[] {new Lvl("minecraft:overworld"), new Pos(7, 0, 0)}),
+                "fire burn cancelled");
+        check(seen.get(3).startsWith("ignite 7, 1, 1 ") && seen.get(3).endsWith(" 6, 1, 1"), "fire facade: " + seen.get(3));
+        check(seen.get(4).startsWith("ignite 8, 1, 1 "), "mutable position copied: " + seen.get(4));
+        check(seen.get(5).startsWith("burn 7, 0, 0 ") && seen.get(5).endsWith(" -"), "burn facade: " + seen.get(5));
     }
 
     private static void tickTimes(Srv server, int n) {

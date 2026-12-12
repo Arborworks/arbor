@@ -261,9 +261,13 @@ final class GameAccess {
 
     /** The block id at a {@code BlockHitResult}'s position in a level ({@code Level.getBlockState(BlockPos)} etc.). */
     static String blockId(Object level, Object hitResult) {
+        return unchecked("block lookup", () -> blockIdAt(level, Reflect.call(hitResult, "getBlockPos")));
+    }
+
+    /** The block id at a game {@code BlockPos} in a level. */
+    static String blockIdAt(Object level, Object gamePos) {
         return unchecked("block lookup", () -> {
-            Object pos = Reflect.call(hitResult, "getBlockPos");
-            Object block = Reflect.call(Reflect.call(level, "getBlockState", pos), "getBlock");
+            Object block = Reflect.call(Reflect.call(level, "getBlockState", gamePos), "getBlock");
             Object registry = Reflect.gameClass(level, "net.minecraft.core.registries.BuiltInRegistries").getField("BLOCK").get(null);
             return String.valueOf(Reflect.call(registry, "getKey", block));
         });

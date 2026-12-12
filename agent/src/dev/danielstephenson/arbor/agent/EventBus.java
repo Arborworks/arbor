@@ -18,6 +18,9 @@ import dev.danielstephenson.arbor.api.DamageEvent;
 import dev.danielstephenson.arbor.api.EntityDeath;
 import dev.danielstephenson.arbor.api.EntityInteract;
 import dev.danielstephenson.arbor.api.EntityInteractEvent;
+import dev.danielstephenson.arbor.api.ExplosionEvent;
+import dev.danielstephenson.arbor.api.FireSpreadEvent;
+import dev.danielstephenson.arbor.api.PistonMoveEvent;
 import dev.danielstephenson.arbor.api.HudCanvas;
 import dev.danielstephenson.arbor.api.KeyBinding;
 import dev.danielstephenson.arbor.api.ItemUseEvent;
@@ -95,6 +98,10 @@ final class EventBus implements ArborBridge.Sink {
         converters.put(HookPoint.ENTITY_INTERACT, Facades::entityInteract);
         converters.put(HookPoint.BEFORE_ENTITY_INTERACT, Facades::beforeEntityInteract);
         converters.put(HookPoint.BEFORE_BLOCK_INTERACT, Facades::beforeBlockInteract);
+        converters.put(HookPoint.BEFORE_EXPLOSION, Facades::beforeExplosion);
+        converters.put(HookPoint.BEFORE_PISTON_MOVE, Facades::beforePistonMove);
+        converters.put(HookPoint.BEFORE_FIRE_IGNITE, Facades::beforeFireIgnite);
+        converters.put(HookPoint.BEFORE_FIRE_BURN, Facades::beforeFireBurn);
         converters.put(HookPoint.PLAYER_MOVED, (a, b) -> b);
         converters.put(HookPoint.BEFORE_CONTAINER_OPEN, Facades::beforeContainerOpen);
         converters.put(HookPoint.CONTAINER_OPEN, Facades::containerOpen);
@@ -165,6 +172,12 @@ final class EventBus implements ArborBridge.Sink {
             }
             @Override public void onBeforeBlockInteract(Consumer<BlockInteractEvent> l) {
                 add(HookPoint.BEFORE_BLOCK_INTERACT, modId, l);
+            }
+            @Override public void onBeforeExplosion(Consumer<ExplosionEvent> l) { add(HookPoint.BEFORE_EXPLOSION, modId, l); }
+            @Override public void onBeforePistonMove(Consumer<PistonMoveEvent> l) { add(HookPoint.BEFORE_PISTON_MOVE, modId, l); }
+            @Override public void onBeforeFireSpread(Consumer<FireSpreadEvent> l) {
+                add(HookPoint.BEFORE_FIRE_IGNITE, modId, l);
+                add(HookPoint.BEFORE_FIRE_BURN, modId, l);
             }
             @Override public void onPlayerMove(Consumer<PlayerMove> l) { add(HookPoint.PLAYER_MOVED, modId, l); }
             @Override public void onBeforeContainerOpen(Consumer<ContainerOpenEvent> l) {
