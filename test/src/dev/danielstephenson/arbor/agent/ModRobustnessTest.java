@@ -93,8 +93,8 @@ public final class ModRobustnessTest {
         }
         check(rejects(() -> UiScreen.validate(Ui.column(many))), "node count beyond the limit is rejected");
         check(rejects(() -> Ui.grid(UiLimits.MAX_GRID_COLUMNS + 1, Ui.label("a"))), "too many grid columns are rejected");
-        check(rejects(() -> Ui.label("x".repeat(UiLimits.MAX_TEXT + 1))), "over-long text is rejected");
-        check(rejects(() -> Ui.textField("f", "h", "x".repeat(UiLimits.MAX_FIELD_VALUE + 1))), "over-long field value is rejected");
+        check(rejects(() -> UiScreen.validate(Ui.label("x".repeat(UiLimits.MAX_TEXT + 1)))), "over-long text is rejected");
+        check(rejects(() -> UiScreen.validate(Ui.textField("f", "h", "x".repeat(UiLimits.MAX_FIELD_VALUE + 1)))), "over-long field value is rejected");
         check(rejects(() -> Ui.label("a").width(5000)), "out-of-range width is rejected");
         check(Ui.label("a").width(80).width() == 80, "width() returns a sized copy");
         Client old = new Client() {
