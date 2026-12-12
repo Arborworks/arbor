@@ -7,12 +7,14 @@ import dev.danielstephenson.arbor.api.HudCanvas.Anchor;
 import dev.danielstephenson.arbor.api.ModContext;
 import dev.danielstephenson.arbor.api.ModLogger;
 import dev.danielstephenson.arbor.api.ModScreen;
+import dev.danielstephenson.arbor.api.Ui;
+import dev.danielstephenson.arbor.api.UiScreen;
 
 /**
  * The example client mod: logs when the client has loaded, at the title screen, every N ticks and on
  * stop; shows a line of text in the top-left corner of the in-game HUD; registers two keys (they appear
  * in Controls under "Hello Arbor"): one writes to the chat and the action bar, one opens a small screen
- * with text and buttons.
+ * with text and buttons; a third key opens a declarative UI-tree screen (a row, a grid, a text field, buttons).
  */
 public final class HelloArborClient implements ArborMod {
 
@@ -99,6 +101,11 @@ public final class HelloArborClient implements ArborMod {
                     log.info("key open-menu pressed");
                     client.openScreen(menu(log));
                 });
+        events.registerKey("ui-demo", "Open the UI tree demo", context.config().get("ui-key", "U"), "Hello Arbor",
+                client -> {
+                    log.info("key ui-demo pressed");
+                    client.openScreen(uiDemo(log));
+                });
     }
 
     /** A mod screen: a title, two lines of text and two buttons. */
@@ -111,6 +118,38 @@ public final class HelloArborClient implements ArborMod {
                     client.showMessage("hello from the example screen");
                 })
                 .button("Close", Client::closeScreen)
+                .build();
+    }
+
+    /**
+     * A screen from the declarative UI tree: a row (label + text field), a 3-column grid of buttons, and a row of
+     * buttons; every event is logged as {@code ui-demo: ...} (the proof script reads these lines).
+     */
+    private static UiScreen uiDemo(ModLogger log) {
+        return UiScreen.builder("UI tree demo")
+                .root(Ui.column(
+                        Ui.row(Ui.label("Name:"), Ui.textField("name", "type here", "").width(120)),
+                        Ui.spacer(0, 4),
+                        Ui.grid(3,
+                                Ui.button("a1", "A1").width(60), Ui.button("a2", "A2").width(60), Ui.button("a3", "A3").width(60),
+                                Ui.button("b1", "B1").width(60), Ui.button("b2", "B2").width(60), Ui.button("b3", "B3").width(60)),
+                        Ui.spacer(0, 4),
+                        Ui.row(Ui.button("hello", "Say hello").width(90), Ui.button("close", "Close").width(90))))
+                .onChange("name", (client, state) -> log.info("ui-demo: change name=" + state.text("name")))
+                .onClick("a1", (client, state) -> log.info("ui-demo: click a1"))
+                .onClick("a2", (client, state) -> log.info("ui-demo: click a2"))
+                .onClick("a3", (client, state) -> log.info("ui-demo: click a3"))
+                .onClick("b1", (client, state) -> log.info("ui-demo: click b1"))
+                .onClick("b2", (client, state) -> log.info("ui-demo: click b2"))
+                .onClick("b3", (client, state) -> log.info("ui-demo: click b3"))
+                .onClick("hello", (client, state) -> {
+                    log.info("ui-demo: click hello name=" + state.text("name"));
+                    client.showMessage("hello " + state.text("name") + " (from the UI tree demo)");
+                })
+                .onClick("close", (client, state) -> {
+                    log.info("ui-demo: click close");
+                    client.closeScreen();
+                })
                 .build();
     }
 
