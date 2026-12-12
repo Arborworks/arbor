@@ -14,6 +14,13 @@ import dev.danielstephenson.arbor.api.EntityInteract;
 import dev.danielstephenson.arbor.api.EntityInteractEvent;
 import dev.danielstephenson.arbor.api.EntityHandle;
 import dev.danielstephenson.arbor.api.EntityRef;
+import dev.danielstephenson.arbor.api.ExplosionEvent;
+import dev.danielstephenson.arbor.api.FireSpreadEvent;
+import dev.danielstephenson.arbor.api.Location;
+import dev.danielstephenson.arbor.api.PistonMoveEvent;
+import java.util.AbstractList;
+import java.util.ArrayList;
+import java.util.List;
 import dev.danielstephenson.arbor.api.HudCanvas;
 import dev.danielstephenson.arbor.api.ItemUseEvent;
 import dev.danielstephenson.arbor.api.ItemView;
@@ -510,6 +517,103 @@ final class Facades {
             @Override public BlockPos pos() { return pos; }
             @Override public String dimension() { return p.location().dimension(); }
         };
+    }
+
+    /**
+     * An explosion before its blocks go: subjects are the ServerExplosion and the game's mutable list of
+     * destroyed positions (edited in place, so removing or clearing it is the whole effect).
+     */
+    @SuppressWarnings("unchecked")
+    static ExplosionEvent beforeExplosion(Object explosion, Object list) {
+        List<Object> game = (List<Object>) list;
+        Object level = call(explosion, "level");
+        Object center = call(explosion, "center");
+        Location at = new Location(GameAccess.dimension(level), asDouble(call(center, "x")),
+                asDouble(call(center, "y")), asDouble(call(center, "z")), 0f, 0f);
+        float radius = call(explosion, "radius") instanceof Float f ? f : 0f;
+        Object src = call(explosion, "getDirectSourceEntity");
+        Optional<EntityHandle> source = Optional.ofNullable(entityHandle(src));
+        List<BlockPos> blocks = new AbstractList<>() {
+            @Override public BlockPos get(int i) { return blockPos(game.get(i)); }
+            @Override public int size() { return game.size(); }
+            @Override public BlockPos remove(int i) { return blockPos(game.remove(i)); }
+        };
+        return new ExplosionEvent() {
+            private volatile boolean cancelled;
+            @Override public String dimension() { return at.dimension(); }
+            @Override public Location center() { return at; }
+            @Override public float radius() { return radius; }
+            @Override public Optional<EntityHandle> source() { return source; }
+            @Override public List<BlockPos> blocks() { return blocks; }
+            @Override public void cancel() { cancelled = true; game.clear(); }
+            @Override public boolean isCancelled() { return cancelled; }
+        };
+    }
+
+    /**
+     * A piston about to move: subjects are the PistonStructureResolver (it already resolved) and
+     * {@code Object[] {Level, piston BlockPos, Direction}} (the arguments of {@code moveBlocks}).
+     */
+    @SuppressWarnings("unchecked")
+    static PistonMoveEvent beforePistonMove(Object resolver, Object extra) {
+        Object[] parts = (Object[]) extra;
+        String dimension = GameAccess.dimension(parts[0]);
+        BlockPos piston = blockPos(parts[1]);
+        Object push = call(resolver, "getPushDirection");
+        boolean extending = push != null && push.equals(parts[2]);
+        String direction = String.valueOf(call(push, "getName"));
+        List<BlockPos> moved = new ArrayList<>();
+        for (Object o : (List<Object>) call(resolver, "getToPush")) {
+            moved.add(blockPos(o));
+        }
+        List<BlockPos> destroyed = new ArrayList<>();
+        for (Object o : (List<Object>) call(resolver, "getToDestroy")) {
+            destroyed.add(blockPos(o));
+        }
+        return new PistonMoveEvent() {
+            private volatile boolean cancelled;
+            @Override public String dimension() { return dimension; }
+            @Override public BlockPos pos() { return piston; }
+            @Override public String direction() { return direction; }
+            @Override public boolean extending() { return extending; }
+            @Override public List<BlockPos> moved() { return moved; }
+            @Override public List<BlockPos> destroyed() { return destroyed; }
+            @Override public void cancel() { cancelled = true; }
+            @Override public boolean isCancelled() { return cancelled; }
+        };
+    }
+
+    /** Fire about to ignite a neighbour: subjects are the FireBlock and {@code Object[] {level, target, fire pos}}. */
+    static FireSpreadEvent beforeFireIgnite(Object fireBlock, Object extra) {
+        Object[] parts = (Object[]) extra;
+        return fireEvent(parts[0], parts[1], "ignite", blockPos(parts[2]));
+    }
+
+    /** Fire about to burn a block: subjects are the FireBlock and {@code Object[] {level, burning block pos}}. */
+    static FireSpreadEvent beforeFireBurn(Object fireBlock, Object extra) {
+        Object[] parts = (Object[]) extra;
+        return fireEvent(parts[0], parts[1], "burn", null);
+    }
+
+    private static FireSpreadEvent fireEvent(Object level, Object gamePos, String kind, BlockPos from) {
+        // gamePos can be the loop's reused mutable position: read everything now
+        BlockPos pos = blockPos(gamePos);
+        String dimension = GameAccess.dimension(level);
+        String block = GameAccess.blockIdAt(level, gamePos);
+        return new FireSpreadEvent() {
+            private volatile boolean cancelled;
+            @Override public String dimension() { return dimension; }
+            @Override public BlockPos pos() { return pos; }
+            @Override public String blockId() { return block; }
+            @Override public String kind() { return kind; }
+            @Override public Optional<BlockPos> from() { return Optional.ofNullable(from); }
+            @Override public void cancel() { cancelled = true; }
+            @Override public boolean isCancelled() { return cancelled; }
+        };
+    }
+
+    private static double asDouble(Object o) {
+        return o instanceof Double d ? d : 0;
     }
 
     private static boolean hasMethod(Object target, String name) {
