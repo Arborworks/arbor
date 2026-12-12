@@ -1,5 +1,7 @@
 package dev.danielstephenson.arbor.api;
 
+import java.util.function.Consumer;
+
 /**
  * Describes one command with arguments and a permission level; {@link #executes} registers it.
  * <pre>
@@ -20,6 +22,53 @@ public interface CommandBuilder {
 
     /** An optional argument; optional arguments come after all required ones. */
     CommandBuilder optionalArgument(String name, ArgType type);
+
+    /**
+     * A required argument that must be one of a fixed set of words, see {@link ArgType#choice}. Default method:
+     * existing implementations still compile.
+     */
+    default CommandBuilder argument(String name, Choice choice) {
+        throw new UnsupportedOperationException("argument(Choice)");
+    }
+
+    /** An optional {@link Choice} argument (after all required ones). */
+    default CommandBuilder optionalArgument(String name, Choice choice) {
+        throw new UnsupportedOperationException("optionalArgument(Choice)");
+    }
+
+    /**
+     * A literal subcommand: {@code /name literal ...}. {@code configure} gets a builder for the subcommand, which has
+     * its own {@link #permission}, arguments, {@link #executes} (here it only sets the handler; the top-level command
+     * is what registers) and further {@code literal}s, e.g. {@code /nations config set <key> <value>}. Each literal
+     * shows in the client's tab completion as a real word. A command (or subcommand) has either arguments or
+     * subcommands, not both; the command itself may still have a handler, which runs for the bare
+     * {@code /name}. A subcommand's permission applies on top of its parent's (the stricter wins; players below it
+     * do not see it). Mistakes (a second literal of the same name, a subcommand that does nothing) ignore the whole
+     * command with a warning.
+     * <pre>
+     *   commands.command("pets")
+     *       .literal("tame", c -> c.executes(sender -> ...))
+     *       .literal("rename", c -> c.argument("name", ArgType.WORD).executes(...))
+     *       .literal("admin", c -> c.permission(2).literal("reset", r -> r.executes(...)))
+     *       .register();
+     * </pre>
+     */
+    default CommandBuilder literal(String name, Consumer<CommandBuilder> configure) {
+        throw new UnsupportedOperationException("literal");
+    }
+
+    /** Other names for this top-level command (Brigadier redirects), see {@link Commands#alias}. */
+    default CommandBuilder alias(String... aliases) {
+        throw new UnsupportedOperationException("alias");
+    }
+
+    /**
+     * Registers a command that has no handler of its own, only subcommands: bare {@code /name} then reports the
+     * game's usual "Incorrect argument". Top level only.
+     */
+    default void register() {
+        throw new UnsupportedOperationException("register");
+    }
 
     /** Registers the command. Read arguments with {@code sender.args()}. */
     void executes(CommandHandler handler);

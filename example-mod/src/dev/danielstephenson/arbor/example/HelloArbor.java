@@ -160,6 +160,27 @@ public final class HelloArbor implements ArborMod {
             log.info("/hello run by " + sender.name() + (sender.args().has("name") ? " for " + who : ""));
             sender.reply(greeting + ", " + who + " (mods: " + String.join(", ", context.loadedMods()) + ")");
         });
+        // /arbortree: subcommands, nested subcommands, a Choice argument, per-literal permission and aliases
+        // (proven by check.sh from the console and from a level-0 bot; each handler logs "cmd test: ...")
+        commands.command("arbortree")
+                .literal("tame", c -> c.executes(sender -> cmdTest(log, sender, "tame by " + sender.name())))
+                .literal("rename", c -> c.argument("name", ArgType.WORD).executes(sender ->
+                        cmdTest(log, sender, "rename to " + sender.args().string("name"))))
+                .literal("mode", c -> c.argument("kind", ArgType.choice("wild", "tame", "sit"))
+                        .optionalArgument("note", ArgType.TEXT).executes(sender -> cmdTest(log, sender,
+                                "mode " + sender.args().string("kind") + (sender.args().has("note")
+                                        ? " note " + sender.args().string("note") : ""))))
+                .literal("config", c -> c
+                        .literal("set", s -> s.argument("key", ArgType.choice("speed", "color")).argument("value", ArgType.TEXT)
+                                .executes(sender -> cmdTest(log, sender, "config set " + sender.args().string("key")
+                                        + " = " + sender.args().string("value"))))
+                        .literal("get", g -> g.argument("key", ArgType.choice("speed", "color")).executes(sender ->
+                                cmdTest(log, sender, "config get " + sender.args().string("key")))))
+                .literal("admin", c -> c.permission(2).literal("wipe", w -> w.executes(sender ->
+                        cmdTest(log, sender, "admin wipe by " + sender.name()))))
+                .alias("atree")
+                .executes(sender -> cmdTest(log, sender, "root, no subcommand"));
+        commands.alias("at", "arbortree");
         // /poke <target> [times]: game masters (operator level 2) and the console only
         commands.command("poke").permission(2).argument("target", ArgType.PLAYER)
                 .optionalArgument("times", ArgType.INTEGER).executes(sender -> {
@@ -447,5 +468,10 @@ public final class HelloArbor implements ArborMod {
 
     private static String num(double d) {
         return String.format(Locale.ROOT, "%s", d);
+    }
+
+    private static void cmdTest(ModLogger log, dev.danielstephenson.arbor.api.CommandSender sender, String what) {
+        log.info("cmd test: " + what);
+        sender.reply("cmd test: " + what);
     }
 }

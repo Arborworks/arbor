@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+- **Commands (A4): subcommands, aliases, choices.** `CommandBuilder.literal(name, c -> ...)` adds a literal subcommand
+  with its own arguments, `permission(level)` and handler, and nested literals (`/nations config set <key> <value>`);
+  each literal is a real node in the client's command tree, so tab completion shows it, and a player below its
+  permission level does not see it. `CommandBuilder.register()` registers a command that has only subcommands (`executes`
+  still registers one with a handler for the bare `/name`). `CommandBuilder.alias(String...)` and `Commands.alias(alias, target)`
+  give a command a second name (a Brigadier redirect that keeps the target's permission). `ArgType.choice("a", "b")` is an
+  argument restricted to a fixed set of words, tab-completed from the set (`CommandBuilder.argument(String, Choice)`
+  and `optionalArgument(String, Choice)`); anything else is refused with the game's red error and the handler does not
+  run. Compatibility: `ArgType` stays an enum (a new static method, no new constant, so `switch` statements and
+  `ArgType.WORD` in existing mods are unaffected), the new `CommandBuilder` and `Commands` methods are default methods
+  (existing implementations still compile and link), `Choice` is a new record, and existing commands register and run
+  exactly as before. `check.sh` proves each on a real server: literal dispatch, arguments under a literal, two-level
+  literals, a level-2 literal refused to a level-0 bot and absent from its command tree (present after `op`), both alias
+  forms, an accepted and a refused choice, and the tab completion answers.
+
 ## 0.5.0 (2026-12-11)
 
 - **Check:** the plain-game removal stage ignores Minecraft Services Discovery warnings (`discovery.minecraftservices.com` not resolvable), which come from offline DNS, not from the world.

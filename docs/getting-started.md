@@ -127,7 +127,7 @@ carries on; the game and other mods are not affected.
 ```
 
 Argument types (`WORD`, `TEXT`, `INTEGER`, `PLAYER`) are types the vanilla client already knows, so tab
-completion works with an unmodified client. `.permission(2)` restricts a command to game masters; players below
+completion works with an unmodified client (`ArgType.choice("a", "b")` is a word from a fixed set, tab-completed; `.literal("name", c -> ...)` adds subcommands and `.alias("other")` a second name, see the README). `.permission(2)` restricts a command to game masters; players below
 the level do not see it.
 
 ### The client part

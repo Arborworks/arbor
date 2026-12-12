@@ -65,6 +65,7 @@ ITEMS = {1060: "minecraft:stick", 1013: "minecraft:emerald", 1145: "minecraft:pa
 # clientbound add_entity 1 (entity id varint first). Layouts: javap of each STREAM_CODEC / constructor.
 SB_CLIENT_COMMAND, SB_INTERACT, SB_USE_ITEM = 12, 26, 67
 CB_ADD_ENTITY = 1
+CB_COMMAND_SUGGESTIONS, CB_COMMANDS, SB_COMMAND_SUGGESTION = 15, 16, 15  # --events cues `cmd`, `suggest`, `tree`
 # entity_type registry id of minecraft:pig (registries.json from the data-generator report)
 ENTITY_TYPE_PIG = 101
 # server display packets (packets.json ids; layouts: javap -c of each STREAM_CODEC / constructor)
@@ -405,6 +406,9 @@ def print_display_packet(pid, data):
         print("bot: score reset '%s'" % read_string(data, 0)[0], flush=True)
 
 
+commands_tree = {"data": None}  # the last ClientboundCommandsPacket body
+
+
 def run_cue(c, cue, entities, args=(), pos=None):
     """--events mode: the console tells the bot what to do with `tellraw ArborBot "arbor-cue <name>"`."""
     global use_sequence
@@ -424,6 +428,24 @@ def run_cue(c, cue, entities, args=(), pos=None):
         c.send(SB_USE_ITEM_ON, varint(0) + block_pos(x, y, z) + varint(1) + struct.pack(">fff", 0.5, 1.0, 0.5)
                + b"\x00\x00" + varint(use_sequence))
         print("bot: used the block at %d, %d, %d" % (x, y, z), flush=True)
+    elif cue == "cmd":
+        # a chat command typed as the player: `arbor-cue cmd pets rename Fido` runs /pets rename Fido
+        line = " ".join(args).strip("\"'")
+        c.send(SB_CHAT_COMMAND, string(line))
+        print("bot: ran /%s" % line, flush=True)
+    elif cue == "suggest":
+        # tab completion: ServerboundCommandSuggestionPacket (transaction id varint, command string)
+        line = " ".join(args).strip("\"'").replace("~", " ")  # the cue loses a trailing space, so `~` stands for it
+        c.send(SB_COMMAND_SUGGESTION, varint(7) + string(line))
+        print("bot: asked for suggestions of '%s'" % line, flush=True)
+    elif cue == "tree":
+        # the last command tree the server sent (ClientboundCommandsPacket): which of the given words are
+        # in it as a node name or a string (literals are length-prefixed strings in the packet)
+        words = [w.strip("\"'") for w in args]
+        tree = commands_tree["data"]
+        found = [w for w in words if tree and (bytes([len(w)]) + w.encode()) in tree]
+        print("bot: command tree has %s" % (",".join(found) or "none"), flush=True)
+        print("bot: command tree lacks %s" % (",".join(w for w in words if w not in found) or "none"), flush=True)
     elif cue == "interact":
         if not entities:
             print("bot: no entity to interact with", flush=True)
@@ -565,6 +587,24 @@ def main():
                     end = 0
                 else:
                     run_cue(c, cue, entities, text.split("arbor-cue ", 1)[1].split()[1:], pos)
+        elif pid == CB_COMMANDS:
+            commands_tree["data"] = data
+        elif pid == CB_COMMAND_SUGGESTIONS:
+            # transaction id, range start, range length, count, then each: text string, tooltip bool (+ component)
+            p = 0
+            _, p = _varint_at(data, p)
+            _, p = _varint_at(data, p)
+            _, p = _varint_at(data, p)
+            count, p = _varint_at(data, p)
+            words = []
+            for _ in range(count):
+                word, p = read_string(data, p)
+                words.append(word)
+                has_tip = data[p]
+                p += 1
+                if has_tip:
+                    break  # a tooltip component: not decoded (Arbor's choices have none)
+            print("bot: suggestions: %s" % ",".join(words), flush=True)
         elif pid in (CB_OPEN_SCREEN, CB_BOSS_EVENT, CB_RESET_SCORE, CB_SET_DISPLAY_OBJECTIVE, CB_SET_OBJECTIVE, CB_SET_SCORE) and events:
             print_display_packet(pid, data)
         elif pid == CB_CHUNK_BATCH_FINISHED and events:
