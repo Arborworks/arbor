@@ -46,7 +46,7 @@ public final class UiScreen {
         return clicks.get(id);
     }
 
-    /** The change handler of text field {@code id}, or {@code null}. */
+    /** The change handler of widget {@code id} (any kind but button), or {@code null}. */
     public BiConsumer<Client, UiState> changeHandler(String id) {
         return changes.get(id);
     }
@@ -60,8 +60,9 @@ public final class UiScreen {
     }
 
     /**
-     * Checks a tree against {@link UiLimits} and the id rules and returns the widget ids in tree order (buttons
-     * and text fields, mapped to their kind).
+     * Checks a tree against {@link UiLimits} and the id rules and returns the widget ids in tree order (buttons,
+     * text fields, sliders, toggles, cycles, lists and tab bars, mapped to their kind). Tab ids count toward
+     * uniqueness but are not in the result.
      *
      * @throws IllegalArgumentException when the tree is too deep or large, has too long a text, an id that does
      *                                  not match {@link UiLimits#ID_PATTERN}, or an id used twice
@@ -72,11 +73,11 @@ public final class UiScreen {
         }
         Map<String, Node.Kind> ids = new LinkedHashMap<>();
         int[] count = {0};
-        walk(root, 1, count, ids);
+        walk(root, 1, count, ids, new HashSet<>());
         return ids;
     }
 
-    private static void walk(Node n, int depth, int[] count, Map<String, Node.Kind> ids) {
+    private static void walk(Node n, int depth, int[] count, Map<String, Node.Kind> ids, Set<String> used) {
         if (depth > UiLimits.MAX_DEPTH) {
             throw new IllegalArgumentException("UI tree deeper than " + UiLimits.MAX_DEPTH + " levels");
         }
@@ -91,16 +92,38 @@ public final class UiScreen {
         if (n.kind() == Node.Kind.TEXT_FIELD && n.text().length() > UiLimits.MAX_FIELD_VALUE) {
             throw new IllegalArgumentException("text field value longer than " + UiLimits.MAX_FIELD_VALUE + " characters");
         }
-        if (n.kind() == Node.Kind.BUTTON || n.kind() == Node.Kind.TEXT_FIELD) {
-            if (n.id() == null || !ID.matcher(n.id()).matches()) {
-                throw new IllegalArgumentException("widget id must match " + UiLimits.ID_PATTERN + ": " + n.id());
-            }
-            if (ids.put(n.id(), n.kind()) != null) {
-                throw new IllegalArgumentException("duplicate widget id: " + n.id());
+        if (n.hasId()) {
+            claim(n.id(), used);
+            ids.put(n.id(), n.kind());
+        }
+        for (String o : n.options()) {
+            if (o.length() > UiLimits.MAX_TEXT) {
+                throw new IllegalArgumentException("UI text longer than " + UiLimits.MAX_TEXT + " characters");
             }
         }
+        switch (n.kind()) {
+            case LIST -> {
+                Set<String> rows = new HashSet<>();
+                for (String key : n.keys()) {
+                    if (!ID.matcher(key).matches() || !rows.add(key)) {
+                        throw new IllegalArgumentException("list item id must be unique and match " + UiLimits.ID_PATTERN + ": " + key);
+                    }
+                }
+            }
+            case TABS -> n.keys().forEach(key -> claim(key, used));
+            default -> { }
+        }
         for (Node c : n.children()) {
-            walk(c, depth + 1, count, ids);
+            walk(c, depth + 1, count, ids, used);
+        }
+    }
+
+    private static void claim(String id, Set<String> used) {
+        if (id == null || !ID.matcher(id).matches()) {
+            throw new IllegalArgumentException("widget id must match " + UiLimits.ID_PATTERN + ": " + id);
+        }
+        if (!used.add(id)) {
+            throw new IllegalArgumentException("duplicate widget id: " + id);
         }
     }
 
@@ -126,7 +149,10 @@ public final class UiScreen {
             return put(clicks, id, handler);
         }
 
-        /** Runs when the text of field {@code id} changes (typing, paste, or {@link UiState#set}). */
+        /**
+         * Runs when the value of widget {@code id} changes: a text field's text (typing, paste, or {@link UiState#set}),
+         * a slider, toggle, cycle, list selection or the selected tab (by the player or through {@link UiState}).
+         */
         public Builder onChange(String id, BiConsumer<Client, UiState> handler) {
             return put(changes, id, handler);
         }
@@ -153,8 +179,9 @@ public final class UiScreen {
                 }
             }
             for (String id : changes.keySet()) {
-                if (ids.get(id) != Node.Kind.TEXT_FIELD) {
-                    throw new IllegalArgumentException("onChange: no text field with id " + id);
+                Node.Kind kind = ids.get(id);
+                if (kind == null || kind == Node.Kind.BUTTON) {
+                    throw new IllegalArgumentException("onChange: no text field, slider, toggle, cycle, list or tabs with id " + id);
                 }
             }
             return new UiScreen(this);

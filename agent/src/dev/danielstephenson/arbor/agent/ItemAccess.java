@@ -21,6 +21,19 @@ final class ItemAccess {
 
     private ItemAccess() {}
 
+    /** A plain stack of a registered item (minecraft:barrier when the id is unknown), for UI icons. */
+    static Object vanillaStack(Object gameObject, String itemId, int count) {
+        return GameAccess.unchecked("vanilla item stack", () -> {
+            Class<?> identifier = Reflect.gameClass(gameObject, P + "resources.Identifier");
+            Object registry = Reflect.gameClass(gameObject, P + "core.registries.BuiltInRegistries").getField("ITEM").get(null);
+            Object id = Reflect.call(identifier, "tryParse", itemId);
+            if (id == null || !(Boolean) Reflect.call(registry, "containsKey", id)) {
+                id = Reflect.call(identifier, "tryParse", "minecraft:barrier");
+            }
+            return Reflect.create(Reflect.gameClass(gameObject, P + "world.item.ItemStack"), Reflect.call(registry, "getValue", id), count);
+        });
+    }
+
     /** Builds a stack of {@code count} items: the stand-in plus the spec's components and the identity key. */
     static Object stack(Object gameObject, ItemSpec spec, String arborId, int count) {
         return GameAccess.unchecked("virtual item stack", () -> {
