@@ -11,6 +11,7 @@ import dev.danielstephenson.arbor.api.ChatMessage;
 import dev.danielstephenson.arbor.api.DamageEvent;
 import dev.danielstephenson.arbor.api.EntityDeath;
 import dev.danielstephenson.arbor.api.EntityInteract;
+import dev.danielstephenson.arbor.api.EntityHandle;
 import dev.danielstephenson.arbor.api.EntityRef;
 import dev.danielstephenson.arbor.api.HudCanvas;
 import dev.danielstephenson.arbor.api.ItemUseEvent;
@@ -80,6 +81,98 @@ final class Facades {
             @Override public Object handle() { return handle; }
             @Override public String toString() { return typeId() + " " + uuid(); }
         };
+    }
+
+    /** A live, mutable entity view (see {@link EntityHandle}); null for a null entity. */
+    static EntityHandle entityHandle(Object handle) {
+        if (handle == null) {
+            return null;
+        }
+        EntityRef ref = entity(handle);
+        return new EntityHandle() {
+            @Override public String typeId() { return ref.typeId(); }
+            @Override public UUID uuid() { return ref.uuid(); }
+            @Override public Optional<Player> player() { return ref.player(); }
+            @Override public Object handle() { return handle; }
+            @Override public dev.danielstephenson.arbor.api.Location location() { return GameAccess.location(handle); }
+            @Override public boolean alive() { return Boolean.TRUE.equals(call(handle, "isAlive")); }
+            @Override public boolean teleport(dev.danielstephenson.arbor.api.Location to) {
+                return to != null && GameAccess.teleport(handle, to);
+            }
+            @Override public Optional<String> customName() {
+                Object name = call(handle, "getCustomName");
+                return name == null ? Optional.empty() : Optional.of(String.valueOf(call(name, "getString")));
+            }
+            @Override public void setCustomName(String name) {
+                set(handle, "setCustomName", GameAccess.text(handle, name));
+                set(handle, "setCustomNameVisible", true);
+            }
+            @Override public void clearCustomName() {
+                set(handle, "setCustomName", (Object) null);
+                set(handle, "setCustomNameVisible", false);
+            }
+            @Override public boolean customNameVisible() { return Boolean.TRUE.equals(call(handle, "isCustomNameVisible")); }
+            @Override public void setCustomNameVisible(boolean visible) { set(handle, "setCustomNameVisible", visible); }
+            @Override public boolean persistent() { return Boolean.TRUE.equals(call(handle, "isPersistenceRequired")); }
+            @Override public boolean setPersistent(boolean persistent) {
+                if (!isMob()) {
+                    return false;
+                }
+                if (persistent) {
+                    set(handle, "setPersistenceRequired");
+                    return true;
+                }
+                // Mob has no public way back: the private flag that setPersistenceRequired sets
+                try {
+                    Class<?> mob = Class.forName("net.minecraft.world.entity.Mob", false, handle.getClass().getClassLoader());
+                    Field f = mob.getDeclaredField("persistenceRequired");
+                    f.setAccessible(true);
+                    f.setBoolean(handle, false);
+                    return true;
+                } catch (ReflectiveOperationException | RuntimeException e) {
+                    return false;
+                }
+            }
+            @Override public boolean aiEnabled() { return !Boolean.TRUE.equals(call(handle, "isNoAi")); }
+            @Override public boolean setAiEnabled(boolean enabled) {
+                if (!isMob()) {
+                    return false;
+                }
+                set(handle, "setNoAi", !enabled);
+                return true;
+            }
+            @Override public boolean invulnerable() { return Boolean.TRUE.equals(call(handle, "isPermanentlyInvulnerable")); }
+            @Override public void setInvulnerable(boolean invulnerable) { set(handle, "setPermanentlyInvulnerable", invulnerable); }
+            @Override public java.util.Set<String> tags() {
+                Object t = call(handle, "entityTags");
+                return t instanceof java.util.Set<?> s ? java.util.Set.copyOf(s.stream().map(String::valueOf).toList()) : java.util.Set.of();
+            }
+            @Override public boolean addTag(String tag) { return Boolean.TRUE.equals(callWith(handle, "addTag", tag)); }
+            @Override public boolean removeTag(String tag) { return Boolean.TRUE.equals(callWith(handle, "removeTag", tag)); }
+            private boolean isMob() {
+                for (Class<?> c = handle.getClass(); c != null; c = c.getSuperclass()) {
+                    if (c.getName().equals("net.minecraft.world.entity.Mob")) {
+                        return true;
+                    }
+                }
+                return false;
+            }
+            @Override public boolean equals(Object o) { return o instanceof EntityRef r && r.handle() == handle; }
+            @Override public int hashCode() { return System.identityHashCode(handle); }
+            @Override public String toString() { return ref.toString(); }
+        };
+    }
+
+    private static void set(Object target, String name, Object... args) {
+        callWith(target, name, args);
+    }
+
+    private static Object callWith(Object target, String name, Object... args) {
+        try {
+            return Reflect.call(target, name, args);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(name + " is not available on this game version: " + e, e);
+        }
     }
 
     /** Player death: subjects are the ServerPlayer and the DamageSource. */

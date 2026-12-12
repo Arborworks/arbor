@@ -18,6 +18,21 @@ import java.util.Map;
  */
 public final class DispatchSmokeTest {
 
+    /** A non-mob entity stand-in for EntityHandle: tags, alive, invulnerable flag. */
+    public static final class FakeEntity {
+        private final java.util.Set<String> tags = new java.util.HashSet<>();
+        private boolean invulnerable;
+        public java.util.UUID getUUID() { return new java.util.UUID(3, 4); }
+        public FakeType getType() { return new FakeType("minecraft:pig"); }
+        public boolean isAlive() { return true; }
+        public java.util.Set<String> entityTags() { return tags; }
+        public boolean addTag(String t) { return tags.add(t); }
+        public boolean removeTag(String t) { return tags.remove(t); }
+        public boolean isPermanentlyInvulnerable() { return invulnerable; }
+        public void setPermanentlyInvulnerable(boolean v) { invulnerable = v; }
+        public Object getCustomName() { return null; }
+    }
+
     /** ServerPlayer stand-in: public getPlainTextName(). */
     public static final class FakePlayer {
         public String getPlainTextName() { return "Steve"; }
@@ -208,6 +223,15 @@ public final class DispatchSmokeTest {
             ArborBridge.fireIfTrue(false, HookPoint.BLOCK_BREAK, new FakeGameMode(), new FakeBlockPos()); // must not fire
             ArborBridge.fireIfTrue(true, HookPoint.BLOCK_BREAK, new FakeGameMode(), new FakeBlockPos());
             ArborBridge.fire(HookPoint.CHAT_MESSAGE, new FakeListener(), new FakeChat());
+            // EntityHandle over a plain entity: tags, invulnerable, and the mob-only switches refuse a non-mob
+            var handle = Facades.entityHandle(new FakeEntity());
+            check(handle.typeId().equals("minecraft:pig") && handle.alive(), "entity handle type and alive");
+            check(handle.addTag("a") && !handle.addTag("a") && handle.hasTag("a") && handle.removeTag("a") && !handle.hasTag("a"),
+                    "entity handle tags");
+            handle.setInvulnerable(true);
+            check(handle.invulnerable(), "entity handle invulnerable");
+            check(!handle.setPersistent(true) && !handle.setAiEnabled(false) && handle.aiEnabled() && handle.customName().isEmpty(),
+                    "entity handle mob-only switches refuse a non-mob");
             // ChunkPos: floor division by 16, also for negative coordinates
             check(new dev.danielstephenson.arbor.api.BlockPos(-1, 64, -16).chunk("minecraft:overworld")
                     .equals(new dev.danielstephenson.arbor.api.ChunkPos("minecraft:overworld", -1, -1)), "block -1,-16 is chunk -1,-1");

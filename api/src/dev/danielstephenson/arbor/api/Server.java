@@ -38,6 +38,28 @@ public interface Server {
      */
     BossBar bossBar(String id);
 
+    /** The live entity with this uuid in any dimension (loaded chunks only), or empty. */
+    default Optional<EntityHandle> entity(UUID uuid) {
+        return Optional.empty();
+    }
+
+    /**
+     * Every loaded entity (players included) within {@code radius} blocks of the location, in the
+     * location's dimension; empty for an unknown dimension.
+     */
+    default List<EntityHandle> entitiesNear(Location center, double radius) {
+        return List.of();
+    }
+
+    /**
+     * Spawns an entity of the given type id ({@code "minecraft:pig"}) at the location and returns
+     * its handle; empty for an unknown type, a type that cannot be spawned, an unknown dimension
+     * or a refused spawn.
+     */
+    default Optional<EntityHandle> spawn(String entityTypeId, Location at) {
+        return Optional.empty();
+    }
+
     /** The scoreboard sidebar every player sees. */
     Sidebar sidebar();
 

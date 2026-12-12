@@ -4,6 +4,7 @@ import dev.danielstephenson.arbor.api.ArgType;
 import dev.danielstephenson.arbor.api.BossBar;
 import dev.danielstephenson.arbor.api.Box;
 import dev.danielstephenson.arbor.api.Commands;
+import dev.danielstephenson.arbor.api.EntityHandle;
 import dev.danielstephenson.arbor.api.DataStore;
 import dev.danielstephenson.arbor.api.Events;
 import dev.danielstephenson.arbor.api.ItemHandle;
@@ -240,6 +241,44 @@ public final class HelloArbor implements ArborMod {
         commands.command("arborshrink").permission(2).argument("target", ArgType.PLAYER)
                 .argument("count", ArgType.INTEGER).executes(sender -> log.info("shrank held by "
                         + sender.args().player("target").shrinkHeld(sender.args().integer("count"))));
+        // EntityHandle: spawn, name, tag, teleport, look up by uuid, find near, toggle AI/invulnerable/persistent
+        commands.command("arborentity").permission(2).argument("target", ArgType.PLAYER).executes(sender -> {
+            var server = context.server();
+            Location at = sender.args().player("target").location();
+            Optional<EntityHandle> spawned = server.spawn("minecraft:pig", at);
+            if (spawned.isEmpty()) {
+                log.info("entity test: spawn failed");
+                return;
+            }
+            EntityHandle pig = spawned.get();
+            log.info("entity test: spawned " + pig.typeId() + " alive " + pig.alive() + " at " + pig.location().blockPos()
+                    + " in " + pig.location().dimension());
+            pig.setCustomName("Rosie");
+            log.info("entity test: name " + pig.customName().orElse("none") + " visible " + pig.customNameVisible());
+            log.info("entity test: tag added " + pig.addTag("arbor_pet") + " again " + pig.addTag("arbor_pet")
+                    + " has " + pig.hasTag("arbor_pet") + " tags " + pig.tags() + " removed " + pig.removeTag("arbor_pet")
+                    + " has " + pig.hasTag("arbor_pet"));
+            pig.addTag("arbor_pet");
+            Location far = new Location(at.dimension(), at.x() + 40, at.y(), at.z(), 0f, 0f);
+            log.info("entity test: teleport " + pig.teleport(far) + " now " + pig.location().blockPos());
+            Optional<EntityHandle> byUuid = server.entity(pig.uuid());
+            log.info("entity test: lookup by uuid " + byUuid.isPresent() + " same " + byUuid.map(h -> h.uuid().equals(pig.uuid())).orElse(false)
+                    + " unknown " + server.entity(java.util.UUID.randomUUID()).isPresent());
+            long near = server.entitiesNear(far, 2).stream().filter(h -> h.uuid().equals(pig.uuid())).count();
+            long notNear = server.entitiesNear(at, 2).stream().filter(h -> h.uuid().equals(pig.uuid())).count();
+            log.info("entity test: near far " + near + " near origin " + notNear);
+            log.info("entity test: persistent before " + pig.persistent() + " set " + pig.setPersistent(true) + " now " + pig.persistent()
+                    + " cleared " + pig.setPersistent(false) + " now " + pig.persistent());
+            log.info("entity test: ai before " + pig.aiEnabled() + " set " + pig.setAiEnabled(false) + " now " + pig.aiEnabled());
+            log.info("entity test: invulnerable before " + pig.invulnerable());
+            pig.setInvulnerable(true);
+            log.info("entity test: invulnerable now " + pig.invulnerable());
+            EntityHandle me = server.entity(sender.args().player("target").uuid()).orElseThrow();
+            log.info("entity test: player handle persistent " + me.setPersistent(true) + " ai " + me.setAiEnabled(false));
+            pig.clearCustomName();
+            log.info("entity test: name cleared " + pig.customName().isEmpty() + " visible " + pig.customNameVisible());
+            log.info("entity test: spawn unknown type " + server.spawn("minecraft:no_such_thing", at).isPresent());
+        });
         commands.command("arborknown").permission(2).argument("name", ArgType.TEXT).executes(sender -> log.info(
                 "known player " + sender.args().string("name") + ": " + context.server().playerId(sender.args().string("name"))));
         serverReach(context);
