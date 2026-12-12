@@ -392,6 +392,10 @@ final class EventBus implements ArborBridge.Sink {
                 l.callback().accept(hudStack == null ? value : new StackedHud((HudCanvas) value, hudStack, l.modId()));
             } catch (Throwable t) {
                 ModFailures.report(l.modId(), event, t);
+            } finally {
+                if (value instanceof GameCanvas canvas) {
+                    canvas.finish(); // one listener's open pushes must not leak into the next
+                }
             }
         }
         return value;

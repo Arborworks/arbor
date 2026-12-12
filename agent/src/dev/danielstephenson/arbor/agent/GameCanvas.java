@@ -38,16 +38,145 @@ final class GameCanvas implements UiCanvas {
         this.lineHeight = lh instanceof Integer i ? i : 9;
     }
 
-    /** Runs {@code draw} with the origin moved to {@code x, y} (the pose stack is restored afterwards). */
-    void translated(int x, int y, Runnable draw) {
+    /**
+     * Runs {@code draw} with the origin moved to {@code x, y} and everything clipped to the canvas rectangle
+     * (the extractor's scissor, which {@code enableScissor} intersects with the clips already active). Pose and clip
+     * levels the painter left open are closed afterwards, with one log line.
+     */
+    void clippedAt(int x, int y, Runnable draw) {
+        originX = x;
+        originY = y;
         Object pose = call(extractor, "pose");
         call(pose, "pushMatrix");
         try {
             call(pose, "translate", (float) x, (float) y);
-            draw.run();
+            call(extractor, "enableScissor", 0, 0, width, height);
+            try {
+                draw.run();
+            } finally {
+                finish();
+                call(extractor, "disableScissor");
+            }
         } finally {
             call(pose, "popMatrix");
         }
+    }
+
+    /** Closes the pose and clip levels a painter left open (one log line), so one painter cannot affect the next. */
+    void finish() {
+        if (poseDepth > 0 || clipDepth > 0) {
+            once("unbalanced " + poseDepth + "/" + clipDepth, "canvas: painter returned with " + poseDepth
+                    + " unpopped push(es) and " + clipDepth + " unpopped pushClip(s); closed automatically");
+        }
+        while (clipDepth > 0) {
+            popClip();
+        }
+        while (poseDepth > 0) {
+            pop();
+        }
+    }
+
+    // ---- pose and clip ----
+
+    private static final float MAX_TRANSLATE = 100_000f;
+    /** Per pose level: the product of the larger / smaller factor of every scale() so far (bounds the real stretch, rotated or not). */
+    private final double[] hi = new double[UiCanvas.MAX_POSE_DEPTH + 1];
+    private final double[] lo = new double[UiCanvas.MAX_POSE_DEPTH + 1];
+    private int poseDepth;
+    private int clipDepth;
+
+    {
+        hi[0] = 1;
+        lo[0] = 1;
+    }
+
+    @Override public void push() {
+        if (poseDepth >= UiCanvas.MAX_POSE_DEPTH) {
+            throw new IllegalStateException("canvas pose nesting is limited to " + UiCanvas.MAX_POSE_DEPTH);
+        }
+        call(call(extractor, "pose"), "pushMatrix");
+        hi[poseDepth + 1] = hi[poseDepth];
+        lo[poseDepth + 1] = lo[poseDepth];
+        poseDepth++;
+    }
+
+    @Override public void pop() {
+        if (poseDepth == 0) {
+            once("pop without push", "canvas: pop() without a matching push() ignored");
+            return;
+        }
+        poseDepth--;
+        call(call(extractor, "pose"), "popMatrix");
+    }
+
+    @Override public void translate(float dx, float dy) {
+        if (!(Math.abs(dx) <= MAX_TRANSLATE) || !(Math.abs(dy) <= MAX_TRANSLATE)) {
+            throw new IllegalArgumentException("translate must be finite and within " + MAX_TRANSLATE + ": " + dx + ", " + dy);
+        }
+        call(call(extractor, "pose"), "translate", dx, dy);
+    }
+
+    @Override public void scale(float sx, float sy) {
+        float low = 1f / UiCanvas.MAX_SCALE;
+        if (!(sx >= low && sx <= UiCanvas.MAX_SCALE && sy >= low && sy <= UiCanvas.MAX_SCALE)) {
+            throw new IllegalArgumentException("scale factors must be within " + low + ".." + UiCanvas.MAX_SCALE + ": " + sx + ", " + sy);
+        }
+        double total = hi[poseDepth] * Math.max(sx, sy);
+        double smallest = lo[poseDepth] * Math.min(sx, sy);
+        if (total > UiCanvas.MAX_TOTAL_SCALE || smallest < 1.0 / UiCanvas.MAX_TOTAL_SCALE) {
+            throw new IllegalArgumentException("total scale must stay within 1/" + UiCanvas.MAX_TOTAL_SCALE + ".."
+                    + UiCanvas.MAX_TOTAL_SCALE);
+        }
+        hi[poseDepth] = total;
+        lo[poseDepth] = smallest;
+        call(call(extractor, "pose"), "scale", sx, sy);
+    }
+
+    @Override public void rotate(float degrees) {
+        if (!Float.isFinite(degrees)) {
+            throw new IllegalArgumentException("rotation must be finite: " + degrees);
+        }
+        call(call(extractor, "pose"), "rotate", (float) Math.toRadians(degrees));
+    }
+
+    @Override public void pushClip(int x, int y, int w, int h) {
+        if (clipDepth >= UiCanvas.MAX_CLIP_DEPTH) {
+            throw new IllegalStateException("canvas clip nesting is limited to " + UiCanvas.MAX_CLIP_DEPTH);
+        }
+        clipDepth++;
+        call(extractor, "enableScissor", x, y, x + Math.max(w, 0), y + Math.max(h, 0));
+    }
+
+    @Override public void popClip() {
+        if (clipDepth == 0) {
+            once("popClip without push", "canvas: popClip() without a matching pushClip() ignored");
+            return;
+        }
+        clipDepth--;
+        call(extractor, "disableScissor");
+    }
+
+    /** Screen position of the canvas origin: the entity renderer takes screen coordinates and ignores the pose. */
+    private int originX;
+    private int originY;
+
+    @Override public void player(int x, int y, int w, int h, int scale, float lookX, float lookY) {
+        if (scale < 1 || scale > 500) {
+            throw new IllegalArgumentException("player scale must be 1..500: " + scale);
+        }
+        if (!budget.take()) {
+            return;
+        }
+        Object minecraft = GameAccess.unchecked("Minecraft.getInstance", () ->
+                Class.forName("net.minecraft.client.Minecraft", false, loader).getMethod("getInstance").invoke(null));
+        Object player = Facades.field(minecraft, "player");
+        if (player == null) {
+            return;
+        }
+        Class<?> screen = game("net.minecraft.client.gui.screens.inventory.InventoryScreen");
+        Object[] args = {extractor, originX + x, originY + y, originX + x + w, originY + y + h, scale, 0.0625f, lookX, lookY, player};
+        GameAccess.unchecked("InventoryScreen.extractEntityInInventoryFollowsMouse", () ->
+                Reflect.call(screen, "extractEntityInInventoryFollowsMouse", args));
     }
 
     @Override public int width() { return width; }

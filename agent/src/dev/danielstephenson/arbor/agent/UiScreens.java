@@ -777,7 +777,11 @@ final class UiScreens {
                 int x = (Integer) Reflect.call(slot.element(), "getX");
                 int y = (Integer) Reflect.call(slot.element(), "getY");
                 GameCanvas canvas = new GameCanvas(extractor, font, slot.width(), slot.height(), s.budget, s.reported);
-                canvas.translated(x, y, () -> slot.painter().accept(canvas));
+                if (s.reported.add("canvas rect " + x + "," + y + "," + slot.width() + "," + slot.height())) {
+                    ModLoader.log("canvas: drawing " + slot.width() + "x" + slot.height() + " at " + x + "," + y
+                            + " on a " + w + "x" + h + " screen");
+                }
+                canvas.clippedAt(x, y, () -> slot.painter().accept(canvas));
             } catch (ReflectiveOperationException | RuntimeException e) {
                 if (s.reported.add("painter " + e)) {
                     ModLoader.log("canvas painter of UI screen " + s.spec.title() + " failed: " + e);

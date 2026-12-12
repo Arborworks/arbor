@@ -173,7 +173,9 @@ public final class HelloArborClient implements ArborMod {
 
     /**
      * A screen with a custom drawing canvas: a gradient, outlines, scaled text, a vanilla texture and an item. The
-     * painter runs every frame; it logs {@code canvas-demo: drawn} once (the proof script waits on that line).
+     * painter runs every frame; it logs {@code canvas-demo: drawn} once (the proof script waits on that line). Two
+     * magenta bands deliberately overflow the canvas: the loader's clipping must keep them inside (the proof script
+     * counts magenta pixels outside the rectangle). The Pose button opens {@link #canvasPoseDemo}.
      */
     private static UiScreen canvasDemo(ModLogger log) {
         boolean[] logged = {false};
@@ -190,15 +192,69 @@ public final class HelloArborClient implements ArborMod {
                             canvas.item("minecraft:diamond", 60, 62);
                             canvas.item("minecraft:golden_apple", 84, 62);
                             canvas.textWrapped("Wrapped text flows within a width.", 112, 60, 118, 0xFFFFFFFF, false);
+                            // deliberate overflow, clipped by the loader: a band across the sides, a bar past top and bottom
+                            canvas.fill(-30, 92, 300, 6, 0xFFFF00FF);
+                            canvas.fill(226, -20, 6, 150, 0xFFFF00FF);
                             if (!logged[0]) {
                                 logged[0] = true;
                                 log.info("canvas-demo: drawn " + canvas.width() + "x" + canvas.height());
                             }
                         }),
                         Ui.spacer(0, 4),
-                        Ui.button("close", "Close").width(90)))
+                        Ui.row(Ui.button("pose", "Pose").width(90), Ui.spacer(8, 0), Ui.button("close", "Close").width(90))))
+                .onClick("pose", (client, state) -> {
+                    log.info("canvas-demo: click pose");
+                    client.openScreen(canvasPoseDemo(log));
+                })
                 .onClick("close", (client, state) -> {
                     log.info("canvas-demo: click close");
+                    client.closeScreen();
+                })
+                .build();
+    }
+
+    /**
+     * The pose and clip demo: nested clips (an oversized magenta fill shows only inside both), a rotated square, items
+     * drawn at scale 3 and 2, and the player's model. Logs {@code canvas-pose: drawn} once.
+     */
+    private static UiScreen canvasPoseDemo(ModLogger log) {
+        boolean[] logged = {false};
+        return UiScreen.builder("Canvas pose demo")
+                .root(Ui.column(
+                        Ui.canvas(240, 130, canvas -> {
+                            canvas.fillGradient(0, 0, 240, 130, 0xFF303030, 0xFF101010);
+                            canvas.outline(0, 0, 240, 130, 0xFFFFFFFF);
+                            // nested clips: the fill is visible only where both rectangles overlap (40,20 .. 112,64)
+                            canvas.pushClip(8, 8, 104, 56);
+                            canvas.pushClip(40, 20, 90, 60);
+                            canvas.fill(-50, -50, 400, 300, 0xFFFF00FF);
+                            canvas.popClip();
+                            canvas.popClip();
+                            canvas.outline(8, 8, 104, 56, 0xFFFFD040);
+                            canvas.outline(40, 20, 72, 44, 0xFF40FFD0);
+                            // a rotated, translated square with a label
+                            canvas.push();
+                            canvas.translate(172, 36);
+                            canvas.rotate(25f);
+                            canvas.fill(-20, -12, 40, 24, 0xFFC03030);
+                            canvas.outline(-20, -12, 40, 24, 0xFFFFFFFF);
+                            canvas.text("rot", -8, -4, 0xFFFFFFFF, true, 1f);
+                            canvas.pop();
+                            // items at scale
+                            canvas.item("minecraft:diamond", 8, 78, 3f);
+                            canvas.item("minecraft:golden_apple", 64, 78, 2f);
+                            // the player's model, as the inventory screen draws it
+                            canvas.player(120, 66, 60, 62, 27, 20f, 10f);
+                            canvas.text("pose", 190, 100, 0xFFFFFF55, true, 2f);
+                            if (!logged[0]) {
+                                logged[0] = true;
+                                log.info("canvas-pose: drawn " + canvas.width() + "x" + canvas.height());
+                            }
+                        }),
+                        Ui.spacer(0, 4),
+                        Ui.button("close", "Close").width(90)))
+                .onClick("close", (client, state) -> {
+                    log.info("canvas-pose: click close");
                     client.closeScreen();
                 })
                 .build();

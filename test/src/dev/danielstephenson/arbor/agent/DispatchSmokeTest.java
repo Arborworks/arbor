@@ -364,6 +364,7 @@ public final class DispatchSmokeTest {
         ReachChecks.run();
         HudStackChecks.run();
         CanvasBudgetChecks.run();
+        CanvasPoseChecks.run();
         System.out.println("DispatchSmokeTest: PASS");
     }
 

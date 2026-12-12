@@ -415,6 +415,16 @@ then restores a rebound key from options.txt, and `save()` writes it back, with 
   with `LayoutSettings.alignHorizontallyCenter()`), `GridLayout` (`spacing`, `addChild(T, row, col)`), `FrameLayout`
   (`setMinDimensions`, `addChild`), `SpacerElement(int, int)`; widgets are `StringWidget`, `Button`, `EditBox`
   (`setHint`, `setResponder`, `setValue`, `setMaxLength`); a tree taller than the window goes in a `ScrollableLayout`.
+- `UiCanvas` (U2a, docs/ui.md): the generated `ArborModScreen` also overrides `Screen.extractRenderState(GuiGraphicsExtractor, int,
+  int, float)`, calls super, then fires the internal `screen_draw` hook (no hook-table entry). Drawing uses
+  `GuiGraphicsExtractor.fill/fillGradient/outline/text(Font, String, x, y, color, shadow)/item(ItemStack, x, y)/
+  blit(RenderPipeline, Identifier, x, y, u, v, w, h, regionW, regionH, texW, texH)` with
+  `RenderPipelines.GUI_TEXTURED`, `Identifier.parse`, `BuiltInRegistries.ITEM` and `pose().pushMatrix/translate/scale/popMatrix`.
+- `UiCanvas` pose and clips (U2b): `GuiGraphicsExtractor.enableScissor(int,int,int,int)`/`disableScissor()` (`ScissorStack.push` intersects with
+  the previous scissor; the rectangle is transformed by the pose, so a rotated clip is its bounding box),
+  `pose().translate(float,float)/scale(float,float)/rotate(float)`, and the local player model through the public static
+  `InventoryScreen.extractEntityInInventoryFollowsMouse(GuiGraphicsExtractor, x0, y0, x1, y1, scale, yOffset, mouseX, mouseY,
+  LivingEntity)` with `Minecraft.getInstance().player`. All names are in `TransformCheck`'s client list.
 - UI tree widgets (U1b, docs/ui.md): `Checkbox.builder(Component, Font).selected(boolean).onValueChange(Checkbox.OnValueChange).build()`
   (`onValueChange(Checkbox, boolean)`, a `Proxy`), `CycleButton.builder(Function, T).withValues(Collection).create(x, y, w, h, Component,
   CycleButton.OnValueChange)` (`onValueChange(CycleButton, T)`), `ItemDisplayWidget(Minecraft, x, y, w, h, Component, ItemStack,
@@ -424,11 +434,6 @@ then restores a rebound key from options.txt, and `save()` writes it back, with 
   (`SliderClassGenerator`): the constructor stores two `Consumer` fields before calling `super(x, y, w, h, Component,
   double)`, `updateMessage()` and `applyValue()` call them, and `arborValue()`, `arborRaw(double)`, `arborSet(double)` give
   reflection access to `value`/`setValue`. TransformCheck verifies the class against the client jar.
-- `UiCanvas` (U2a, docs/ui.md): the generated `ArborModScreen` also overrides `Screen.extractRenderState(GuiGraphicsExtractor, int,
-  int, float)`, calls super, then fires the internal `screen_draw` hook (no hook-table entry). Drawing uses
-  `GuiGraphicsExtractor.fill/fillGradient/outline/text(Font, String, x, y, color, shadow)/item(ItemStack, x, y)/
-  blit(RenderPipeline, Identifier, x, y, u, v, w, h, regionW, regionH, texW, texH)` with
-  `RenderPipelines.GUI_TEXTURED`, `Identifier.parse`, `BuiltInRegistries.ITEM` and `pose().pushMatrix/translate/scale/popMatrix`.
 - `Client.openScreen(ModScreen)`: `Gui.setScreen(Screen)` (what `Minecraft.setScreenAndShow` calls; `null`
   closes), `Gui.screen()` to know whether the current screen is a mod screen (`closeScreen` only closes those).
   `Screen` is abstract with a protected `Screen(Component)` constructor and an empty protected `init()`;

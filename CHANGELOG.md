@@ -6,7 +6,22 @@
   or an existing texture id), `.tooltip`, `.enabledIf`, `.visibleIf`; image limits and texture budgets, a placeholder
   plus one log line on failure, textures released on close (new `screen_removed` hook). `Node` gains compatible fields.
   The example client mod gets a sixth key (Z). Proof: `scripts/client-steps-ui-images.sh`.
-
+- **UI canvas pose, clips and player model (U2b).** `UiCanvas` gains `push`/`pop`, `translate`, `scale`, `rotate`,
+  `pushClip`/`popClip` (nested clip regions, intersected with the canvas rectangle), `item(itemId, x, y, scale)` and
+  `player(x, y, width, height, scale, lookX, lookY)` (the local player's model, drawn the way the inventory screen draws it; it
+  does nothing outside a world). Limits: pose depth 16, clip depth 8, one scale factor within 1/16..16, a combined scale of
+  at most 64x; breaches throw `IllegalArgumentException` or `IllegalStateException` into the painter (logged once, the
+  frame's drawing skipped). Pushes a painter leaves open are closed after it returns, with one log line; pops without a push
+  are ignored with one log line. Pose calls do not count against the 2000-primitive budget. Default methods throwing "needs Arbor
+  0.7.0 or later". `check.sh` samples the screenshot's pixels to prove an overflowing draw never leaves the canvas rectangle.
+- **UI canvas (U2a): custom drawing in a UI screen.** `Ui.canvas(width, height, painter)` reserves a rectangle in the
+  tree; every frame the painter gets a `UiCanvas` (origin at the rectangle's top-left) with `fill`, `fillGradient`,
+  `outline`, `text` (scale, shadow, wrapping), `texture` (vanilla or mod-jar texture ids) and `item`. No game types,
+  GL state or pipelines reach the mod; a screen may draw 2000 primitives per frame, after which draws are ignored with
+  one log line. `ClientEvents.onScreenDraw(Consumer<UiCanvas>)` draws over any Arbor-made screen. Compatibility: both
+  are default methods that throw "needs Arbor 0.7.0 or later" on an older Arbor. Drawing is clipped to the canvas
+  rectangle by the game's scissor (U2b below). The example client mod gains a `canvas-demo` key (V), its seventh;
+  `check.sh` proves it on a real client (`scripts/client-steps-ui-canvas.sh`). See docs/ui.md.
 - **UI tree (U1b): slider, toggle, cycle, tabs, list, item icons.** `Ui.slider/toggle/cycle/list/tabs/itemIcon` (with
   `Tab` and `ListItem`) join the declarative screens; `UiState` gains `flag`, `index`, `setNumber`, `setFlag`,
   `setIndex`, and `onChange` works for every widget with an id. The agent builds `Checkbox`, `CycleButton`,

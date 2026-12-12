@@ -16,6 +16,18 @@ public interface UiCanvas {
     /** Most draw calls per frame (all canvases of the screen together); later ones are ignored. */
     int MAX_PRIMITIVES = 2000;
 
+    /** Deepest {@link #push} nesting; a deeper push throws IllegalStateException (the painter is stopped and unwound). */
+    int MAX_POSE_DEPTH = 16;
+
+    /** Deepest {@link #pushClip} nesting; a deeper one throws IllegalStateException. */
+    int MAX_CLIP_DEPTH = 8;
+
+    /** Largest single scale factor of {@link #scale} (the smallest is its inverse); the product over nested levels is limited to {@link #MAX_TOTAL_SCALE}. */
+    float MAX_SCALE = 16f;
+
+    /** Largest total scale (and, inverted, smallest) of all nested {@link #scale} calls. */
+    float MAX_TOTAL_SCALE = 64f;
+
     /** Width of this canvas in GUI pixels (for a screen-wide canvas: the screen). */
     int width();
 
@@ -56,6 +68,18 @@ public interface UiCanvas {
     /** Draws the item with registry id {@code itemId} (e.g. {@code minecraft:diamond}) as a 16 by 16 GUI icon. An unknown id is skipped. */
     void item(String itemId, int x, int y);
 
+    /** Draws an item icon {@code scale} times its 16 by 16 size with its top-left corner at {@code x, y} (see {@link #scale} for the limits). */
+    default void item(String itemId, int x, int y, float scale) {
+        push();
+        try {
+            translate(x, y);
+            scale(scale, scale);
+            item(itemId, 0, 0);
+        } finally {
+            pop();
+        }
+    }
+
     /** Like the long form for a texture of {@code width} by {@code height}: the region at {@code u, v} is drawn unscaled (texture size 256 by 256). */
     default void texture(String id, int x, int y, int width, int height, float u, float v) {
         texture(id, x, y, width, height, u, v, width, height, 256, 256);
@@ -93,5 +117,61 @@ public interface UiCanvas {
             h += lineHeight() + 1;
         }
         return h;
+    }
+
+    /**
+     * Saves the pose (translate, scale and rotate state); the matching {@link #pop} restores it. At most
+     * {@link #MAX_POSE_DEPTH} levels. Pushes left open when the painter returns are popped by the loader with one log line;
+     * a {@link #pop} without a push is ignored with one log line.
+     */
+    default void push() {
+        throw new UnsupportedOperationException("canvas pose needs Arbor 0.7.0 or later");
+    }
+
+    /** Restores the pose saved by the last {@link #push}. */
+    default void pop() {
+        throw new UnsupportedOperationException("canvas pose needs Arbor 0.7.0 or later");
+    }
+
+    /** Moves the origin by {@code dx, dy} GUI pixels (finite, at most 100000 either way) for the draws after it. */
+    default void translate(float dx, float dy) {
+        throw new UnsupportedOperationException("canvas pose needs Arbor 0.7.0 or later");
+    }
+
+    /**
+     * Multiplies the size of later draws by {@code sx, sy} around the origin; each factor is in
+     * {@code 1/MAX_SCALE .. MAX_SCALE} and the product of all nested levels stays within {@code 1/MAX_TOTAL_SCALE ..
+     * MAX_TOTAL_SCALE}, otherwise an IllegalArgumentException is thrown.
+     */
+    default void scale(float sx, float sy) {
+        throw new UnsupportedOperationException("canvas pose needs Arbor 0.7.0 or later");
+    }
+
+    /** Rotates later draws clockwise by {@code degrees} around the origin (translate first to pick the pivot). */
+    default void rotate(float degrees) {
+        throw new UnsupportedOperationException("canvas pose needs Arbor 0.7.0 or later");
+    }
+
+    /**
+     * Limits later draws to the rectangle (in the current pose, so an axis-aligned bounding box when rotated), inside
+     * every clip pushed before it and inside the canvas itself. At most {@link #MAX_CLIP_DEPTH} levels; the matching
+     * {@link #popClip} removes it. Clips left open when the painter returns are removed by the loader with one log line.
+     */
+    default void pushClip(int x, int y, int width, int height) {
+        throw new UnsupportedOperationException("canvas clip needs Arbor 0.7.0 or later");
+    }
+
+    /** Removes the last {@link #pushClip}; without one it is ignored with one log line. */
+    default void popClip() {
+        throw new UnsupportedOperationException("canvas clip needs Arbor 0.7.0 or later");
+    }
+
+    /**
+     * Draws the local player's model (as the inventory screen does) filling the rectangle at {@code x, y}, with
+     * {@code scale} GUI pixels per block (about 30 for a 50 by 80 rectangle); the model turns to face
+     * {@code lookX, lookY} (canvas coordinates). Does nothing outside a world.
+     */
+    default void player(int x, int y, int width, int height, int scale, float lookX, float lookY) {
+        throw new UnsupportedOperationException("canvas player needs Arbor 0.7.0 or later");
     }
 }

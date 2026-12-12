@@ -117,7 +117,7 @@ after the widgets, the painter is called with a `UiCanvas` whose origin is the t
 
 Mods never see game types, GL state or a `RenderPipeline`. A screen draws at most `UiCanvas.MAX_PRIMITIVES` (2000)
 primitives per frame; the rest are ignored and one line is logged. A painter that throws is logged once and skipped.
-Drawing is **not clipped** to the canvas rectangle (scissor arrives with U2b), so keep drawing inside it.
+Drawing is **clipped** to the canvas rectangle (the game's scissor), so an oversized draw cannot spill onto the rest of the screen.
 `ClientEvents.onScreenDraw(painter)` runs a painter over the whole screen (origin at the top-left) for any screen Arbor
 made. On a version without these, both throw `UnsupportedOperationException` ("needs Arbor 0.7.0 or later").
 
@@ -128,6 +128,26 @@ Identifier, x, y, u, v, w, h, regionW, regionH, texW, texH)` with `net.minecraft
 internal `screen_draw` hook after the widgets.
 
 ![Canvas demo](media/ui-canvas.png)
+
+### Pose, clip regions and the player model (U2b)
+
+| call | effect |
+|---|---|
+| `push()` / `pop()` | save / restore the pose; at most `UiCanvas.MAX_POSE_DEPTH` (16) levels |
+| `translate(dx, dy)`, `scale(sx, sy)`, `rotate(degrees)` | change the pose until the matching `pop()`; each factor of `scale` is within 1/16 and 16, the combined scale at most 64x either way; values must be finite |
+| `pushClip(x, y, w, h)` / `popClip()` | a nested clip region in the current pose, intersected with the canvas rectangle and any outer clip; at most 8 levels. A rotated region clips to its bounding box |
+| `item(itemId, x, y, scale)` | an item icon at a scale (16x16 times `scale`) |
+| `player(x, y, w, h, scale, lookX, lookY)` | the local player's model in that box, turned toward the offsets (`lookX`, `lookY`), like the inventory screen; nothing outside a world. The model ignores `translate`/`scale`/`rotate` (the game draws entities in screen space): `x`, `y` are canvas coordinates only |
+
+A painter that leaves a `push` or `pushClip` open has it closed for it after it returns, with one log line; a `pop` without a
+`push` is ignored with one log line. Limits are enforced by throwing into the painter, which is logged once. Pose calls
+do not count towards the 2000-primitive budget. Only the local player can be drawn; other entities need a render state the
+agent cannot build safely yet (see the U2b spike in docs/design/ui-track.md).
+
+![Canvas pose demo](media/ui-canvas-pose.png)
+
+The **Pose** button of the demo opens this screen: two nested clips (an oversized magenta fill shows only inside both), a rotated
+square, items at scales 3 and 2, and the player model.
 
 The demo is the `canvas-demo` key (default `V`) in the example client mod; `scripts/client-steps-ui-canvas.sh` opens it on a
 real client and takes the screenshot above.
