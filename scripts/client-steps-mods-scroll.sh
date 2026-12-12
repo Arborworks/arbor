@@ -8,7 +8,7 @@ client_click() { xdotool mousemove "$1" "$2"; sleep 0.5; xdotool click 1; }
 client_wheel_down() { xdotool mousemove "$1" "$2"; sleep 0.3; for _ in $(seq 1 "$3"); do xdotool click 5; sleep 0.15; done; }
 count_client() { grep -c -- "$1" "$CLIENT_LOG" || true; }
 
-wait_client 'registered 3 mod key' 30
+wait_client 'registered 4 mod key' 30
 sleep 3
 client_key Escape
 sleep 2

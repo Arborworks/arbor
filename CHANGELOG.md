@@ -9,6 +9,22 @@
   with a readable `file: $.json.path: message` line while the rest load. The agent gained a small strict JSON reader
   (no dependency). Format: [docs/data-mods.md](docs/data-mods.md); example `examples/data-mod-hello`, proven on the
   real server by `scripts/run-test-server.sh`.
+- **Server screens, step 1 (U3a): wire codec and capability negotiation.** Internal groundwork, no screens open yet
+  and no public API change. The agent gained a bounded binary codec for the server-driven screen messages (open,
+  update, replace, close, and the click/change/submit/close events) with hard limits checked while reading (size,
+  depth, node count, string length, option counts, unknown node or message types, wrong version), so hostile or
+  broken input is refused with a reason. Arbor clients and servers now also exchange `ui=<version>` on a new
+  `arbor/caps` channel after the hello; vanilla clients, old Arbor clients and old servers ignore it and keep working
+  (the hello is unchanged). Proven by `UiWireTest` (round trips, malformed input, fuzz), `ModRobustnessTest` rows and `check.sh`.
+- **UI tree (U1a): `Client.openScreen(UiScreen)`.** Screens are described with `Ui.column/row/grid/frame/label/button/
+  textField/spacer`; the agent builds real `LinearLayout`/`GridLayout`/`Button`/`EditBox` widgets from the tree, scrolls
+  it when it does not fit, and checks limits (depth 12, 2000 nodes, unique ids). `UiState` reads field values;
+  `UiHandle` can replace the tree or close the screen. Compatibility: `openScreen(UiScreen)` is a default method that
+  throws "needs Arbor 0.7.0 or later" on an older Arbor; `ModScreen` is unchanged. The example client mod gains a
+  `ui-demo` key (U) and `check.sh` proves the screen on a real client (`scripts/client-steps-ui-layout.sh`). See docs/ui.md.
+
+## 0.6.0 (2026-12-12)
+
 - **Recipes (A7): crafting recipes, with virtual results.** `Content.shaped(id, result, count, pattern, key)`,
   `shapeless(id, result, count, ingredients...)` and `recipe(id, RecipeSpec)` add crafting recipes; call them in
   `onLoad`. Each mod's recipes are written as vanilla recipe JSON into a data pack `arbor/<mod>` (under `arbor-packs/`
@@ -65,6 +81,17 @@
   exactly as before. `check.sh` proves each on a real server: literal dispatch, arguments under a literal, two-level
   literals, a level-2 literal refused to a level-0 bot and absent from its command tree (present after `op`), both alias
   forms, an accepted and a refused choice, and the tab completion answers.
+
+- **World protection (A8): explosions, pistons and fire.** Three cancellable events: `Events.onBeforeExplosion`
+  (`ExplosionEvent`: `dimension()`, `center()`, `radius()`, `source()`, and a live `blocks()` list; remove entries to spare
+  single blocks, `cancel()` spares all of them and starts no fire, entities in the blast are still hurt),
+  `Events.onBeforePistonMove` (`PistonMoveEvent`: `pos()`, `direction()`, `extending()`, `moved()`, `destroyed()`;
+  `cancel()` makes the piston fail like one blocked by obsidian) and `Events.onBeforeFireSpread` (`FireSpreadEvent`:
+  `pos()`, `blockId()`, `kind()` of `"ignite"` or `"burn"`, `from()`; `cancel()` leaves the block alone; fire placed by a
+  player is not reported). The three are default methods that throw `UnsupportedOperationException` ("needs Arbor 0.6.0
+  or later") on an older Arbor. New hook kind `GATE_CALL` (turns an int or boolean call result into 0 on cancel).
+  hello-arbor has a `protect-box` setting that uses all three; `check.sh` proves on a real server that TNT, a powered
+  piston and spreading fire leave protected planks alone and change the same set-up outside the box.
 
 ## 0.5.0 (2026-12-11)
 

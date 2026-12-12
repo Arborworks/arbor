@@ -1,6 +1,7 @@
 package dev.danielstephenson.arbor.agent;
 
 import static java.lang.constant.ConstantDescs.CD_Object;
+import static java.lang.constant.ConstantDescs.CD_int;
 import static java.lang.constant.ConstantDescs.CD_String;
 import static java.lang.constant.ConstantDescs.CD_boolean;
 import static java.lang.constant.ConstantDescs.CD_float;
@@ -49,6 +50,8 @@ public final class HookTransformer implements ClassFileTransformer {
     private static final ClassDesc FUNCTION = ClassDesc.of("java.util.function.Function");
     private static final MethodTypeDesc WRAP = MethodTypeDesc.of(FUNCTION, FUNCTION, CD_String);
     private static final MethodTypeDesc REWRITE = MethodTypeDesc.of(CD_Object.arrayType(), CD_String, CD_Object.arrayType());
+    private static final MethodTypeDesc GATE =
+            MethodTypeDesc.of(CD_int, CD_int, CD_String, CD_Object, CD_Object);
     private static final MethodTypeDesc CANCEL = MethodTypeDesc.of(CD_boolean, CD_String, CD_Object, CD_Object);
 
     private final Map<String, List<HookPoint>> byOwner;
@@ -168,6 +171,14 @@ public final class HookTransformer implements ClassFileTransformer {
                     }
                 }
                 b.with(e);
+                if (e instanceof InvokeInstruction i) {
+                    for (HookPoint hook : hooks) {
+                        if (hook.at() == HookPoint.At.GATE_CALL && gateMatches(i, hook, className)) {
+                            gate(b, hook);
+                            applied.add(hook);
+                        }
+                    }
+                }
                 if (e instanceof InvokeDynamicInstruction) {
                     int n = indys++;
                     for (HookPoint hook : hooks) {
@@ -214,6 +225,36 @@ public final class HookTransformer implements ClassFileTransformer {
         return i.name().equalsString(name) && i.owner().asInternalName().equals(owner);
     }
 
+    /** GATE_CALL call = {@code owner.method[:descriptor]#slots}: does this invoke match the method part? */
+    private static boolean gateMatches(InvokeInstruction i, HookPoint hook, String className) {
+        String target = hook.call().substring(0, hook.call().indexOf('#'));
+        int colon = target.indexOf(':');
+        if (colon >= 0 && !i.type().equalsString(target.substring(colon + 1))) {
+            return false;
+        }
+        return calls(i, colon < 0 ? target : target.substring(0, colon), className);
+    }
+
+    /** The call's int result is on the stack: {@code result = ArborBridge.gate(result, event, subject, {slots})}. */
+    private static void gate(CodeBuilder b, HookPoint hook) {
+        b.ldc(hook.event());
+        b.aload(hook.subjectSlot());
+        pushSlots(b, hook.call().substring(hook.call().indexOf('#') + 1));
+        b.invokestatic(BRIDGE, "gate", GATE);
+    }
+
+    private static void pushSlots(CodeBuilder b, String list) {
+        String[] slots = list.isEmpty() ? new String[0] : list.split(",");
+        b.loadConstant(slots.length);
+        b.anewarray(CD_Object);
+        for (int i = 0; i < slots.length; i++) {
+            b.dup();
+            b.loadConstant(i);
+            b.aload(Integer.parseInt(slots[i].trim()));
+            b.aastore();
+        }
+    }
+
     /** {@code if (ArborBridge.cancel(event, a, b)) return <default>;} */
     private static void cancel(CodeBuilder b, HookPoint hook, ClassDesc returns) {
         b.ldc(hook.event());
@@ -223,15 +264,7 @@ public final class HookTransformer implements ClassFileTransformer {
             // call = "slot,slot;returnField": the slots go into an Object[] as the second subject
             String[] parts = hook.call().split(";", 2);
             returnField = parts[1];
-            String[] slots = parts[0].isEmpty() ? new String[0] : parts[0].split(",");
-            b.loadConstant(slots.length);
-            b.anewarray(CD_Object);
-            for (int i = 0; i < slots.length; i++) {
-                b.dup();
-                b.loadConstant(i);
-                b.aload(Integer.parseInt(slots[i].trim()));
-                b.aastore();
-            }
+            pushSlots(b, parts[0]);
         } else if (two(hook)) {
             b.aload(hook.secondSlot());
         } else {

@@ -48,6 +48,10 @@ A release candidate may be dry-run but is never listed as supported.
 | `before_block_interact` (cancellable) | `net.minecraft.server.level.ServerPlayerGameMode` | `useItemOn(ServerPlayer, Level, ItemStack, InteractionHand, BlockHitResult)InteractionResult` (the method `block_use` hooks) | method entry: `if (ArborBridge.cancel(...)) return InteractionResult.FAIL;`, before `block_use` | local 1 (`ServerPlayer`) and `Object[] {local 2 Level, local 4 InteractionHand, local 5 BlockHitResult}` |
 | `before_container_open` (cancellable) | `net.minecraft.server.level.ServerPlayer` | `openMenu(MenuProvider)OptionalInt` | method entry: `if (ArborBridge.cancel(...)) return OptionalInt.empty();` | `this` and local 1 (`MenuProvider`; `getDisplayName().getString()` is the title, `getBlockPos()` exists when it is a `BlockEntity`) |
 | `container_open` | `net.minecraft.server.level.ServerPlayer` | `openMenu(MenuProvider)OptionalInt` | before its call to `initMenu(AbstractContainerMenu)`, after `ClientboundOpenScreenPacket` was sent | `this` and local 2 (the menu; `getType()` looked up in `BuiltInRegistries.MENU`); the provider is the one seen by `before_container_open` |
+| `before_explosion` (cancellable in effect) | `net.minecraft.world.level.ServerExplosion` | `explode()I` | before its call to `hurtEntities()`: `fire(event, this, local 1)` | `this` and local 1 (the `List<BlockPos>` the game then destroys and, for a fiery blast, sets alight). The facade edits that list in place: a removed element is spared, `cancel()` clears it. Entity damage is not affected |
+| `before_piston_move` (cancellable) | `net.minecraft.world.level.block.piston.PistonBaseBlock` | `moveBlocks(Level, BlockPos, Direction, boolean)Z` | after the call to `PistonStructureResolver.resolve()Z` (`GATE_CALL`): a cancel turns its result to `false`, the game's own blocked-piston path | local 6 (the resolver; `getToPush()`, `getToDestroy()`, `getPushDirection()`) and `Object[] {local 1 Level, local 2 BlockPos, local 3 Direction}` |
+| `before_fire_ignite` (cancellable) | `net.minecraft.world.level.block.FireBlock` | `tick(BlockState, ServerLevel, BlockPos, RandomSource)V` | after each call to `getIgniteOdds(LevelReader, BlockPos)I` in the spread loop (`GATE_CALL`): a cancel turns the odds to 0, so no fire appears there | `this` and `Object[] {local 2 ServerLevel, local 11 the candidate position (a reused MutableBlockPos: copied at once), local 3 the burning fire's position}`; delivered to `onBeforeFireSpread` with `kind() == "ignite"` |
+| `before_fire_burn` (cancellable) | `net.minecraft.world.level.block.FireBlock` | `checkBurnOut(Level, BlockPos, int, RandomSource, int)V` | method entry: `if (ArborBridge.cancel(...)) return;` | `this` and `Object[] {local 1 Level, local 2 BlockPos of the block that would burn}`; delivered to `onBeforeFireSpread` with `kind() == "burn"` |
 | `player_moved` (internal, no hook) | `MinecraftServer.tickServer` (`server_tick`) | none: the agent reads `getPlayerList().getPlayers()` locations every 5th tick | from the tick | per player whose block position or dimension differs from the last look; see Server reach |
 | `world_saved` | `net.minecraft.server.dedicated.DedicatedServer` | `saveAllChunks(ZZZ)Z` (overrides `MinecraftServer.saveAllChunks`; `saveEverything` (autosave, `/save-all`) and `stopServer` call it virtually) | before its call to `NotificationManager.serverSaveCompleted()`, i.e. after `super.saveAllChunks` returned | `this`; the agent adds `shutdown` = "`server_stopping` already fired" |
 | `advancement` | `net.minecraft.server.PlayerAdvancements` | `award(AdvancementHolder, String)Z` | before its one call to `AdvancementRewards.grant(ServerPlayer)`, which only runs when the advancement was not done and is done now (once per completion, not per criterion) | `this` (its private `player` field, read by reflection) and local 1 (`AdvancementHolder.id()`; the title is `value().display()` -> `DisplayInfo.title().getString()`, empty without a display) |
@@ -405,6 +409,11 @@ then restores a rebound key from options.txt, and `save()` writes it back, with 
 - `Client.showActionBar`: `Hud.setOverlayMessage(Component, boolean animate)`.
 - Threading: calls from the client thread run at once; from another thread they go through
   `BlockableEventLoop.execute(Runnable)` (`Minecraft`'s executor).
+- `Client.openScreen(UiScreen)` (U1a, docs/ui.md): the same generated `ArborModScreen`; its `init()` rebuilds the widgets
+  from the node tree. Layouts are `LinearLayout.vertical()/horizontal()` (`spacing(int)`, `addChild`, `defaultCellSetting()`
+  with `LayoutSettings.alignHorizontallyCenter()`), `GridLayout` (`spacing`, `addChild(T, row, col)`), `FrameLayout`
+  (`setMinDimensions`, `addChild`), `SpacerElement(int, int)`; widgets are `StringWidget`, `Button`, `EditBox`
+  (`setHint`, `setResponder`, `setValue`, `setMaxLength`); a tree taller than the window goes in a `ScrollableLayout`.
 - `Client.openScreen(ModScreen)`: `Gui.setScreen(Screen)` (what `Minecraft.setScreenAndShow` calls; `null`
   closes), `Gui.screen()` to know whether the current screen is a mod screen (`closeScreen` only closes those).
   `Screen` is abstract with a protected `Screen(Component)` constructor and an empty protected `init()`;
@@ -505,7 +514,8 @@ serverbound, `1048576` clientbound. Sending: `Identifier.parse`, `new DiscardedP
 `ClientPacketListener.send(Packet)`. Received payloads are handed to mods on the game thread
 (`BlockableEventLoop.execute(Runnable)` on the server / the `Minecraft` instance). Handshake: the server
 sends `arbor/hello` (its mod list) on join; an Arbor client answers with its own; only then is a player
-`hasArbor`. Proven on the real server and the real client (`scripts/run-test-client.sh`: hello both ways,
+`hasArbor`. After that, capabilities go on `arbor/caps` (client `ui=1`, server answers `ui=<agreed>`; internal, used by
+server-driven screens, docs/design/ui-track.md section 3.3); peers that do not know it ignore it. Proven on the real server and the real client (`scripts/run-test-client.sh`: hello both ways,
 ping, pong shown on the HUD); the scripted vanilla-protocol bot is never taken for an Arbor client.
 
 ## How a hook reaches a mod

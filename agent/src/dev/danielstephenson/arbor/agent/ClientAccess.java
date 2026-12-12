@@ -2,6 +2,8 @@ package dev.danielstephenson.arbor.agent;
 
 import dev.danielstephenson.arbor.api.Client;
 import dev.danielstephenson.arbor.api.ModScreen;
+import dev.danielstephenson.arbor.api.UiHandle;
+import dev.danielstephenson.arbor.api.UiScreen;
 import java.util.function.LongSupplier;
 
 /**
@@ -58,6 +60,12 @@ final class ClientAccess {
                     throw new IllegalArgumentException("screen is null");
                 }
                 onClientThread(() -> screens.open(minecraft(), screen, ClientAccess.this::client));
+            }
+            @Override public UiHandle openScreen(UiScreen screen) {
+                if (screen == null) {
+                    throw new IllegalArgumentException("screen is null");
+                }
+                return screens.ui().open(minecraft(), screen, ClientAccess.this::client, ClientAccess.this::onClientThread);
             }
             @Override public void openModsScreen() { openScreen(modsScreen.get()); }
             @Override public void closeScreen() { onClientThread(() -> screens.close(minecraft())); }
