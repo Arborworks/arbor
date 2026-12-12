@@ -49,6 +49,7 @@ public final class ModRobustnessTest {
         resolver();
         services();
         data();
+        uiWire();
         food();
         recipes();
         realJars(testMods);
@@ -550,6 +551,28 @@ public final class ModRobustnessTest {
 
     private static int count(String s, String needle) {
         return s.split(java.util.regex.Pattern.quote(needle), -1).length - 1;
+    }
+
+    /** Server screen wire limits sit under the game's, and the hello negotiation keeps old peers working. */
+    private static void uiWire() {
+        check(UiWireLimits.MAX_TO_CLIENT < Networking.MAX_TO_CLIENT, "ui wire limit to the client is under the game's 1 MiB");
+        check(UiWireLimits.MAX_TO_SERVER < Networking.MAX_TO_SERVER, "ui wire limit to the server is under the game's 32 KiB");
+        check(Networking.CAPS.equals("arbor/caps") && !Networking.CAPS.equals(Networking.HELLO), "capabilities have their own channel, the hello is unchanged");
+        check(UiWire.negotiate(UiWireLimits.VERSION, UiWire.parseUiVersion("hello-arbor,other-mod")) == 0, "an old peer's hello negotiates no ui");
+        check(UiWire.negotiate(UiWireLimits.VERSION, UiWire.parseUiVersion(UiWire.capability())) == UiWireLimits.VERSION, "two current peers agree on the ui version");
+        check(UiWire.negotiate(UiWireLimits.VERSION, UiWire.parseUiVersion("ui=99")) == UiWireLimits.VERSION, "a newer peer is answered with our version");
+        try {
+            UiWire.decodeServer(new byte[] {(byte) 99, 1, 0, 0, 0, 1, 0, 0, 0, 1});
+            check(false, "a future wire version is refused");
+        } catch (UiWire.WireException e) {
+            check(e.getMessage().contains("version"), "a future wire version is refused with a reason");
+        }
+        try {
+            UiWire.decodeServer(new byte[] {1, 3, 0, 0, 0, 1, 0, 0, 0, 1, 0x7f});
+            check(false, "an unknown node type is refused");
+        } catch (UiWire.WireException e) {
+            check(e.getMessage().contains("unknown node type") || e.getMessage().contains("truncated"), "a hostile tree is refused, not crashed on");
+        }
     }
 
     private static void check(boolean ok, String what) {
