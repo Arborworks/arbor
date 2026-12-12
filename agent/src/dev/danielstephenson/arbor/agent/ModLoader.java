@@ -314,13 +314,15 @@ final class ModLoader {
             if (!n.endsWith(".properties")) {
                 continue;
             }
+            String stem = n.substring(0, n.length() - ".properties".length());
             java.util.UUID id;
             try {
-                id = java.util.UUID.fromString(n.substring(0, n.length() - ".properties".length()));
+                id = java.util.UUID.fromString(stem);
             } catch (IllegalArgumentException notAPlayer) {
                 continue;
             }
-            if (store(dir.resolve(n)).hasData()) {
+            // fromString also takes short forms ("1-1-1-1-1"); only the name playerData() writes counts
+            if (id.toString().equals(stem) && store(dir.resolve(n)).hasData()) {
                 ids.add(id);
             }
         }

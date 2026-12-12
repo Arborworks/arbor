@@ -198,6 +198,7 @@ public final class ModRobustnessTest {
         ctx.playerData(a).set("power", "5");
         ctx.playerData(b);                         // opened, never written: not known
         Files.writeString(modData.resolve("players/not-a-uuid.properties"), "x=1\n");
+        Files.writeString(modData.resolve("players/1-1-1-1-1.properties"), "x=1\n");   // parses, not canonical
         check(ctx.knownPlayers().equals(java.util.Set.of(a)), "known: " + ctx.knownPlayers());
         java.util.UUID c = java.util.UUID.randomUUID();
         Files.writeString(modData.resolve("players/" + c + ".properties"), "power=2\n");   // from an earlier run
