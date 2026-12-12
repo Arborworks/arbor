@@ -70,7 +70,14 @@ public record HookPoint(String owner, String method, String descriptor, At at, S
          * may change its elements, and they are stored back (checkcast to the listed type).
          * {@link HookPoint#call()} is {@code "<slot>:<internal class name>,..."}; reference slots only.
          */
-        REWRITE_ARGS
+        REWRITE_ARGS,
+        /**
+         * After every invocation of a method that returns an {@code int} or {@code boolean} inside this method:
+         * {@code result = ArborBridge.gate(result, event, subject, Object[] {slots})}; a cancel turns the result
+         * into 0. {@link HookPoint#call()} is {@code "<owner>.<method>[:<descriptor>]#<slot>,<slot>,..."}
+         * (reference slots only, read when the call returned).
+         */
+        GATE_CALL
     }
 
     HookPoint(String owner, String method, String descriptor, At at, String event, int subjectSlot) {
@@ -113,6 +120,14 @@ public record HookPoint(String owner, String method, String descriptor, At at, S
     public static final String BEFORE_ENTITY_INTERACT = "before_entity_interact";
     /** Cancellable: a player right-clicks a block ({@code useItemOn}), before anything is used or placed. */
     public static final String BEFORE_BLOCK_INTERACT = "before_block_interact";
+    /** Cancellable: an explosion is about to destroy blocks ({@code ServerExplosion.explode}, before the blocks go). */
+    public static final String BEFORE_EXPLOSION = "before_explosion";
+    /** Cancellable: a piston is about to move blocks (the structure resolver succeeded in {@code moveBlocks}). */
+    public static final String BEFORE_PISTON_MOVE = "before_piston_move";
+    /** Cancellable: fire is about to appear next to a flammable block ({@code FireBlock.tick}). */
+    public static final String BEFORE_FIRE_IGNITE = "before_fire_ignite";
+    /** Cancellable: fire is about to burn a block away ({@code FireBlock.checkBurnOut}). */
+    public static final String BEFORE_FIRE_BURN = "before_fire_burn";
     /** Cancellable: a player is about to open a menu ({@code ServerPlayer.openMenu}). */
     public static final String BEFORE_CONTAINER_OPEN = "before_container_open";
     /** A menu was built and its screen packet sent, just before {@code initMenu}. */
@@ -318,6 +333,28 @@ public record HookPoint(String owner, String method, String descriptor, At at, S
                             + "Lnet/minecraft/world/phys/BlockHitResult;)Lnet/minecraft/world/InteractionResult;",
                     At.CANCEL_ENTRY_SLOTS, BEFORE_BLOCK_INTERACT, 1, NONE,
                     "2,4,5;net/minecraft/world/InteractionResult.FAIL:Lnet/minecraft/world/InteractionResult$Fail;"),
+            // ServerExplosion.explode()I: the destroyed positions are computed (local 1), then entities are hurt,
+            // then the blocks go. The event sees local 1 live before hurtEntities; a mod edits or clears it.
+            new HookPoint("net/minecraft/world/level/ServerExplosion", "explode", "()I",
+                    At.BEFORE_CALL, BEFORE_EXPLOSION, 0, 1, "hurtEntities"),
+            // PistonBaseBlock.moveBlocks(Level=1, BlockPos=2, Direction=3, boolean=4): after the structure resolver
+            // (local 6) said yes, cancel = the resolver says no, the game's own "blocked piston" path.
+            new HookPoint("net/minecraft/world/level/block/piston/PistonBaseBlock", "moveBlocks",
+                    "(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;Z)Z",
+                    At.GATE_CALL, BEFORE_PISTON_MOVE, 6, NONE,
+                    "net/minecraft/world/level/block/piston/PistonStructureResolver.resolve#1,2,3"),
+            // FireBlock.tick(state, ServerLevel=2, BlockPos=3, RandomSource): the spread loop asks getIgniteOdds
+            // for each neighbour (local 11, a reused mutable position); 0 = no fire there.
+            new HookPoint("net/minecraft/world/level/block/FireBlock", "tick",
+                    "(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;"
+                            + "Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V",
+                    At.GATE_CALL, BEFORE_FIRE_IGNITE, 0, NONE,
+                    "net/minecraft/world/level/block/FireBlock.getIgniteOdds:"
+                            + "(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)I#2,11,3"),
+            // FireBlock.checkBurnOut(Level=1, BlockPos=2, int, RandomSource, int)V: the flammable block at pos burns
+            new HookPoint("net/minecraft/world/level/block/FireBlock", "checkBurnOut",
+                    "(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;ILnet/minecraft/util/RandomSource;I)V",
+                    At.CANCEL_ENTRY_SLOTS, BEFORE_FIRE_BURN, 0, NONE, "1,2;"),
             // ServerPlayer.openMenu(MenuProvider=1)OptionalInt: every menu from a block or a villager goes through
             // it. Cancel = OptionalInt.empty(), the value the game returns first for a null provider (before
             // anything is created, so no chest lid opens). The second hook is the call to initMenu(menu)

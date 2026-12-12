@@ -48,7 +48,9 @@ printf '[{"name":"OldTimer","uuid":"00000000-0000-4000-8000-00000000a7b9","expir
 # protect-at-or-below-y=-62: the flat world's dirt; the bot may break the grass at -61, not the dirt under it.
 # deny-place-at-or-above-y=-60: placing on top of the grass is refused, placing lower is allowed.
 printf 'greeting=Hi there\nreport-every-seconds=30\nprotect-at-or-below-y=-62\ndeny-place-at-or-above-y=-60\ncancel-generic-damage-above=6\ndeny-use-item=minecraft:snowball\n' > "$DIR/config/hello-arbor.properties"
-printf 'deny-interact-block=minecraft:oak_trapdoor\ndeny-container-title=Barrel\n' >> "$DIR/config/hello-arbor.properties"   # server reach: this block may not be used
+printf 'deny-interact-block=minecraft:oak_trapdoor\ndeny-container-title=Barrel\n' >> "$DIR/config/hello-arbor.properties"
+printf 'protect-box=200,-62,200,215,-40,230\n' >> "$DIR/config/hello-arbor.properties"   # world protection (A8): explosions, pistons and fire may not touch this box   # server reach: this block may not be used
+sed -i "/^pause-when-empty-seconds=/d" "$DIR/server.properties"; echo "pause-when-empty-seconds=-1" >> "$DIR/server.properties"   # an idle server pauses and would freeze the fire proof
 
 # Robustness proof (ARBOR_TEST_MODS=1, set by check.sh): a provider and a consumer of its service, a mod that
 # throws in onLoad, one that throws in a tick listener / command / task, one with a missing dependency and
@@ -139,10 +141,18 @@ expect 'duration: 600, [^}]*id: "?minecraft:speed' pie.line "the pie's 30-second
   echo "setblock 0 100 0 minecraft:crafter[orientation=up_north]" >&3
   echo "item replace block 0 100 0 container.0 with minecraft:emerald" >&3
   echo "item replace block 0 100 0 container.1 with minecraft:redstone" >&3
-  echo "setblock 0 99 0 minecraft:redstone_block" >&3
-  sleep 2
-  echo "data get entity @e[type=minecraft:item,x=0,y=100,z=0,distance=..8,limit=1]" >&3
-  wait_for 'has the following entity data: {.*hello-arbor:ruby' 30
+  # The crafter fires on a rising edge, and a freshly force-loaded chunk can miss the first pulse, so re-pulse and
+  # ask again until the crafted ruby shows up (one query used to flake with "No entity was found").
+  for _ in $(seq 1 10); do
+    echo "setblock 0 99 0 minecraft:air" >&3
+    sleep 1
+    echo "setblock 0 99 0 minecraft:redstone_block" >&3
+    sleep 2
+    echo "data get entity @e[type=minecraft:item,x=0,y=100,z=0,distance=..8,limit=1]" >&3
+    sleep 1
+    grep -qE 'has the following entity data: \{.*hello-arbor:ruby' console.log && break
+  done
+  wait_for 'has the following entity data: {.*hello-arbor:ruby' 10
   grep -E 'has the following entity data: \{.*hello-arbor:ruby' console.log | tail -1 > crafted.line
   expect 'id: "minecraft:emerald"' crafted.line "the crafted ruby's stand-in"
   expect '"minecraft:item_name": "Ruby"' crafted.line "the crafted ruby's name"
@@ -427,6 +437,73 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   echo "execute at ArborBot if block ~2 ~ ~2 minecraft:oak_trapdoor[open=false] run say OAK-IS-STILL-CLOSED" >&3
   wait_for 'OAK-IS-STILL-CLOSED' 60
   echo "proof: the refused trapdoor stayed closed, the lever and the other trapdoor reacted to the same click"
+  # World protection (A8): the same TNT, piston and fire set-ups twice, inside the mod's protect-box
+  # (x/z 200..215) and outside it (x/z 300..315). The protected blocks must survive, the others must not.
+  echo "forceload add 200 200 315 315" >&3
+  sleep 5
+  for z in 200 300; do
+    x=$((z + 5))
+    # TNT: planks next to a primed TNT
+    echo "setblock $((x+1)) -60 $((z+5)) minecraft:oak_planks" >&3
+    echo "summon minecraft:tnt $x -60 $((z+5)) {fuse:1}" >&3
+  done
+  wait_for 'explosion at 205, -60, 205 spared [1-9][0-9]* protected block' 60
+  sleep 2
+  echo "execute if block 206 -60 205 minecraft:oak_planks run say TNT_PROTECTED_SURVIVED" >&3
+  echo "execute if block 306 -60 305 minecraft:air run say TNT_OPEN_DESTROYED" >&3
+  wait_for 'TNT_PROTECTED_SURVIVED' 60
+  wait_for 'TNT_OPEN_DESTROYED' 60
+  echo "proof: TNT left the protected planks standing and destroyed the unprotected ones (onBeforeExplosion)"
+  # Piston: a sticky-free piston pushes planks east when a redstone block powers it
+  for z in 200 300; do
+    x=$((z + 5))
+    echo "setblock $((x+1)) -60 $((z+10)) minecraft:oak_planks" >&3
+    echo "setblock $x -60 $((z+10)) minecraft:piston[facing=east]" >&3
+    echo "setblock $((x-1)) -60 $((z+10)) minecraft:redstone_block" >&3
+  done
+  wait_for 'refused piston at 205, -60, 210 moving 1 block[(]s[)] east [(]protected[)]' 60
+  sleep 2
+  echo "execute if block 206 -60 210 minecraft:oak_planks if block 207 -60 210 minecraft:air run say PISTON_PROTECTED_STAYED" >&3
+  echo "execute if block 307 -60 310 minecraft:oak_planks run say PISTON_OPEN_MOVED" >&3
+  wait_for 'PISTON_PROTECTED_STAYED' 60
+  wait_for 'PISTON_OPEN_MOVED' 60
+  echo "proof: the piston in the protected box failed to push, the unprotected one moved its planks (onBeforePistonMove)"
+  # Fire: 75 planks (5x3x5) with fire on top in each area; the protected ones must all stay
+  echo "gamerule fire_spread_radius_around_player -1" >&3   # fire only ticks near a player by default; the demo areas are far from the bot
+  echo "fill 205 -60 215 209 -58 219 minecraft:oak_planks" >&3
+  echo "fill 305 -60 315 309 -58 319 minecraft:oak_planks" >&3
+  echo "fill 205 -57 215 209 -57 219 minecraft:fire" >&3
+  echo "fill 305 -57 315 309 -57 319 minecraft:fire" >&3
+  wait_for 'refused fire [a-z]* at ' 180
+  # a replace-fill reports how many planks are left (a marker line says which answer is whose)
+  plank_count() { # x1 z1 x2 z2
+    cnt_n=$((${cnt_n:-0} + 1))
+    echo "say PLANKCOUNT$cnt_n" >&3
+    # fill only counts blocks it changes, so the planks are swapped for birch and straight back
+    echo "fill $1 -60 $2 $3 -58 $4 minecraft:birch_planks replace minecraft:oak_planks" >&3
+    echo "fill $1 -60 $2 $3 -58 $4 minecraft:oak_planks replace minecraft:birch_planks" >&3
+    wait_for "PLANKCOUNT$cnt_n\$" 30
+    for _ in $(seq 1 20); do
+      res=$(sed -n "/PLANKCOUNT$cnt_n\$/,\$p" "$LOG" | grep -m1 -o 'Successfully filled [0-9]*\|No blocks were filled' || true)
+      [ -n "$res" ] && break
+      sleep 1
+    done
+    case "$res" in
+      "Successfully filled "*) plank_n=${res#Successfully filled } ;;
+      *) plank_n=0 ;;
+    esac
+  }
+  plank_count 205 215 209 219; prot_left=$plank_n
+  open_left=75
+  for _ in $(seq 1 60); do
+    plank_count 305 315 309 319; open_left=$plank_n
+    [ "$open_left" -lt 75 ] && break
+    sleep 2
+  done
+  plank_count 205 215 209 219; prot_end=$plank_n
+  [ "$open_left" -lt 75 ] || { echo "fire never burnt the unprotected planks" >&2; exit 1; }
+  [ "$prot_left" = 75 ] && [ "$prot_end" = 75 ] || { echo "protected planks did not all survive the fire (left $prot_left, then $prot_end)" >&2; exit 1; }
+  echo "proof: unprotected planks burnt ($open_left of 75 left), all 75 protected planks survived the same fire (onBeforeFireSpread)"
   # Move cues: a teleport into the demo area (x/z 100..104), a step inside it (no second enter), a teleport out.
   echo "tp ArborBot 102 -60 102" >&3
   wait_for 'ArborBot entered area demo-area at 102, -60, 102' 60

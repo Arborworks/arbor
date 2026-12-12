@@ -78,6 +78,14 @@ public final class ArborBridge {
     }
 
     /**
+     * Injected after a call returning an int or boolean ({@code GATE_CALL}): the call's result comes back
+     * unchanged, or 0 if a listener cancelled. Fail-safe like {@link #cancel}.
+     */
+    public static int gate(int result, String event, Object a, Object b) {
+        return cancel(event, a, b) ? 0 : result;
+    }
+
+    /**
      * {@link #cancel} for an event that also has a float (a damage amount): the sink gets the second
      * subject as {@code Object[] {b, Float amount}}.
      */
