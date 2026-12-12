@@ -6,7 +6,7 @@ the server thread. This page builds the demo mod and puts it on a server. The pl
 
 ## What you need
 
-- A server with Arbor 0.5.1 or later (with the world-protection events).
+- A server with Arbor 0.6.0 or later.
 - `wasm-host.jar` (built with `./gradlew jars`, found in `build/jars/`), copied into the server's `mods/` folder.
 - Node.js and npm to build the AssemblyScript example. The compiled demo is also checked in, so you can skip building.
 
