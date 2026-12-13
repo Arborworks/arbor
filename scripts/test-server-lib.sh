@@ -77,8 +77,15 @@ arbor_cleanup() { # for an EXIT trap
   rm -f console.in
 }
 
+# Waits return as soon as the line appears, so a longer limit only matters when a step really fails.
+# ARBOR_WAIT_SCALE (default 3) stretches every limit for busy machines, where bot steps run slowly.
+# A bot's stay is wall-clock time too: scale it the same way, or on a busy machine the steps before a
+# bot's last cue outlast its stay and it leaves first.
+bot_stay() { # seconds
+  echo $(( $1 * ${ARBOR_WAIT_SCALE:-3} ))
+}
 wait_for() { # pattern seconds
-  for _ in $(seq 1 "$2"); do
+  for _ in $(seq 1 $(( $2 * ${ARBOR_WAIT_SCALE:-3} ))); do
     grep -q -- "$1" "$LOG" && return 0
     kill -0 "$PID" 2>/dev/null || { echo "server exited early" >&2; tail -40 "$LOG"; exit 1; }
     sleep 1

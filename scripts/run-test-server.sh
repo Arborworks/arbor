@@ -98,7 +98,7 @@ fi
 wait_for 'repeating task ran 3 times, cancelled' 30
 if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   # In the background, so the console can target the bot while it is online; failures show up in the waits.
-  python3 -I "$BOT" "$PORT" ArborBot 30 --act --place --mark --back --items --fetch-pack '--run=ruby' > bot.log 2>&1 &
+  python3 -I "$BOT" "$PORT" ArborBot "$(bot_stay 30)" --act --place --mark --back --items --fetch-pack '--run=ruby' > bot.log 2>&1 &
   BOT_PID=$!
   wait_for 'Hi there, ArborBot (permission level 0, at minecraft:overworld' 30
   echo "give ArborBot minecraft:stone 4" >&3      # something to place
@@ -250,7 +250,7 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   wait_for 'server start #2 (from mod data)' 10
   # the bot's /mark in the first run left player data: the mod knows at least that player
   wait_for 'named data: last=2, 2 start(s) kept, [1-9][0-9]* known player(s)' 10
-  python3 -I "$BOT" "$PORT" ArborBot 20 --back --items > bot2.log 2>&1 &
+  python3 -I "$BOT" "$PORT" ArborBot "$(bot_stay 20)" --back --items > bot2.log 2>&1 &
   BOT_PID=$!
   wait_for 'Hi there, ArborBot' 30
   sleep 2
@@ -270,7 +270,7 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   # still load as an ordinary emerald with its vanilla components, and the game must say nothing odd.
   start_server_vanilla console3.log
   wait_for 'Done (' 240
-  python3 -I "$BOT" "$PORT" ArborBot 12 --items > bot3.log 2>&1 &
+  python3 -I "$BOT" "$PORT" ArborBot "$(bot_stay 12)" --items > bot3.log 2>&1 &
   BOT_PID=$!
   wait_for 'ArborBot joined the game' 30
   sleep 4
@@ -310,7 +310,11 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   echo "gamerule natural_health_regeneration false" >&3
   wait_for 'natural_health_regeneration.* false' 60
   echo "gamerule spawn_monsters false" >&3
-  echo "gamerule spawn_mobs false" >&3            # flat worlds also spawn slimes; a slime killed the bot once          # a survival bot on a flat world gets attacked otherwise
+  echo "gamerule spawn_mobs false" >&3            # flat worlds also spawn slimes; a slime killed the bot once
+  # Killing a big slime splits it into smaller ones, which then attack the survival bot; on peaceful the game
+  # removes every hostile mob each tick, the split ones included. /damage still hurts, and with natural
+  # regeneration off peaceful does not heal. The later steps only summon pigs.
+  echo "difficulty peaceful" >&3
   echo "kill @e[type=!minecraft:player]" >&3
   echo "gamemode survival ArborBot" >&3
   sleep 1
@@ -324,7 +328,7 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   sleep 2
   health
   for _ in $(seq 1 60); do [ "$(grep -c 'ArborBot has the following entity data: 16.0f' "$LOG")" = 2 ] && break; sleep 1; done
-  [ "$(grep -c 'ArborBot has the following entity data: 16.0f' "$LOG")" = 2 ] || { echo "health changed after the cancelled damage" >&2; exit 1; }
+  [ "$(grep -c 'ArborBot has the following entity data: 16.0f' "$LOG")" = 2 ] || { echo "health changed after the cancelled damage" >&2; grep -E 'entity data: [0-9.]+f|damage to ArborBot|ArborBot (was|died|fell)' "$LOG" | tail -12 >&2; exit 1; }
   echo "proof: health is still 16.0 after the cancelled 8.0 damage"
   # Death and respawn
   echo "kill ArborBot" >&3
