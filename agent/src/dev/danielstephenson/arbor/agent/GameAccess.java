@@ -181,6 +181,15 @@ final class GameAccess {
                 Reflect.call(player, "sendSystemMessage", text(player, message), actionBar));
     }
 
+    static void sendComponent(Object player, Object component) {
+        unchecked("ServerPlayer.sendSystemMessage", () -> Reflect.call(player, "sendSystemMessage", component, false));
+    }
+
+    static void broadcastComponent(Object server, Object component) {
+        unchecked("PlayerList.broadcastSystemMessage", () ->
+                Reflect.call(Reflect.call(server, "getPlayerList"), "broadcastSystemMessage", component, false));
+    }
+
     static void sendTitle(Object player, String title, String subtitle) {
         unchecked("title packets", () -> {
             Object connection = player.getClass().getField("connection").get(player);

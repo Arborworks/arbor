@@ -53,6 +53,7 @@ final class ModLoader {
         this.modsDir = modsDir;
         this.configDir = modsDir.toAbsolutePath().normalize().resolveSibling("config");
         this.dataDir = modsDir.toAbsolutePath().normalize().resolveSibling("arbor-data");
+        Permissions.init(configDir, null);
         this.side = side;
         this.bus = bus;
         this.commands = commands;
@@ -117,6 +118,7 @@ final class ModLoader {
         // every mod jar: a mod that depends on another sees that mod's classes (its API types).
         ClassLoader modLoader = new URLClassLoader("arbor-mods", jars.toArray(URL[]::new),
                 ModLoader.class.getClassLoader());
+        Permissions.init(configDir, modLoader);
         List<ModResolver.Candidate> candidates = new ArrayList<>();
         Iterator<ServiceLoader.Provider<ArborMod>> found = ServiceLoader.load(ArborMod.class, modLoader).stream().iterator();
         for (int errors = 0; errors < 100; ) {

@@ -22,6 +22,7 @@ import dev.danielstephenson.arbor.api.Scheduler;
 import dev.danielstephenson.arbor.api.Ui;
 import dev.danielstephenson.arbor.api.UiScreen;
 import dev.danielstephenson.arbor.api.ServerStats;
+import dev.danielstephenson.arbor.api.Text;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.List;
@@ -189,6 +190,22 @@ public final class HelloArbor implements ArborMod {
             if (!screen.isOpen()) {
                 sender.reply("Server screens need Arbor on your client (" + screen.status() + ").");
             }
+        });
+        // /permtest (node hello-arbor.permtest, op level 2 by default) and /richtest (rich text with a click and a hover)
+        commands.command("permtest").permission("hello-arbor.permtest", 2).executes(sender ->
+                log.info("perm test: ran by " + sender.name()));
+        commands.command("permcheck").executes(sender -> sender.player().ifPresent(p -> log.info("perm check: "
+                + p.name() + " hello-arbor.permtest=" + p.hasPermission("hello-arbor.permtest")
+                + " hello-arbor.open=" + p.hasPermission("hello-arbor.open", 0))));
+        commands.command("richtest").executes(sender -> {
+            Text message = Text.literal("rich-test ").color("gold").bold()
+                    .append(Text.literal("[click me]").color("#55ffff").underline()
+                            .runCommand("/hello Clicked").hover("runs /hello"))
+                    .append(" and ")
+                    .append(Text.literal("[docs]").openUrl("https://example.com/arbor").hover(Text.literal("opens a link").italic()));
+            sender.reply(message);
+            sender.player().ifPresent(p -> p.sendMessage(Text.literal("rich-test second message").color("green")));
+            log.info("rich test: sent " + message.plain());
         });
         // /arbortree: subcommands, nested subcommands, a Choice argument, per-literal permission and aliases
         // (proven by check.sh from the console and from a level-0 bot; each handler logs "cmd test: ...")

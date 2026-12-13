@@ -34,7 +34,7 @@ slot and score packets (title, progress, lines) and open-screen packets (menu ty
 Usage: python3 -I join_bot.py <port> [name] [seconds] [--act] [--place] [--mark] [--back] [--events]
                               [--set-cmd=NAME] [--back-cmd=NAME]
 """
-import hashlib, os, socket, struct, sys, time, zlib
+import hashlib, json, os, socket, struct, sys, time, zlib
 
 PROTOCOL = 777
 # Seconds after the first actions before --place places a block (ARBOR_BOT_PLACE_AFTER; a test that gives
@@ -613,6 +613,11 @@ def main():
             text = "".join(ch for ch in data.decode("utf-8", errors="replace") if ch.isprintable()).strip()
             kind = "reply" if pid == CB_SYSTEM_CHAT else "player chat"
             print("bot: got %s: %s" % (kind, text), flush=True)
+            if pid == CB_SYSTEM_CHAT:
+                try:
+                    print("bot: chat component: %s" % json.dumps(nbt_nameless(data, 0)[0], sort_keys=True, default=str), flush=True)
+                except Exception as e:  # a component this decoder cannot read must not stop the bot
+                    print("bot: chat component unreadable (%s)" % e, flush=True)
             if events and "arbor-cue " in text:
                 cue = text.split("arbor-cue ", 1)[1].split()[0].strip('"\'')
                 if cue == "leave":

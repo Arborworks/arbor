@@ -17,6 +17,18 @@ public interface CommandBuilder {
      */
     CommandBuilder permission(int level);
 
+    /**
+     * Who may run it, by permission node: players with the node (see {@link Player#hasPermission(String)}), where
+     * the node defaults to operator level {@code defaultLevel} (0-4) unless a {@link PermissionProvider} or
+     * {@code config/arbor-permissions.properties} says otherwise. Players without it do not see the command and get
+     * "Unknown command", as with {@link #permission(int)}; the console always may. Changes to the properties file are
+     * picked up while the server runs, but a player's client keeps the command list it was sent until it rejoins.
+     * Replaces any {@link #permission(int)} on the same command or subcommand.
+     */
+    default CommandBuilder permission(String node, int defaultLevel) {
+        throw new UnsupportedOperationException("permission(String, int) needs Arbor 0.7.0 or later");
+    }
+
     /** A required argument, in order. */
     CommandBuilder argument(String name, ArgType type);
 

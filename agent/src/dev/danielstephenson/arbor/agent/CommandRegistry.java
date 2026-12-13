@@ -46,6 +46,8 @@ final class CommandRegistry {
     /** One command or subcommand: arguments or literal children, a handler, a permission level. */
     private static final class Node {
         int permission;
+        String permissionNode;
+        int nodeLevel = 2;
         final List<Arg> args = new ArrayList<>();
         final Map<String, Node> children = new LinkedHashMap<>();
         CommandHandler handler;
@@ -106,6 +108,19 @@ final class CommandRegistry {
 
         @Override public CommandBuilder permission(int level) {
             node.permission = level;
+            return this;
+        }
+
+        @Override public CommandBuilder permission(String permissionNode, int defaultLevel) {
+            if (permissionNode == null || !permissionNode.matches("[a-z0-9_.-]+")) {
+                return fail("has permission node '" + permissionNode + "' (lowercase letters, digits, _ . - only)");
+            }
+            if (defaultLevel < 0 || defaultLevel >= LEVELS.length) {
+                return fail("has permission default level " + defaultLevel + " (0-4)");
+            }
+            node.permissionNode = permissionNode;
+            node.nodeLevel = defaultLevel;
+            Permissions.declare(permissionNode, defaultLevel);
             return this;
         }
 
@@ -327,7 +342,12 @@ final class CommandRegistry {
         for (Map.Entry<String, Node> c : def.children.entrySet()) {
             g.then.invoke(nodes.get(0), tree(g, modId, label + " " + c.getKey(), c.getKey(), c.getValue()));
         }
-        if (def.permission > 0) {
+        if (def.permissionNode != null) {
+            String permNode = def.permissionNode;
+            int permLevel = def.nodeLevel;
+            // evaluated live, so a change to config/arbor-permissions.properties applies at the next run
+            g.requires.invoke(nodes.get(0), (Predicate<Object>) source -> Permissions.checkSource(source, permNode, permLevel));
+        } else if (def.permission > 0) {
             g.requires.invoke(nodes.get(0), g.permission(def.permission));
         }
         return nodes.get(0);
@@ -540,6 +560,19 @@ final class CommandRegistry {
                 } catch (ReflectiveOperationException | RuntimeException e) {
                     System.out.println("[arbor] (reply to " + name() + ") " + message);
                 }
+            }
+
+            @Override public void reply(dev.danielstephenson.arbor.api.Text text) {
+                try {
+                    source.getClass().getMethod("sendSystemMessage", Class.forName("net.minecraft.network.chat.Component", false,
+                            source.getClass().getClassLoader())).invoke(source, GameText.component(source, text));
+                } catch (ReflectiveOperationException | RuntimeException e) {
+                    System.out.println("[arbor] (reply to " + name() + ") " + text.plain());
+                }
+            }
+
+            @Override public boolean hasPermission(String node, int defaultLevel) {
+                return Permissions.checkSource(source, node, defaultLevel);
             }
 
             @Override public CommandArgs args() { return args; }

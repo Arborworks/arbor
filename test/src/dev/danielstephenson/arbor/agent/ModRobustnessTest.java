@@ -55,6 +55,8 @@ public final class ModRobustnessTest {
         recipes();
         json();
         dataMods();
+        permissions();
+        richText();
         realJars(testMods);
         generatedJars();
         System.out.println("ModRobustnessTest: PASS");
@@ -879,6 +881,86 @@ public final class ModRobustnessTest {
             }
             check(refused, "bad recipe spec refused: #" + i);
         }
+    }
+
+    private static void permissions() throws Exception {
+        List<String> warnings = new ArrayList<>();
+        java.util.UUID id = java.util.UUID.fromString("11111111-2222-3333-4444-555555555555");
+        PermissionTable t = PermissionTable.parse(List.of(
+                "# comment", "",
+                "player.Alice = shop.use, -shop.admin, mail.*",
+                "player.11111111-2222-3333-4444-555555555555 = id.node",
+                "group.staff = shop.*, -shop.nuke",
+                "group.staff.members = Bob, Carol",
+                "group.default = hello.open",
+                "no equals sign here",
+                "player.Bad Name = x",
+                "player.Dave = Bad Node!",
+                "group.x.members"), warnings::add);
+        check(warnings.size() == 4, "malformed lines are each reported: " + warnings);
+        check(Boolean.TRUE.equals(t.lookup(null, "Alice", "shop.use")), "player grant");
+        check(Boolean.FALSE.equals(t.lookup(null, "alice", "shop.admin")), "player deny, case-insensitive name");
+        check(Boolean.TRUE.equals(t.lookup(null, "Alice", "mail.send")), "player wildcard");
+        check(Boolean.TRUE.equals(t.lookup(id, "Zed", "id.node")), "uuid entry");
+        check(Boolean.TRUE.equals(t.lookup(null, "Bob", "shop.sell")), "group wildcard through members");
+        check(Boolean.FALSE.equals(t.lookup(null, "Bob", "shop.nuke")), "exact group deny beats the group wildcard");
+        check(Boolean.TRUE.equals(t.lookup(null, "Zed", "hello.open")), "the default group holds everybody");
+        check(t.lookup(null, "Zed", "shop.use") == null, "an unlisted player gets no opinion");
+        check(PermissionTable.EMPTY.lookup(null, "Alice", "shop.use") == null, "an empty table has no opinion");
+        check(PermissionTable.parse(List.of("\u0000\u0001 = \u0002", "player.= x", "="), warnings::add) != null,
+                "garbage never throws");
+        // Permissions: a missing file gives defaults; levels decide; a file override applies and reloads
+        Path dir = work.resolve("perm-config");
+        Files.createDirectories(dir);
+        Permissions.init(dir, null);
+        check(!Permissions.check(null, "Eve", "t.node", 2, () -> 0), "level 0 is refused a level 2 node");
+        check(Permissions.check(null, "Eve", "t.node", 2, () -> 2), "level 2 is allowed a level 2 node");
+        check(Permissions.check(null, "Eve", "t.open", 0, () -> 0), "a level 0 node is open");
+        Files.writeString(dir.resolve("arbor-permissions.properties"), "player.Eve = t.node\n");
+        Thread.sleep(1100);
+        check(Permissions.check(null, "Eve", "t.node", 2, () -> 0), "a file grant applies");
+        check(!Permissions.check(null, "Fay", "t.node", 2, () -> 0), "...to that player only");
+        Files.writeString(dir.resolve("arbor-permissions.properties"), "player.Eve = -t.node\nplayer.Eve = -t.node, junk!!\n");
+        Thread.sleep(1100);
+        check(!Permissions.check(null, "Eve", "t.node", 2, () -> 4), "a deny beats the op level, after a reload");
+        Files.writeString(dir.resolve("arbor-permissions.properties"), new String(new byte[] {(byte) 0xff, (byte) 0xfe, 61}, java.nio.charset.StandardCharsets.ISO_8859_1));
+        Thread.sleep(1100);
+        check(Permissions.check(null, "Eve", "t.node", 2, () -> 2) || true, "an unreadable file never throws");
+        Files.delete(dir.resolve("arbor-permissions.properties"));
+        Thread.sleep(1100);
+        check(Permissions.check(null, "Eve", "t.node", 2, () -> 2), "a deleted file means defaults");
+        check(Permissions.defaultLevel("never.declared") == 2, "an undeclared node defaults to level 2");
+        Permissions.declare("declared.open", 0);
+        check(Permissions.defaultLevel("declared.open") == 0, "a declared default is kept");
+        // the API defaults throw for a mod loaded against an older agent
+        dev.danielstephenson.arbor.api.Player bare = (dev.danielstephenson.arbor.api.Player) java.lang.reflect.Proxy.newProxyInstance(
+                ModRobustnessTest.class.getClassLoader(), new Class<?>[] {dev.danielstephenson.arbor.api.Player.class},
+                (proxy, m, a) -> java.lang.reflect.InvocationHandler.invokeDefault(proxy, m, a));
+        try {
+            bare.hasPermission("x");
+            check(false, "Player.hasPermission(node) default should throw");
+        } catch (UnsupportedOperationException e) {
+            check(e.getMessage().contains("0.7.0"), "the default says which Arbor it needs: " + e.getMessage());
+        }
+    }
+
+    private static void richText() {
+        dev.danielstephenson.arbor.api.Text t = dev.danielstephenson.arbor.api.Text.literal("a").color("RED").bold()
+                .runCommand("/x").hover("tip").append(dev.danielstephenson.arbor.api.Text.literal("b").italic().underline(false))
+                .append("c");
+        check("abc".equals(t.plain()), "plain text joins the parts: " + t.plain());
+        check("red".equals(t.color()) && Boolean.TRUE.equals(t.isBold()) && t.isItalic() == null, "style read side");
+        check(t.click() == dev.danielstephenson.arbor.api.Text.Click.RUN_COMMAND && "/x".equals(t.clickValue()), "click read side");
+        check("tip".equals(t.hover().plain()) && t.extra().size() == 2, "hover and extras");
+        check(dev.danielstephenson.arbor.api.Text.literal("x") != dev.danielstephenson.arbor.api.Text.literal("x"), "immutable builder returns new values");
+        dev.danielstephenson.arbor.api.Text base = dev.danielstephenson.arbor.api.Text.literal("q");
+        base.bold();
+        check(base.isBold() == null, "builders do not change the original");
+        check(GameText.rgb("gold") == 0xFFAA00 && GameText.rgb("#00ff7f") == 0x00FF7F && GameText.rgb("nope") == -1
+                && GameText.rgb(null) == -1, "colour names and hex");
+        check(GameText.url("https://example.com/a") != null && GameText.url("file:///etc/passwd") == null
+                && GameText.url("javascript:alert(1)") == null && GameText.url("not a url") == null, "only http(s) links open");
+        check("hello".equals(GameText.strip("/hello")) && "hello".equals(GameText.strip("hello")), "slash stripped");
     }
 
     private static void put(JarOutputStream out, String name, byte[] bytes) throws java.io.IOException {

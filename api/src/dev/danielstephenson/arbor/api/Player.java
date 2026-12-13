@@ -33,6 +33,26 @@ public interface Player {
         return permissionLevel() >= level;
     }
 
+    /**
+     * Whether the player has a permission node such as {@code my-mod.fly}. Decided by a {@link PermissionProvider}
+     * if a mod supplies one, else by {@code config/arbor-permissions.properties}, else by the node's default
+     * operator level: the one given to {@link CommandBuilder#permission(String, int)} for this node, or 2 (game
+     * masters) for a node nothing declared.
+     */
+    default boolean hasPermission(String node) {
+        throw new UnsupportedOperationException("hasPermission(String) needs Arbor 0.7.0 or later");
+    }
+
+    /** Like {@link #hasPermission(String)} with an explicit default operator level (0 everyone to 4 owners). */
+    default boolean hasPermission(String node, int defaultLevel) {
+        throw new UnsupportedOperationException("hasPermission(String, int) needs Arbor 0.7.0 or later");
+    }
+
+    /** A line of rich text in the player's chat (colours, click and hover events). */
+    default void sendMessage(Text message) {
+        throw new UnsupportedOperationException("sendMessage(Text) needs Arbor 0.7.0 or later");
+    }
+
     /** The stack in the player's main hand (count 0, id {@code minecraft:air} when empty). */
     ItemView heldItem();
 
