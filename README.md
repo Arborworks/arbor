@@ -191,6 +191,13 @@ bot: got title: arbor
 bot: back at the saved spot at 3.5, -60.0, -6.5
 ```
 
+## Tree theme
+
+On the 26.3 client the main menu is dressed as a forest (panorama, wordmark, splashes, buttons, falling leaves); the
+Mods screen has a "Tree theme: On/Off" button that restores the vanilla look at once. See [docs/theme.md](docs/theme.md).
+
+![The themed title screen](docs/media/theme-title-on.png)
+
 ## Mods built on Arbor
 
 Three server mods from the catalogue running together on one Arbor server, as seen in the real 26.3 client.

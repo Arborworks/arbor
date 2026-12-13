@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **Tree theme for the main menu.** On the 26.3 client the title screen gets a built-in forest look: a tree
+  panorama, an "ARBOR" wordmark in place of "Java Edition" (the Minecraft logo is untouched), tree splash texts,
+  wood and leaf buttons, falling leaves and an "Arbor <version> · N mods" line. It is a built-in resource pack the
+  agent adds to the client's pack repository (hook `pack_repository_built`, no `options.txt` change) plus two
+  title-screen draw hooks. On by default; the Mods screen has a "Tree theme: On/Off" button (applies at once,
+  `theme=false` in `config/arbor.properties`) that restores the vanilla look completely. See docs/theme.md.
+  `scripts/run-test-client.sh` gets `ARBOR_TITLE_ONLY=1` (no server, title-screen screenshot) and `ARBOR_THEME=off`.
+
 - **Live images and key polling; a Strata game inside Minecraft.** `Client.liveImage` (a texture a mod refills from any
   thread, uploaded on the render thread; 512 px a side, 8 open, 30 updates a second), `UiCanvas.liveImage` and
   `Client.isKeyDown`. New example `examples/strata-arcade` renders a Strata game headless and shows it in a UI screen
