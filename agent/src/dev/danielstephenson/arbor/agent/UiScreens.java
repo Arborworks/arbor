@@ -789,6 +789,7 @@ final class UiScreens {
 
     /** Hook {@code screen_draw}: paints the canvases of a UI screen (after its widgets). */
     void draw(Object screen, Object extractor) {
+        LiveImages.flush();
         Session s = sessions.get(screen);
         if (s == null || s.canvases.isEmpty()) {
             return;

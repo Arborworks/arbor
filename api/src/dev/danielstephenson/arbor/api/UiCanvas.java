@@ -174,4 +174,9 @@ public interface UiCanvas {
     default void player(int x, int y, int width, int height, int scale, float lookX, float lookY) {
         throw new UnsupportedOperationException("canvas player needs Arbor 0.7.0 or later");
     }
+
+    /** Draws the whole {@code image} stretched onto {@code width} by {@code height} at {@code x, y}. */
+    default void liveImage(LiveImage image, int x, int y, int width, int height) {
+        texture(image.textureId(), x, y, width, height, 0, 0, image.width(), image.height(), image.width(), image.height());
+    }
 }
