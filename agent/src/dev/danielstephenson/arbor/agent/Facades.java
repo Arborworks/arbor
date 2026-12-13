@@ -12,7 +12,12 @@ import dev.danielstephenson.arbor.api.DamageEvent;
 import dev.danielstephenson.arbor.api.EntityDeath;
 import dev.danielstephenson.arbor.api.EntityInteract;
 import dev.danielstephenson.arbor.api.EntityInteractEvent;
+import dev.danielstephenson.arbor.api.ChatFormatEvent;
+import dev.danielstephenson.arbor.api.EntityBreed;
+import dev.danielstephenson.arbor.api.EntityBreedEvent;
 import dev.danielstephenson.arbor.api.EntityHandle;
+import dev.danielstephenson.arbor.api.Text;
+import dev.danielstephenson.arbor.api.EntityMountEvent;
 import dev.danielstephenson.arbor.api.EntityRef;
 import dev.danielstephenson.arbor.api.ExplosionEvent;
 import dev.danielstephenson.arbor.api.FireSpreadEvent;
@@ -420,6 +425,81 @@ final class Facades {
             @Override public void cancel() { cancelled = true; }
             @Override public boolean isCancelled() { return cancelled; }
         };
+    }
+
+    /** Chat formatting: the facade keeps the replacement the listeners set (null while unchanged). */
+    static final class ChatFormat implements ChatFormatEvent {
+        private final Player player;
+        private final String original;
+        private final Text initial;
+        private volatile Text content;
+        private volatile boolean changed;
+
+        ChatFormat(Player player, String original, String current) {
+            this.player = player;
+            this.original = original;
+            this.initial = Text.literal(current);
+            this.content = initial;
+        }
+
+        @Override public Player player() { return player; }
+        @Override public String original() { return original; }
+        @Override public Text content() { return content; }
+        @Override public void setContent(Text c) {
+            content = java.util.Objects.requireNonNull(c, "content");
+            changed = true;
+        }
+        boolean changed() { return changed; }
+    }
+
+    /** {@code args} = {packet listener, PlayerChatMessage, decorated Component}. */
+    static ChatFormat chatFormat(Object[] args) {
+        Player p = player(field(args[0], "player"));
+        String original = String.valueOf(call(args[1], "signedContent"));
+        return new ChatFormat(p, original, String.valueOf(call(args[2], "getString")));
+    }
+
+    /** Before an entity mounts another: subjects are the rider (this) and the vehicle. */
+    static EntityMountEvent beforeMount(Object rider, Object vehicle) {
+        EntityHandle r = entityHandle(rider);
+        EntityHandle v = entityHandle(vehicle);
+        return new EntityMountEvent() {
+            private volatile boolean cancelled;
+            @Override public EntityHandle rider() { return r; }
+            @Override public EntityHandle vehicle() { return v; }
+            @Override public void cancel() { cancelled = true; }
+            @Override public boolean isCancelled() { return cancelled; }
+        };
+    }
+
+    /** Before two animals breed: subjects are the parent (this) and the partner. */
+    static EntityBreedEvent beforeBreed(Object parent, Object partner) {
+        EntityHandle a = entityHandle(parent);
+        EntityHandle b = entityHandle(partner);
+        return new EntityBreedEvent() {
+            private volatile boolean cancelled;
+            @Override public EntityHandle parent() { return a; }
+            @Override public EntityHandle partner() { return b; }
+            @Override public void cancel() { cancelled = true; }
+            @Override public boolean isCancelled() { return cancelled; }
+        };
+    }
+
+    /** After breeding: subjects are the parent and {@code Object[] {partner, child}}. */
+    static EntityBreed entityBred(Object parent, Object extra) {
+        Object[] parts = (Object[]) extra;
+        return new EntityBreed(entityHandle(parent), entityHandle(parts[0]), entityHandle(parts[1]));
+    }
+
+    /** Ends the love mode of both parents of a cancelled breeding, so the breed goal does not retry every tick. */
+    static void resetLove(Object parent, Object partner) {
+        for (Object o : new Object[] {parent, partner}) {
+            try {
+                o.getClass().getMethod("resetLove").invoke(o);
+            } catch (ReflectiveOperationException | RuntimeException e) {
+                ModLoader.log("could not reset love after a cancelled breeding: " + e);
+            }
+        }
     }
 
     /**

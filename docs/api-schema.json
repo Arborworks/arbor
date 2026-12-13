@@ -8,16 +8,20 @@
     {"register": "onBeforeBlockPlace", "payload": "CancellableBlockEvent", "cancellable": true, "default": false},
     {"register": "onBeforeChat", "payload": "CancellableChat", "cancellable": true, "default": false},
     {"register": "onBeforeContainerOpen", "payload": "ContainerOpenEvent", "cancellable": true, "default": false},
+    {"register": "onBeforeEntityBreed", "payload": "EntityBreedEvent", "cancellable": true, "default": true},
     {"register": "onBeforeEntityDamage", "payload": "DamageEvent", "cancellable": true, "default": false},
     {"register": "onBeforeEntityInteract", "payload": "EntityInteractEvent", "cancellable": true, "default": true},
     {"register": "onBeforeExplosion", "payload": "ExplosionEvent", "cancellable": true, "default": true},
     {"register": "onBeforeFireSpread", "payload": "FireSpreadEvent", "cancellable": true, "default": true},
     {"register": "onBeforeItemUse", "payload": "ItemUseEvent", "cancellable": true, "default": false},
+    {"register": "onBeforeMount", "payload": "EntityMountEvent", "cancellable": true, "default": true},
     {"register": "onBeforePistonMove", "payload": "PistonMoveEvent", "cancellable": true, "default": true},
     {"register": "onBlockBreak", "payload": "BlockEvent", "cancellable": false, "default": false},
     {"register": "onBlockUse", "payload": "BlockEvent", "cancellable": false, "default": false},
     {"register": "onChat", "payload": "ChatMessage", "cancellable": false, "default": false},
+    {"register": "onChatFormat", "payload": "ChatFormatEvent", "cancellable": false, "default": true},
     {"register": "onContainerOpen", "payload": "ContainerOpen", "cancellable": false, "default": false},
+    {"register": "onEntityBreed", "payload": "EntityBreed", "cancellable": false, "default": true},
     {"register": "onEntityDeath", "payload": "EntityDeath", "cancellable": false, "default": false},
     {"register": "onEntityInteract", "payload": "EntityInteract", "cancellable": false, "default": false},
     {"register": "onPlayerDeath", "payload": "PlayerDeath", "cancellable": false, "default": false},
@@ -105,6 +109,12 @@
     ]},
     {"name": "CancellableBlockEvent", "kind": "interface", "extends": ["BlockEvent", "Cancellable"]},
     {"name": "CancellableChat", "kind": "interface", "extends": ["ChatMessage", "Cancellable"]},
+    {"name": "ChatFormatEvent", "kind": "interface", "methods": [
+      {"name": "content", "params": [], "returns": "Text", "default": false, "static": false},
+      {"name": "original", "params": [], "returns": "String", "default": false, "static": false},
+      {"name": "player", "params": [], "returns": "Player", "default": false, "static": false},
+      {"name": "setContent", "params": [{"name": "content", "type": "Text"}], "returns": "void", "default": false, "static": false}
+    ]},
     {"name": "ChatMessage", "kind": "interface", "methods": [
       {"name": "player", "params": [], "returns": "Player", "default": false, "static": false},
       {"name": "text", "params": [], "returns": "String", "default": false, "static": false}
@@ -232,6 +242,15 @@
       {"name": "set", "params": [{"name": "key", "type": "String"}, {"name": "value", "type": "String"}], "returns": "void", "default": false, "static": false},
       {"name": "setAll", "params": [{"name": "changes", "type": "Map<String, String>"}], "returns": "void", "default": true, "static": false}
     ]},
+    {"name": "EntityBreed", "kind": "record", "components": [{"name": "parent", "type": "EntityHandle"}, {"name": "partner", "type": "EntityHandle"}, {"name": "child", "type": "EntityHandle"}], "methods": [
+      {"name": "equals", "params": [{"name": "o", "type": "Object"}], "returns": "boolean", "default": false, "static": false},
+      {"name": "hashCode", "params": [], "returns": "int", "default": false, "static": false},
+      {"name": "toString", "params": [], "returns": "String", "default": false, "static": false}
+    ]},
+    {"name": "EntityBreedEvent", "kind": "interface", "extends": ["Cancellable"], "methods": [
+      {"name": "parent", "params": [], "returns": "EntityHandle", "default": false, "static": false},
+      {"name": "partner", "params": [], "returns": "EntityHandle", "default": false, "static": false}
+    ]},
     {"name": "EntityDeath", "kind": "record", "components": [{"name": "entity", "type": "EntityRef"}, {"name": "killer", "type": "Optional<Player>"}, {"name": "damageType", "type": "String"}], "methods": [
       {"name": "equals", "params": [{"name": "o", "type": "Object"}], "returns": "boolean", "default": false, "static": false},
       {"name": "hashCode", "params": [], "returns": "int", "default": false, "static": false},
@@ -268,6 +287,11 @@
       {"name": "player", "params": [], "returns": "Player", "default": false, "static": false},
       {"name": "target", "params": [], "returns": "EntityHandle", "default": false, "static": false}
     ]},
+    {"name": "EntityMountEvent", "kind": "interface", "extends": ["Cancellable"], "methods": [
+      {"name": "player", "params": [], "returns": "Optional<Player>", "default": true, "static": false},
+      {"name": "rider", "params": [], "returns": "EntityHandle", "default": false, "static": false},
+      {"name": "vehicle", "params": [], "returns": "EntityHandle", "default": false, "static": false}
+    ]},
     {"name": "EntityRef", "kind": "interface", "methods": [
       {"name": "handle", "params": [], "returns": "Object", "default": false, "static": false},
       {"name": "isPlayer", "params": [], "returns": "boolean", "default": true, "static": false},
@@ -282,17 +306,21 @@
       {"name": "onBeforeBlockPlace", "params": [{"name": "listener", "type": "Consumer<CancellableBlockEvent>"}], "returns": "void", "default": false, "static": false},
       {"name": "onBeforeChat", "params": [{"name": "listener", "type": "Consumer<CancellableChat>"}], "returns": "void", "default": false, "static": false},
       {"name": "onBeforeContainerOpen", "params": [{"name": "listener", "type": "Consumer<ContainerOpenEvent>"}], "returns": "void", "default": false, "static": false},
+      {"name": "onBeforeEntityBreed", "params": [{"name": "listener", "type": "Consumer<EntityBreedEvent>"}], "returns": "void", "default": true, "static": false},
       {"name": "onBeforeEntityDamage", "params": [{"name": "listener", "type": "Consumer<DamageEvent>"}], "returns": "void", "default": false, "static": false},
       {"name": "onBeforeEntityInteract", "params": [{"name": "listener", "type": "Consumer<EntityInteractEvent>"}], "returns": "void", "default": true, "static": false},
       {"name": "onBeforeExplosion", "params": [{"name": "listener", "type": "Consumer<ExplosionEvent>"}], "returns": "void", "default": true, "static": false},
       {"name": "onBeforeFireSpread", "params": [{"name": "listener", "type": "Consumer<FireSpreadEvent>"}], "returns": "void", "default": true, "static": false},
       {"name": "onBeforeItemUse", "params": [{"name": "listener", "type": "Consumer<ItemUseEvent>"}], "returns": "void", "default": false, "static": false},
+      {"name": "onBeforeMount", "params": [{"name": "listener", "type": "Consumer<EntityMountEvent>"}], "returns": "void", "default": true, "static": false},
       {"name": "onBeforePistonMove", "params": [{"name": "listener", "type": "Consumer<PistonMoveEvent>"}], "returns": "void", "default": true, "static": false},
       {"name": "onBlockBreak", "params": [{"name": "listener", "type": "Consumer<BlockEvent>"}], "returns": "void", "default": false, "static": false},
       {"name": "onBlockUse", "params": [{"name": "listener", "type": "Consumer<BlockEvent>"}], "returns": "void", "default": false, "static": false},
       {"name": "onChat", "params": [{"name": "listener", "type": "Consumer<ChatMessage>"}], "returns": "void", "default": false, "static": false},
+      {"name": "onChatFormat", "params": [{"name": "listener", "type": "Consumer<ChatFormatEvent>"}], "returns": "void", "default": true, "static": false},
       {"name": "onContainerOpen", "params": [{"name": "listener", "type": "Consumer<ContainerOpen>"}], "returns": "void", "default": false, "static": false},
       {"name": "onEnterArea", "params": [{"name": "name", "type": "String"}, {"name": "dimension", "type": "String"}, {"name": "box", "type": "Box"}, {"name": "listener", "type": "Consumer<Player>"}], "returns": "void", "default": true, "static": false},
+      {"name": "onEntityBreed", "params": [{"name": "listener", "type": "Consumer<EntityBreed>"}], "returns": "void", "default": true, "static": false},
       {"name": "onEntityDeath", "params": [{"name": "listener", "type": "Consumer<EntityDeath>"}], "returns": "void", "default": false, "static": false},
       {"name": "onEntityInteract", "params": [{"name": "listener", "type": "Consumer<EntityInteract>"}], "returns": "void", "default": false, "static": false},
       {"name": "onLeaveArea", "params": [{"name": "name", "type": "String"}, {"name": "dimension", "type": "String"}, {"name": "box", "type": "Box"}, {"name": "listener", "type": "Consumer<Player>"}], "returns": "void", "default": true, "static": false},

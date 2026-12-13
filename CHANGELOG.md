@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Chat formatting, mounting and breeding events (A10, A11).** `Events.onChatFormat` (replace how a message is shown, e.g. a
+  nation tag or colour; the signed message and its signature are kept, only the unsigned content changes, so vanilla clients
+  are not kicked and see the "modified" marker), `onBeforeMount` (cancellable; ordinary `startRiding`, not `/ride` or chunk
+  loading), `onBeforeEntityBreed` (cancellable; both parents have `resetLove()` called, no baby, no xp) and `onEntityBreed`
+  (parents and child, observe only). Default methods throw "needs Arbor 0.8.0 or later". See docs/hooks.md.
 - **Live images and key polling; a Strata game inside Minecraft.** `Client.liveImage` (a texture a mod refills from any
   thread, uploaded on the render thread; 512 px a side, 8 open, 30 updates a second), `UiCanvas.liveImage` and
   `Client.isKeyDown`. New example `examples/strata-arcade` renders a Strata game headless and shows it in a UI screen

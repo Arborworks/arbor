@@ -118,6 +118,14 @@ public record HookPoint(String owner, String method, String descriptor, At at, S
     public static final String ENTITY_INTERACT = "entity_interact";
     /** Cancellable: a player right-clicks an entity ({@code Player.interactOn}), before the entity or the item reacts. */
     public static final String BEFORE_ENTITY_INTERACT = "before_entity_interact";
+    /** REWRITE_ARGS: the chat decorator's result is about to become the message's unsigned content. */
+    public static final String CHAT_FORMAT = "chat_format";
+    /** Cancellable: an entity is about to ride another ({@code Entity.startRiding(Entity)}, not forced rides). */
+    public static final String BEFORE_MOUNT = "before_mount";
+    /** Cancellable: two animals are about to breed ({@code Animal.spawnChildFromBreeding}), before the baby exists. */
+    public static final String BEFORE_BREED = "before_breed";
+    /** Two animals bred; the baby exists, before it is added ({@code Animal.finalizeSpawnChildFromBreeding}). */
+    public static final String ENTITY_BRED = "entity_bred";
     /** Cancellable: a player right-clicks a block ({@code useItemOn}), before anything is used or placed. */
     public static final String BEFORE_BLOCK_INTERACT = "before_block_interact";
     /** Cancellable: an explosion is about to destroy blocks ({@code ServerExplosion.explode}, before the blocks go). */
@@ -330,6 +338,34 @@ public record HookPoint(String owner, String method, String descriptor, At at, S
                             + "Lnet/minecraft/world/InteractionResult;",
                     At.CANCEL_ENTRY_SLOTS, BEFORE_ENTITY_INTERACT, 0, NONE,
                     "1,2;net/minecraft/world/InteractionResult.FAIL:Lnet/minecraft/world/InteractionResult$Fail;"),
+            // handleChat(ServerboundChatPacket) hands the work to lambda$handleChat$0, which calls
+            // MinecraftServer.getChatDecorator().decorate(player, signed.decoratedContent()) and passes the result to
+            // lambda$handleChat$1(PlayerChatMessage=1, Component=2, FilteredText=3), the callback that does
+            // message.withUnsignedContent(component) and broadcasts. The text and signature are never touched; only the
+            // unsigned content (the game's own channel for server-decorated chat) changes. this = the packet listener.
+            new HookPoint("net/minecraft/server/network/ServerGamePacketListenerImpl", "lambda$handleChat$1",
+                    "(Lnet/minecraft/network/chat/PlayerChatMessage;Lnet/minecraft/network/chat/Component;"
+                            + "Lnet/minecraft/server/network/FilteredText;)V",
+                    At.REWRITE_ARGS, CHAT_FORMAT, NONE, NONE,
+                    "0:net/minecraft/server/network/ServerGamePacketListenerImpl,"
+                            + "1:net/minecraft/network/chat/PlayerChatMessage,2:net/minecraft/network/chat/Component"),
+            // Entity.startRiding(Entity=1): the final one-argument form, called by players mounting horses, boats and
+            // minecarts and by mobs; it delegates to startRiding(Entity, force=false, ...). Forced rides (/ride, chunk
+            // loading via EntityType.loadEntityRecursive) call the three-argument form and are not hooked.
+            // Cancel = false ("could not ride").
+            new HookPoint("net/minecraft/world/entity/Entity", "startRiding",
+                    "(Lnet/minecraft/world/entity/Entity;)Z", At.CANCEL_ENTRY, BEFORE_MOUNT, 0, 1),
+            // Animal.spawnChildFromBreeding(ServerLevel=1, Animal=2): called by BreedGoal.breed(). Cancel = return
+            // before getBreedOffspring (no baby, no xp); EventBus.cancelled then calls resetLove() on both parents.
+            new HookPoint("net/minecraft/world/entity/animal/Animal", "spawnChildFromBreeding",
+                    "(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/animal/Animal;)V",
+                    At.CANCEL_ENTRY, BEFORE_BREED, 0, 2),
+            // Animal.finalizeSpawnChildFromBreeding(ServerLevel=1, Animal=2, AgeableMob=3): the baby exists, the caller
+            // adds it next. Observe only (never cancels): this = parent, extra = Object[] {partner, child}.
+            new HookPoint("net/minecraft/world/entity/animal/Animal", "finalizeSpawnChildFromBreeding",
+                    "(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/animal/Animal;"
+                            + "Lnet/minecraft/world/entity/AgeableMob;)V",
+                    At.CANCEL_ENTRY_SLOTS, ENTITY_BRED, 0, NONE, "2,3;"),
             // useItemOn(ServerPlayer=1, Level=2, ItemStack=3, InteractionHand=4, BlockHitResult=5): the same
             // method as block_use. Cancel = FAIL at entry, the value the game itself returns first when the
             // block's feature is disabled (before the block, the item or any other check ran).

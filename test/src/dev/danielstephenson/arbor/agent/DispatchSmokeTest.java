@@ -31,6 +31,15 @@ public final class DispatchSmokeTest {
         public boolean isPermanentlyInvulnerable() { return invulnerable; }
         public void setPermanentlyInvulnerable(boolean v) { invulnerable = v; }
         public Object getCustomName() { return null; }
+        public int loveResets;
+        public void resetLove() { loveResets++; }
+    }
+
+    /** Component stand-in: getString(). */
+    public static final class FakeComponent {
+        private final String s;
+        public FakeComponent(String s) { this.s = s; }
+        public String getString() { return s; }
     }
 
     /** ServerPlayer stand-in: public getPlainTextName(). */
