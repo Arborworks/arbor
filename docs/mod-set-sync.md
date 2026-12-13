@@ -158,6 +158,8 @@ Mods are code. The screen says so: only match servers you trust.
 When the server's set differs, the client prints one chat line, and the Mods screen shows the status and a button.
 The match screen lists what differs in plain words, says mods are code, and downloads on one click:
 
+![The chat line a joining player sees when the server's mods differ](media/modsync-chat-hint.png)
+
 ![The Mods screen with a mod set status line and the match button](media/modsync-mods-screen-differs.png)
 
 ![The match screen: missing, different (same version, other file) and extra, with the option to move extra mods aside](media/modsync-match-screen.png)
