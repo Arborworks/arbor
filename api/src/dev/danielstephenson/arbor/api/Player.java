@@ -109,6 +109,39 @@ public interface Player {
         throw new UnsupportedOperationException("Player.openScreen needs Arbor 0.7.0 or later");
     }
 
+    /**
+     * Plays a vanilla sound (such as {@code minecraft:block.note_block.pling}) to this player only, at their
+     * position. {@code volume} 1 is normal (above 1 carries further); {@code pitch} 0.5 to 2 (1 is normal).
+     * Throws IllegalArgumentException for an unknown sound id. Needs no client mod.
+     *
+     * @since 0.8.0
+     */
+    default void playSound(String soundId, float volume, float pitch) {
+        throw new UnsupportedOperationException("Player.playSound needs Arbor 0.8.0 or later");
+    }
+
+    /**
+     * Plays a vanilla sound to this player only, as if it came from {@code at} (their client ignores the
+     * dimension of {@code at}). Throws IllegalArgumentException for an unknown sound id.
+     *
+     * @since 0.8.0
+     */
+    default void playSound(Location at, String soundId, float volume, float pitch) {
+        throw new UnsupportedOperationException("Player.playSound needs Arbor 0.8.0 or later");
+    }
+
+    /**
+     * Shows a vanilla particle (such as {@code minecraft:flame}) to this player only. {@code count} particles are
+     * scattered up to {@code spread} blocks around {@code at} on each axis; {@code speed} is the particles'
+     * speed (0 for most is still). Only particles without extra data (not dust, block, item...) are supported;
+     * throws IllegalArgumentException for an unknown or data-carrying particle id. Needs no client mod.
+     *
+     * @since 0.8.0
+     */
+    default void spawnParticle(Location at, String particleId, int count, double spread, double speed) {
+        throw new UnsupportedOperationException("Player.spawnParticle needs Arbor 0.8.0 or later");
+    }
+
     /** The game object, for mods that accept a dependency on one game version. */
     Object handle();
 }

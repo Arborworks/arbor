@@ -456,6 +456,12 @@
       {"name": "rows", "params": [], "returns": "List<Row>", "default": false, "static": false},
       {"name": "title", "params": [], "returns": "String", "default": false, "static": false}
     ]},
+    {"name": "NameTags", "kind": "interface", "methods": [
+      {"name": "clear", "params": [{"name": "player", "type": "Player"}], "returns": "void", "default": false, "static": false},
+      {"name": "describe", "params": [{"name": "player", "type": "Player"}], "returns": "Optional<String>", "default": false, "static": false},
+      {"name": "set", "params": [{"name": "player", "type": "Player"}, {"name": "prefix", "type": "String"}, {"name": "suffix", "type": "String"}, {"name": "color", "type": "String"}], "returns": "NameTags", "default": true, "static": false},
+      {"name": "set", "params": [{"name": "player", "type": "Player"}, {"name": "prefix", "type": "Text"}, {"name": "suffix", "type": "Text"}, {"name": "color", "type": "String"}], "returns": "NameTags", "default": false, "static": false}
+    ]},
     {"name": "Network", "kind": "interface", "methods": [
       {"name": "clearFeaturePolicy", "params": [{"name": "key", "type": "String"}], "returns": "void", "default": true, "static": false},
       {"name": "hasArbor", "params": [{"name": "player", "type": "Player"}], "returns": "boolean", "default": false, "static": false},
@@ -505,12 +511,15 @@
       {"name": "name", "params": [], "returns": "String", "default": false, "static": false},
       {"name": "openScreen", "params": [{"name": "screen", "type": "UiScreen"}, {"name": "events", "type": "ScreenEvents"}], "returns": "ScreenSession", "default": true, "static": false},
       {"name": "permissionLevel", "params": [], "returns": "int", "default": false, "static": false},
+      {"name": "playSound", "params": [{"name": "at", "type": "Location"}, {"name": "soundId", "type": "String"}, {"name": "volume", "type": "float"}, {"name": "pitch", "type": "float"}], "returns": "void", "default": true, "static": false},
+      {"name": "playSound", "params": [{"name": "soundId", "type": "String"}, {"name": "volume", "type": "float"}, {"name": "pitch", "type": "float"}], "returns": "void", "default": true, "static": false},
       {"name": "sendActionBar", "params": [{"name": "message", "type": "String"}], "returns": "void", "default": false, "static": false},
       {"name": "sendMessage", "params": [{"name": "message", "type": "String"}], "returns": "void", "default": false, "static": false},
       {"name": "sendMessage", "params": [{"name": "message", "type": "Text"}], "returns": "void", "default": true, "static": false},
       {"name": "sendTitle", "params": [{"name": "title", "type": "String"}, {"name": "subtitle", "type": "String"}], "returns": "void", "default": false, "static": false},
       {"name": "shrinkHeld", "params": [{"name": "count", "type": "int"}], "returns": "int", "default": false, "static": false},
       {"name": "sidebar", "params": [], "returns": "Sidebar", "default": false, "static": false},
+      {"name": "spawnParticle", "params": [{"name": "at", "type": "Location"}, {"name": "particleId", "type": "String"}, {"name": "count", "type": "int"}, {"name": "spread", "type": "double"}, {"name": "speed", "type": "double"}], "returns": "void", "default": true, "static": false},
       {"name": "take", "params": [{"name": "itemId", "type": "String"}, {"name": "count", "type": "int"}], "returns": "int", "default": false, "static": false},
       {"name": "takeArbor", "params": [{"name": "arborId", "type": "String"}, {"name": "count", "type": "int"}], "returns": "int", "default": false, "static": false},
       {"name": "teleport", "params": [{"name": "to", "type": "Location"}], "returns": "boolean", "default": false, "static": false},
@@ -571,6 +580,8 @@
       {"name": "entitiesNear", "params": [{"name": "center", "type": "Location"}, {"name": "radius", "type": "double"}], "returns": "List<EntityHandle>", "default": true, "static": false},
       {"name": "entity", "params": [{"name": "uuid", "type": "UUID"}], "returns": "Optional<EntityHandle>", "default": true, "static": false},
       {"name": "handle", "params": [], "returns": "Object", "default": false, "static": false},
+      {"name": "nameTags", "params": [], "returns": "NameTags", "default": true, "static": false},
+      {"name": "playSound", "params": [{"name": "at", "type": "Location"}, {"name": "soundId", "type": "String"}, {"name": "volume", "type": "float"}, {"name": "pitch", "type": "float"}], "returns": "void", "default": true, "static": false},
       {"name": "player", "params": [{"name": "name", "type": "String"}], "returns": "Optional<Player>", "default": false, "static": false},
       {"name": "player", "params": [{"name": "uuid", "type": "UUID"}], "returns": "Optional<Player>", "default": false, "static": false},
       {"name": "playerId", "params": [{"name": "name", "type": "String"}], "returns": "Optional<UUID>", "default": false, "static": false},
@@ -578,6 +589,7 @@
       {"name": "playersOnline", "params": [], "returns": "int", "default": true, "static": false},
       {"name": "sidebar", "params": [], "returns": "Sidebar", "default": false, "static": false},
       {"name": "spawn", "params": [{"name": "entityTypeId", "type": "String"}, {"name": "at", "type": "Location"}], "returns": "Optional<EntityHandle>", "default": true, "static": false},
+      {"name": "spawnParticle", "params": [{"name": "at", "type": "Location"}, {"name": "particleId", "type": "String"}, {"name": "count", "type": "int"}, {"name": "spread", "type": "double"}, {"name": "speed", "type": "double"}], "returns": "void", "default": true, "static": false},
       {"name": "stats", "params": [], "returns": "ServerStats", "default": false, "static": false},
       {"name": "tickCount", "params": [], "returns": "long", "default": false, "static": false}
     ]},

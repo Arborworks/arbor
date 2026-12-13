@@ -522,6 +522,7 @@ public final class HelloArbor implements ArborMod {
             log.info("sidebar cleared");
         });
         playerSidebars(context);
+        effects(context);
         serverFacts(context);
     }
 
@@ -555,6 +556,49 @@ public final class HelloArbor implements ArborMod {
             Player target = sender.args().player("target");
             target.sidebar().clear();
             log.info("player sidebar for " + target.name() + " cleared");
+        });
+    }
+
+    /** Lane L3: sounds, particles and name tags a vanilla client shows. */
+    private static void effects(ModContext context) {
+        ModLogger log = context.logger();
+        Commands commands = context.commands();
+        commands.command("arborsound").permission(2).argument("target", ArgType.PLAYER)
+                .argument("id", ArgType.WORD).executes(sender -> {
+                    Player target = sender.args().player("target");
+                    String id = sender.args().string("id");
+                    try {
+                        target.playSound(id, 1f, 1f);
+                        log.info("sound " + id + " played to " + target.name());
+                    } catch (IllegalArgumentException e) {
+                        log.info("sound refused: " + e.getMessage());
+                    }
+                });
+        commands.command("arborparticle").permission(2).argument("target", ArgType.PLAYER)
+                .argument("id", ArgType.WORD).executes(sender -> {
+                    Player target = sender.args().player("target");
+                    String id = sender.args().string("id");
+                    try {
+                        target.spawnParticle(target.location(), id, 5, 0.5, 0.1);
+                        log.info("particle " + id + " shown to " + target.name());
+                    } catch (IllegalArgumentException e) {
+                        log.info("particle refused: " + e.getMessage());
+                    }
+                });
+        commands.command("arbortag").permission(2).argument("target", ArgType.PLAYER)
+                .argument("color", ArgType.WORD).executes(sender -> {
+                    Player target = sender.args().player("target");
+                    try {
+                        context.server().nameTags().set(target, "[Tag] ", " *", sender.args().string("color"));
+                        log.info("name tag set for " + target.name());
+                    } catch (IllegalArgumentException e) {
+                        log.info("name tag refused: " + e.getMessage());
+                    }
+                });
+        commands.command("arbortagoff").permission(2).argument("target", ArgType.PLAYER).executes(sender -> {
+            Player target = sender.args().player("target");
+            context.server().nameTags().clear(target);
+            log.info("name tag cleared for " + target.name());
         });
     }
 

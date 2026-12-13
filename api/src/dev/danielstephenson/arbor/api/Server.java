@@ -65,6 +65,33 @@ public interface Server {
         return Optional.empty();
     }
 
+    /**
+     * Plays a vanilla sound at the location to every player in that dimension who is close enough to hear it
+     * (16 blocks, more when {@code volume} is above 1). Throws IllegalArgumentException for an unknown sound id
+     * or dimension. Needs no client mod.
+     *
+     * @since 0.8.0
+     */
+    default void playSound(Location at, String soundId, float volume, float pitch) {
+        throw new UnsupportedOperationException("Server.playSound needs Arbor 0.8.0 or later");
+    }
+
+    /**
+     * Shows a vanilla particle to every player within 32 blocks of the location. See
+     * {@link Player#spawnParticle} for the arguments and limits. Throws IllegalArgumentException for an unknown
+     * particle id or dimension.
+     *
+     * @since 0.8.0
+     */
+    default void spawnParticle(Location at, String particleId, int count, double spread, double speed) {
+        throw new UnsupportedOperationException("Server.spawnParticle needs Arbor 0.8.0 or later");
+    }
+
+    /** Name prefixes, suffixes and colours above heads and in the tab list; see {@link NameTags}. */
+    default NameTags nameTags() {
+        throw new UnsupportedOperationException("Server.nameTags needs Arbor 0.8.0 or later");
+    }
+
     /** The scoreboard sidebar every player sees. */
     Sidebar sidebar();
 

@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **Sounds, particles and name tags a vanilla client shows (L3).** `Player.playSound(id, volume, pitch)`,
+  `Player.playSound(Location, ...)`, `Player.spawnParticle(Location, id, count, spread, speed)` and the same two on
+  `Server` (nearby players: 16 blocks for sounds, 32 for particles). Vanilla ids such as
+  `minecraft:block.note_block.pling`; an unknown id fails with an `IllegalArgumentException`. Only particles without extra
+  data (flame, heart, smoke...) are supported. `Server.nameTags()` sets a prefix, suffix and colour on a player (tab and
+  above the head), sent as packets only: nothing is written to the world's scoreboard data, so a world loads the same
+  without Arbor. Default methods throw "needs Arbor 0.8.0 or later" on an older Arbor. No new hook points.
+  Proof: `scripts/run-test-server.sh` (join bot decodes the sound, particle and team packets and the saved scoreboard is
+  checked for any `arbor_` team).
 - **Live images and key polling; a Strata game inside Minecraft.** `Client.liveImage` (a texture a mod refills from any
   thread, uploaded on the render thread; 512 px a side, 8 open, 30 updates a second), `UiCanvas.liveImage` and
   `Client.isKeyDown`. New example `examples/strata-arcade` renders a Strata game headless and shows it in a UI screen

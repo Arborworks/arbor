@@ -113,7 +113,42 @@ final class ReachChecks {
     /** InteractionHand stand-in: name(). */
     public enum Hand { MAIN_HAND, OFF_HAND }
 
+    /** Sounds, particles and name tags: argument checks, team names and the 0.8.0 defaults of the API. */
+    static void effectsChecks() {
+        for (Runnable bad : new Runnable[] {
+                () -> GameEffects.checkParticleArgs(0, 0, 0), () -> GameEffects.checkParticleArgs(1001, 0, 0),
+                () -> GameEffects.checkParticleArgs(1, -1, 0), () -> GameEffects.checkParticleArgs(1, 0, Double.NaN),
+                () -> GameEffects.checkSoundArgs(-1f, 1f), () -> GameEffects.checkSoundArgs(1f, Float.NaN)}) {
+            boolean threw = false;
+            try {
+                bad.run();
+            } catch (IllegalArgumentException expected) {
+                threw = true;
+            }
+            check(threw, "a bad sound or particle argument is refused");
+        }
+        GameEffects.checkParticleArgs(1000, 0, 0);
+        GameEffects.checkSoundArgs(0f, 2f);
+        String team = GameNameTags.teamName(new UUID(1, 0x1234abcdL));
+        check(team.startsWith("arbor_") && team.length() <= 16, "the team name is short and Arbor-owned: " + team);
+        check(!team.equals(GameNameTags.teamName(new UUID(1, 0x1235abcdL))), "team names differ per player");
+        dev.danielstephenson.arbor.api.Player bare = (dev.danielstephenson.arbor.api.Player) java.lang.reflect.Proxy.newProxyInstance(
+                ReachChecks.class.getClassLoader(), new Class<?>[] {dev.danielstephenson.arbor.api.Player.class},
+                (proxy, method, args) -> method.isDefault()
+                        ? java.lang.invoke.MethodHandles.privateLookupIn(dev.danielstephenson.arbor.api.Player.class,
+                                java.lang.invoke.MethodHandles.lookup()).unreflectSpecial(method, dev.danielstephenson.arbor.api.Player.class)
+                                .bindTo(proxy).invokeWithArguments(args == null ? new Object[0] : args)
+                        : null);
+        try {
+            bare.playSound("minecraft:block.note_block.pling", 1f, 1f);
+            check(false, "the default playSound throws");
+        } catch (UnsupportedOperationException e) {
+            check(e.getMessage().contains("needs Arbor 0.8.0 or later"), "the default playSound names the version: " + e.getMessage());
+        }
+    }
+
     static void run() {
+        effectsChecks();
         EventBus bus = new EventBus(new CommandRegistry());
         Events events = bus.events("reach-smoke");
         List<String> seen = new ArrayList<>();

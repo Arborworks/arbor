@@ -60,6 +60,7 @@ final class EventBus implements ArborBridge.Sink {
     private final Networking network = new Networking(() -> gameServer, () -> gameClient, () -> modList.get());
     private final Server server = new LiveServer();
     private final GameBossBars bossBars = new GameBossBars(() -> gameServer);
+    private final GameNameTags nameTags = new GameNameTags(() -> gameServer);
     private final GameSidebar sidebar = new GameSidebar(() -> gameServer);
     private final PlayerMoves moves = new PlayerMoves();
     private boolean moveCheckFailed;
@@ -335,13 +336,17 @@ final class EventBus implements ArborBridge.Sink {
                 serverScreens.disconnected();
                 hudTextures.releaseAll();
             }
-            case HookPoint.PLAYER_JOINED -> network.playerJoined(a);
+            case HookPoint.PLAYER_JOINED -> {
+                network.playerJoined(a);
+                nameTagsJoined(a);
+            }
             case HookPoint.CONFIG_STARTED -> {
                 network.configStarted(a);
                 return null;
             }
             case HookPoint.PLAYER_LEFT -> {
                 network.playerLeft(a);
+                nameTagsLeft(a);
                 playerGone(a);
                 checkEmpty();
             }
@@ -483,6 +488,22 @@ final class EventBus implements ArborBridge.Sink {
         }
     }
 
+    private void nameTagsJoined(Object serverPlayer) {
+        try {
+            nameTags.playerJoined(serverPlayer);
+        } catch (RuntimeException e) {
+            System.err.println("[arbor] name tags on join failed: " + e);
+        }
+    }
+
+    private void nameTagsLeft(Object serverPlayer) {
+        try {
+            nameTags.playerLeft(serverPlayer);
+        } catch (RuntimeException e) {
+            System.err.println("[arbor] name tags on leave failed: " + e);
+        }
+    }
+
     /** A player is gone: boss bars let go of the object, the move tracker forgets them. */
     private void playerGone(Object serverPlayer) {
         try {
@@ -586,6 +607,38 @@ final class EventBus implements ArborBridge.Sink {
         @Override public ServerStats stats() { return ServerReach.stats(gameServer, startedNanos); }
         @Override public BossBar bossBar(String id) { return bossBars.bar(id); }
         @Override public Sidebar sidebar() { return sidebar; }
+        @Override public dev.danielstephenson.arbor.api.NameTags nameTags() { return nameTags; }
+
+        @Override public void playSound(dev.danielstephenson.arbor.api.Location at, String soundId, float volume, float pitch) {
+            GameEffects.checkSoundArgs(volume, pitch);
+            Object s = effectsServer(at);
+            Object holder = GameEffects.soundHolder(s, soundId);
+            double range = GameEffects.HEAR_BLOCKS * Math.max(1f, volume);
+            for (Object p : GameEffects.near(s, at, range)) {
+                GameEffects.playTo(p, holder, at.x(), at.y(), at.z(), volume, pitch);
+            }
+        }
+
+        @Override public void spawnParticle(dev.danielstephenson.arbor.api.Location at, String particleId, int count,
+                                            double spread, double speed) {
+            GameEffects.checkParticleArgs(count, spread, speed);
+            Object s = effectsServer(at);
+            Object options = GameEffects.particleOptions(s, particleId);
+            for (Object p : GameEffects.near(s, at, GameEffects.SEE_BLOCKS)) {
+                GameEffects.particleTo(p, options, at, count, spread, speed);
+            }
+        }
+
+        private Object effectsServer(dev.danielstephenson.arbor.api.Location at) {
+            Object s = gameServer;
+            if (s == null) {
+                throw new IllegalStateException("the server has not started yet");
+            }
+            if (at == null || GameAccess.level(s, at.dimension()).isEmpty()) {
+                throw new IllegalArgumentException("unknown dimension: " + (at == null ? null : at.dimension()));
+            }
+            return s;
+        }
 
         @Override public java.util.Optional<String> blockAt(dev.danielstephenson.arbor.api.Location at) {
             Object s = gameServer;

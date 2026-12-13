@@ -69,6 +69,7 @@ CB_COMMAND_SUGGESTIONS, CB_COMMANDS, SB_COMMAND_SUGGESTION = 15, 16, 15  # --eve
 # entity_type registry id of minecraft:pig (registries.json from the data-generator report)
 ENTITY_TYPE_PIG = 101
 # server display packets (packets.json ids; layouts: javap -c of each STREAM_CODEC / constructor)
+CB_LEVEL_PARTICLES, CB_SET_PLAYER_TEAM, CB_SOUND = 48, 111, 119
 CB_BOSS_EVENT, CB_RESET_SCORE, CB_SET_DISPLAY_OBJECTIVE, CB_SET_OBJECTIVE, CB_SET_SCORE = 9, 80, 100, 108, 112
 CB_OPEN_SCREEN = 60  # container id varint, menu type registry id varint, title component NBT
 # chunk_batch_finished (clientbound 11, batch size varint) must be answered with chunk_batch_received
@@ -430,6 +431,46 @@ def print_display_packet(pid, data):
         # a menu title is a translatable component ({translate: "container.chest"}); print its key
         shown = title.get("translate", text_of(title)) if isinstance(title, dict) else text_of(title)
         print("bot: open screen container %d type %d title '%s'" % (container, menu_type, shown), flush=True)
+    elif pid == CB_SOUND:
+        # ClientboundSoundPacket: Holder<SoundEvent> varint (registry id + 1), source varint, 3 ints (x8), 2 floats, long
+        holder, p = _varint_at(data, 0)
+        source, p = _varint_at(data, p)
+        x, y, z = struct.unpack(">iii", data[p:p + 12])
+        vol, pitch = struct.unpack(">ff", data[p + 12:p + 20])
+        print("bot: sound holder %d source %d at %.1f %.1f %.1f volume %.2f pitch %.2f" % (holder, source, x / 8, y / 8, z / 8, vol, pitch), flush=True)
+    elif pid == CB_LEVEL_PARTICLES:
+        # ClientboundLevelParticlesPacket: 2 booleans, 3 doubles, 3 floats, speed float, count int, particle type varint
+        x, y, z = struct.unpack(">ddd", data[2:26])
+        dx, dy, dz, speed = struct.unpack(">ffff", data[26:42])
+        (count,) = struct.unpack(">i", data[42:46])
+        kind, _ = _varint_at(data, 46)
+        print("bot: particle type %d count %d spread %.2f speed %.2f at %.1f %.1f %.1f" % (kind, count, dx, speed, x, y, z), flush=True)
+    elif pid == CB_SET_PLAYER_TEAM:
+        # ClientboundSetPlayerTeamPacket: name, method byte (0 add, 1 remove, 2 change, 3 add players, 4 remove players)
+        name, p = read_string(data, 0)
+        method = data[p]
+        p += 1
+        line = "bot: team '%s' method %d" % (name, method)
+        if method in (0, 2):
+            try:
+                _, p = nbt_nameless(data, p)
+                p += 1  # options byte
+                _, p = read_string(data, p)  # name tag visibility
+                _, p = read_string(data, p)  # collision rule
+                color, p = _varint_at(data, p)
+                prefix, p = nbt_nameless(data, p)
+                suffix, p = nbt_nameless(data, p)
+                line += " color %d prefix '%s' suffix '%s'" % (color, text_of(prefix), text_of(suffix))
+            except Exception as e:
+                line += " (parameters not decoded: %s)" % e
+        elif method in (3, 4):
+            n, p = _varint_at(data, p)
+            members = []
+            for _ in range(n):
+                m, p = read_string(data, p)
+                members.append(m)
+            line += " players %s" % ",".join(members)
+        print(line, flush=True)
     elif pid == CB_RESET_SCORE:
         print("bot: score reset '%s'" % read_string(data, 0)[0], flush=True)
 
@@ -642,7 +683,8 @@ def main():
                 if has_tip:
                     break  # a tooltip component: not decoded (Arbor's choices have none)
             print("bot: suggestions: %s" % ",".join(words), flush=True)
-        elif pid in (CB_OPEN_SCREEN, CB_BOSS_EVENT, CB_RESET_SCORE, CB_SET_DISPLAY_OBJECTIVE, CB_SET_OBJECTIVE, CB_SET_SCORE) and events:
+        elif pid in (CB_OPEN_SCREEN, CB_BOSS_EVENT, CB_RESET_SCORE, CB_SET_DISPLAY_OBJECTIVE, CB_SET_OBJECTIVE, CB_SET_SCORE,
+                     CB_LEVEL_PARTICLES, CB_SET_PLAYER_TEAM, CB_SOUND) and events:
             print_display_packet(pid, data)
         elif pid == CB_CHUNK_BATCH_FINISHED and events:
             c.send(SB_CHUNK_BATCH_RECEIVED, struct.pack(">f", 10.0))

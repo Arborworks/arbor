@@ -78,6 +78,24 @@ final class Facades {
             @Override public int countArbor(String arborId) { return GameAccess.countArbor(handle, arborId); }
             @Override public int shrinkHeld(int count) { return GameAccess.shrinkHeld(handle, count); }
             @Override public dev.danielstephenson.arbor.api.Sidebar sidebar() { return SIDEBARS.of(handle); }
+            @Override public void playSound(String soundId, float volume, float pitch) {
+                playSound(location(), soundId, volume, pitch);
+            }
+            @Override public void playSound(dev.danielstephenson.arbor.api.Location at, String soundId, float volume, float pitch) {
+                GameEffects.checkSoundArgs(volume, pitch);
+                if (at == null) {
+                    throw new IllegalArgumentException("a location is required");
+                }
+                GameEffects.playTo(handle, GameEffects.soundHolder(handle, soundId), at.x(), at.y(), at.z(), volume, pitch);
+            }
+            @Override public void spawnParticle(dev.danielstephenson.arbor.api.Location at, String particleId, int count,
+                                                double spread, double speed) {
+                GameEffects.checkParticleArgs(count, spread, speed);
+                if (at == null) {
+                    throw new IllegalArgumentException("a location is required");
+                }
+                GameEffects.particleTo(handle, GameEffects.particleOptions(handle, particleId), at, count, spread, speed);
+            }
             @Override public int awardRecipes(String... recipeIds) { return GameAccess.awardRecipes(handle, recipeIds); }
             @Override public dev.danielstephenson.arbor.api.ScreenSession openScreen(dev.danielstephenson.arbor.api.UiScreen screen,
                                                                                     dev.danielstephenson.arbor.api.ScreenEvents events) {
