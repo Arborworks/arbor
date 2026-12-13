@@ -451,7 +451,7 @@ Arbor):
 | **U1b** | `slider`, `toggle`, `cycle` (generated slider subclass; `Checkbox`, `CycleButton` direct), `grid`, `tabs`, `list`, `itemIcon`; `GeneratedClasses` helper | `-slider.sh`, `-toggle-cycle.sh`, `-list.sh`, `-layout.sh` (tabs/grid) |
 | **U1c (done)** | `image` from the mod jar (`ModContext.resource`, `DynamicTexture` registry, limits, release on close); `.tooltip`, `.enabledIf/visibleIf` | `client-steps-ui-images.sh` (pixels, tooltip, enabledIf, texture release), unit tests of limits |
 | **U3a** | Wire codec (`UiWire`) + `UiLimits` + hello `ui` version negotiation, with codec unit tests and fuzz-style malformed-input tests; no screens yet | `UiWireTest`, `ModRobustnessTest` rows, `check.sh` PASS |
-| **U3b** | Server `Screens`/`ScreenSession`, client receiver (`arbor/ui`) opening a `UiScreen` via U1, events back on `arbor/uievent`, session/rate checks, `update`/`replace`/`close` | `-server-screen.sh`, `-abuse.sh` |
+| **U3b** | Server `Screens`/`ScreenSession`, client receiver (`arbor/ui`) opening a `UiScreen` via U1, events back on `arbor/uievent`, session/rate checks, `update`/`replace`/`close` | `client-steps-server-screen.sh`, `ServerScreensTest`, forged events in `run-test-server.sh` (**done**) |
 | **U3c** | Chat fallback (`/arbor-ui`, clickable lines) | bot chat test; wrong-session refusal |
 | **U3d** | Chest fallback (server menu API spike first: how a mod opens a `ChestMenu` and intercepts clicks; then the mapper) | bot container test; pickup refused |
 | **U3e** (optional) | Images in server screens: pack/vanilla ids first; bounded upload only after the owner agrees | `-abuse.sh` image cases |

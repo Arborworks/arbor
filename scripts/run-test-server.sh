@@ -113,6 +113,15 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   wait_for '/hello run by ArborBot for Alex' 30
   wait_for 'kept block at .*-62.* ArborBot may not break it' 30
   wait_for 'dropped chat from ArborBot' 30
+  # Server screens (U3b): a second bot says hello as an Arbor client (so ArborBot stays a vanilla-protocol bot), /hello-ui
+  # opens a session for it, then forged events (unknown session, oversized, garbage, a flood) must be dropped with a log
+  # line while the server carries on.
+  python3 -I "$BOT" "$PORT" ForgeBot 12 --forge-ui > forge.log 2>&1 || { cat forge.log >&2; exit 1; }
+  wait_for 'ui-server: /hello-ui for ForgeBot: OPEN' 30
+  wait_for 'ui-server: dropped from ForgeBot: event for unknown or closed screen 999999' 30
+  expect 'bot: forged server-screen events sent' forge.log "the forged events sent"
+  wait_for 'ui-server: dropped from ForgeBot' 30
+  echo "proof: forged server-screen events dropped, the server carried on"
   wait_for '40 ticks after join: sent message, action bar and title to ArborBot (online: 1)' 30
   echo "poke ArborBot 3" >&3   # operator-only command from the console (permission level 4)
   wait_for '/poke run by Server: poked ArborBot 3 time(s) (sender is not a player, level 4: true)' 30

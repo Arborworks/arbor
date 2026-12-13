@@ -88,3 +88,10 @@ val uiWireTest by tasks.registering(JavaExec::class) {
     classpath = sourceSets.main.get().runtimeClasspath
     mainClass.set("dev.danielstephenson.arbor.agent.UiWireTest")
 }
+
+val serverScreensTest by tasks.registering(JavaExec::class) {
+    group = "verification"
+    description = "Server screen sessions and abuse checks with a fake transport (no game)."
+    classpath = sourceSets.main.get().runtimeClasspath
+    mainClass.set("dev.danielstephenson.arbor.agent.ServerScreensTest")
+}

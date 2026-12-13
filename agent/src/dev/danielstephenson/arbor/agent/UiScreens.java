@@ -59,7 +59,8 @@ final class UiScreens {
 
     /** One open (or about to open) UI screen. */
     private final class Session implements UiHandle, UiState {
-        final UiScreen spec;
+        volatile UiScreen spec;
+        volatile boolean shown;
         final Function<Object, Client> clients;
         final Consumer<Runnable> onClientThread;
         final Object minecraft;
@@ -264,6 +265,7 @@ final class UiScreens {
             UiScreen.validate(newRoot);
             onClientThread.accept(() -> {
                 root = newRoot;
+                values.keySet().retainAll(UiScreen.validate(newRoot).keySet()); // fields that left the tree are gone
                 fill(newRoot);
                 refresh();
             });
@@ -286,9 +288,32 @@ final class UiScreens {
             session.screenRef = new java.lang.ref.WeakReference<>(screen);
             sessions.put(screen, session);
             base.show(minecraft, screen);
+            session.shown = true;
             return null;
         }));
         return session;
+    }
+
+    /** Where a screen stands: not shown yet, on the player's screen, or gone (Escape, another screen took over, closed). */
+    enum Presence { NOT_YET, SHOWING, GONE }
+
+    Presence presence(UiHandle handle) {
+        if (!(handle instanceof Session s)) {
+            return Presence.GONE;
+        }
+        if (!s.shown) {
+            return Presence.NOT_YET;
+        }
+        Object screen = s.screen();
+        return screen != null && s.isCurrent(screen) ? Presence.SHOWING : Presence.GONE;
+    }
+
+    /** Server screens: swaps the tree and the handlers of a showing screen (client thread). */
+    void respec(UiHandle handle, UiScreen spec) {
+        if (handle instanceof Session s) {
+            s.spec = spec;
+            s.replaceRoot(spec.root());
+        }
     }
 
     /** Whether {@code screen} is one of ours. */

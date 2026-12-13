@@ -60,6 +60,26 @@ final class ClientScreens {
         return ui;
     }
 
+    /** Whether a server screen may open now: no screen is showing, or the one showing is the server's own. */
+    boolean freeForServerScreen(Object minecraft, dev.danielstephenson.arbor.api.UiHandle own) {
+        return GameAccess.unchecked("current screen", () -> {
+            Object current = Reflect.call(Facades.field(minecraft, "gui"), "screen");
+            return current == null || (own != null && ui.presence(own) == UiScreens.Presence.SHOWING);
+        });
+    }
+
+    /** Closes {@code handle}'s screen, and only that one: false when it is not the screen showing now. */
+    boolean closeUi(Object minecraft, dev.danielstephenson.arbor.api.UiHandle handle) {
+        return GameAccess.unchecked("close UI screen", () -> {
+            if (ui.presence(handle) != UiScreens.Presence.SHOWING) {
+                return false;
+            }
+            Object gui = Facades.field(minecraft, "gui");
+            Reflect.call(gui, "setScreen", previous.get(Reflect.call(gui, "screen")));
+            return true;
+        });
+    }
+
     /** Closes the current screen if it is one of ours. */
     void close(Object minecraft) {
         GameAccess.unchecked("close mod screen", () -> {
