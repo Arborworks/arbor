@@ -98,7 +98,7 @@ fi
 wait_for 'repeating task ran 3 times, cancelled' 30
 if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   # In the background, so the console can target the bot while it is online; failures show up in the waits.
-  python3 -I "$BOT" "$PORT" ArborBot 30 --act --place --mark --back --items --fetch-pack '--run=ruby' > bot.log 2>&1 &
+  python3 -I "$BOT" "$PORT" ArborBot "$(bot_stay 30)" --act --place --mark --back --items --fetch-pack '--run=ruby' > bot.log 2>&1 &
   BOT_PID=$!
   wait_for 'Hi there, ArborBot (permission level 0, at minecraft:overworld' 30
   echo "give ArborBot minecraft:stone 4" >&3      # something to place
@@ -250,7 +250,7 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   wait_for 'server start #2 (from mod data)' 10
   # the bot's /mark in the first run left player data: the mod knows at least that player
   wait_for 'named data: last=2, 2 start(s) kept, [1-9][0-9]* known player(s)' 10
-  python3 -I "$BOT" "$PORT" ArborBot 20 --back --items > bot2.log 2>&1 &
+  python3 -I "$BOT" "$PORT" ArborBot "$(bot_stay 20)" --back --items > bot2.log 2>&1 &
   BOT_PID=$!
   wait_for 'Hi there, ArborBot' 30
   sleep 2
@@ -270,7 +270,7 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   # still load as an ordinary emerald with its vanilla components, and the game must say nothing odd.
   start_server_vanilla console3.log
   wait_for 'Done (' 240
-  python3 -I "$BOT" "$PORT" ArborBot 12 --items > bot3.log 2>&1 &
+  python3 -I "$BOT" "$PORT" ArborBot "$(bot_stay 12)" --items > bot3.log 2>&1 &
   BOT_PID=$!
   wait_for 'ArborBot joined the game' 30
   sleep 4
