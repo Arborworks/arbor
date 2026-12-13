@@ -90,12 +90,12 @@ play() {
 
 echo "== run 1: first open of the world with the current mods"
 play
-wait_client 'world "ArborWorld": mod set recorded' 400
+wait_client 'world "world": mod set recorded' 400
 sleep 4; shot world-modset-1-first-run
 stop_client
 echo "== run 2: opened again, nothing changed"
 play
-wait_client 'world "ArborWorld": same mod set as its last run' 400
+wait_client 'world "world": same mod set as its last run' 400
 stop_client
 echo "== run 3: one more mod jar"
 python3 -I - "$GAME/mods/extra-mod.jar" <<'PY'
@@ -104,10 +104,10 @@ with zipfile.ZipFile(sys.argv[1], "w") as z:
     z.writestr("README.txt", "a jar that is not a mod: only the file set matters to the record")
 PY
 play
-wait_client 'WARNING: World "ArborWorld" last ran with a different mod set' 400
+wait_client 'WARNING: World "world" last ran with a different mod set' 400
 sleep 2; shot world-modset-2-changed
 grep -E 'mod set' "$CLIENT_LOG" | sed 's/^/    /'
 stop_client
-test -f "$GAME/arbor-data/world-mod-sets/ArborWorld.json" || { echo "FAIL: no record" >&2; exit 1; }
+test -f "$GAME/arbor-data/world-mod-sets/world.json" || { echo "FAIL: no record" >&2; exit 1; }
 if grep -rIl 'arbor' "$GAME/saves/ArborWorld" 2>/dev/null | grep -q .; then echo "FAIL: arbor data inside the world" >&2; exit 1; fi
 echo "PASS: single-player world mod-set warning (client): first run, same set, changed set; nothing written into the world"

@@ -134,6 +134,9 @@ anything they cannot handle. Client mods that talk to a server mod need Arbor on
   `WARNING: World "world" last ran with a different mod set: 1 added (...), 1 removed (...), 1 changed (...)`;
   operators see it in chat when they join, a single-player player gets a chat line and a toast. It only warns: nothing is
   changed or deleted. The first run just records.
+
+  ![The warning in a single-player world's chat](../docs/media/world-modset-warning.png)
+
 - Back up your world before trying any mod, anyway. A mod is code from someone else.
 - Removing Arbor: take away the `-javaagent:` argument (server: use your usual start command, not the
   script; launcher: delete the installation or the argument). Nothing else needs undoing.
