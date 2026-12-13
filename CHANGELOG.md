@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Live images and key polling; a Strata game inside Minecraft.** `Client.liveImage` (a texture a mod refills from any
+  thread, uploaded on the render thread; 512 px a side, 8 open, 30 updates a second), `UiCanvas.liveImage` and
+  `Client.isKeyDown`. New example `examples/strata-arcade` renders a Strata game headless and shows it in a UI screen
+  (key K). Default methods throw "needs Arbor 0.8.0 or later" on an older Arbor. Proof:
+  `scripts/client-steps-strata-arcade.sh`. See docs/ui.md.
+
 ## 0.7.0 (2026-12-12)
 
 - **UI tree (U1c): images, tooltips, enabledIf/visibleIf.** `Ui.image` (PNG from the mod jar via `ModContext.resource`,
