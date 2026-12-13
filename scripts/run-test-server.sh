@@ -324,7 +324,7 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   sleep 2
   health
   for _ in $(seq 1 60); do [ "$(grep -c 'ArborBot has the following entity data: 16.0f' "$LOG")" = 2 ] && break; sleep 1; done
-  [ "$(grep -c 'ArborBot has the following entity data: 16.0f' "$LOG")" = 2 ] || { echo "health changed after the cancelled damage" >&2; exit 1; }
+  [ "$(grep -c 'ArborBot has the following entity data: 16.0f' "$LOG")" = 2 ] || { echo "health changed after the cancelled damage" >&2; grep -E 'entity data: [0-9.]+f|damage to ArborBot|ArborBot (was|died|fell)' "$LOG" | tail -12 >&2; exit 1; }
   echo "proof: health is still 16.0 after the cancelled 8.0 damage"
   # Death and respawn
   echo "kill ArborBot" >&3
