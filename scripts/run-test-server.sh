@@ -465,7 +465,7 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   echo "arborconfig" >&3
   wait_for 'config now: report-every-seconds=45' 60
   echo "arbor reload no-such-mod" >&3
-  wait_for 'no loaded mod called no-such-mod' 60
+  wait_for "Unknown mod 'no-such-mod', expected one of" 60
   echo "proof: /arbor reload re-read the config file, onReload fired, getInt returns the new value"
   echo "arborknown arborbot" >&3
   wait_for 'known player arborbot: Optional\[[0-9a-f-]*\]' 60

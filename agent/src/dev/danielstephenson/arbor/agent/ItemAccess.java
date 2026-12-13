@@ -145,7 +145,12 @@ final class ItemAccess {
                 int chunk = Math.min(remaining, (Integer) Reflect.call(stack, "getMaxStackSize"));
                 Reflect.call(stack, "setCount", chunk);
                 remaining -= chunk;
-                Reflect.call(serverPlayer, "spawnAtLocation", level, stack);
+                Object entity = Reflect.call(serverPlayer, "spawnAtLocation", level, stack);
+                // The player's own drop (Q) waits 40 ticks before it can be picked up; without a delay the
+                // dropping player stands in the stacks and collects them again the next tick.
+                if (entity != null) {
+                    Reflect.call(entity, "setPickUpDelay", 40);
+                }
             }
             return null;
         });
