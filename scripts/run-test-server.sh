@@ -432,9 +432,9 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   sleep 1
   echo "arborinv ArborBot" >&3
   wait_for 'inventory done: 3 stack(s)' 60
-  expect 'inventory slot [0-9]*: minecraft:gold_nugget x3 arbor demo:coin pie false' console.log "inventory: the virtual coin stack with its arbor id"
-  expect 'inventory slot [0-9]*: minecraft:paper x1 arbor hello-arbor:pie pie true' console.log "inventory: ItemHandle.matches true for the pie"
-  SLOT=$(grep -o 'inventory slot [0-9]*: minecraft:stone x5' console.log | tail -1 | sed 's/inventory slot \([0-9]*\):.*/\1/')
+  expect 'inventory slot [0-9]*: minecraft:gold_nugget x3 arbor demo:coin pie false' "$LOG" "inventory: the virtual coin stack with its arbor id"
+  expect 'inventory slot [0-9]*: minecraft:paper x1 arbor hello-arbor:pie pie true' "$LOG" "inventory: ItemHandle.matches true for the pie"
+  SLOT=$(grep -o 'inventory slot [0-9]*: minecraft:stone x5' "$LOG" | tail -1 | sed 's/inventory slot \([0-9]*\):.*/\1/')
   echo "arborshrinkslot ArborBot $SLOT 2" >&3
   wait_for 'shrank slot by 2' 60
   echo "arborshrinkslot ArborBot $SLOT 99" >&3
