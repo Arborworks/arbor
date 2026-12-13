@@ -81,6 +81,7 @@ final class EventBus implements ArborBridge.Sink {
     private final RegisteredBlocks registeredBlocks = new RegisteredBlocks();
     private final RecipePacks recipePacks = new RecipePacks();
     private final ScreenHooks screenHooks = new ScreenHooks(client);
+    private final WorldModSetNotices worldModSets = new WorldModSetNotices(() -> modRegistry.modsDir());
     private final ModsMenu modsMenu = new ModsMenu(modRegistry, client, network::serverMods, network::serverHasArbor);
 
     EventBus(CommandRegistry commands) {
@@ -274,6 +275,7 @@ final class EventBus implements ArborBridge.Sink {
             case HookPoint.SERVER_STARTED -> {
                 gameServer = a;
                 startedNanos = System.nanoTime();
+                worldModSets.serverStarted();
             }
             case HookPoint.WORLD_SAVED -> gameServer = a;
             case HookPoint.SERVER_STOPPING -> {
@@ -323,6 +325,7 @@ final class EventBus implements ArborBridge.Sink {
                     return null;
                 }
                 inWorld = true;
+                worldModSets.clientJoined(client.minecraft(), client);
             }
             case HookPoint.LEAVE_WORLD -> {
                 if (!inWorld) {
@@ -335,7 +338,10 @@ final class EventBus implements ArborBridge.Sink {
                 serverScreens.disconnected();
                 hudTextures.releaseAll();
             }
-            case HookPoint.PLAYER_JOINED -> network.playerJoined(a);
+            case HookPoint.PLAYER_JOINED -> {
+                network.playerJoined(a);
+                worldModSets.playerJoined(Facades.player(a));
+            }
             case HookPoint.CONFIG_STARTED -> {
                 network.configStarted(a);
                 return null;
