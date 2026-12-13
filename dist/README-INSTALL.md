@@ -11,6 +11,7 @@ What is in this folder:
 | `arbor-agent.jar`, `arbor-bridge.jar` | Arbor. Keep them together in one folder. |
 | `start-server.sh`, `start-server.bat` | Start a dedicated server with Arbor (Linux/macOS, Windows). |
 | `arbor-app.ps1`, `arbor.ico`, `arbor.png` | The Arbor desktop app for Windows (section B): a clickable Arbor icon. |
+| `arbor_splash_banner.png`, `arbor_splash_bg.png`, `ART-LICENSE.txt`, `VERSION.txt` | Art (CC0) and version text for the Arbor window the app shows. |
 | `arbor-launcher-args.ps1`, `arbor-launcher-args.py` | Print the exact text to paste into the official launcher (section C, by hand). |
 | `examples/` | Optional example mods: `hello-arbor.jar` (server), `hello-arbor-client.jar` (client), `playtest-probe.jar` (developer tool, skip it). |
 | `mods/` | Server mods go here. |
@@ -55,7 +56,13 @@ normal launcher and Microsoft login, and your other installations and worlds are
    It copies Arbor to `%LOCALAPPDATA%\Arbor`, adds the two shortcuts, and opens the launcher.
 2. Client mods go in `%LOCALAPPDATA%\Arbor\client-game\mods` (that installation's own game folder:
    fresh settings, no worlds of your own).
-3. Each click of the icon adds or refreshes the launcher installation and marks it as the last used one.
+3. Each click of the icon opens the **Arbor window**: the banner, the Arbor and Minecraft versions, the client mods
+   found in the mods folder (name and version from each jar's `arbor-mod.properties`, else the file name), and
+   a big **Play** button (Enter). Play does 3b below, opens the launcher, then closes the window. **Open mods folder**
+   opens the folder in Explorer; **Close** (Esc) leaves without doing anything. To skip the window, add `-NoSplash`
+   to the shortcut's command line (or to a script's call); if the window cannot be built, the app skips it by itself.
+   The Arbor installation in the launcher shows the Arbor tree as its icon.
+3b. Play adds or refreshes the launcher installation and marks it as the last used one.
    The launcher rewrites its installation list while it is open, so the first time (or after an
    Arbor update moves things) the app asks you to close the launcher and click again. Before the first
    change it saves `launcher_profiles.json.before-arbor` next to the launcher's file, and
