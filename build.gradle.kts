@@ -76,7 +76,7 @@ val clientTestMods by tasks.registering(Sync::class) {
 tasks.register("check") {
     group = "verification"
     description = "Builds the jars and runs the smoke test (plus TransformCheck when the game jars are given)."
-    dependsOn(jars, testMods, clientTestMods, ":examples:getting-started:jar", ":examples:grove:jar", ":examples:grove:groveTest", ":examples:strata-arcade:jar", ":examples:strata-arcade:strataArcadeTest", ":test:smokeTest", ":test:robustnessTest", ":test:uiWireTest", ":test:serverScreensTest", ":test:modSetTest", ":test:transformCheck")
+    dependsOn(jars, testMods, clientTestMods, ":examples:getting-started:jar", ":examples:grove:jar", ":examples:grove:groveTest", ":examples:strata-arcade:jar", ":examples:strata-arcade:strataArcadeTest", ":test:smokeTest", ":test:robustnessTest", ":test:uiWireTest", ":test:serverScreensTest", ":test:modSetTest", ":test:modApplyTest", ":test:transformCheck")
 }
 
 /**

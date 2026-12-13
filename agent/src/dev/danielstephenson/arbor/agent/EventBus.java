@@ -303,6 +303,9 @@ final class EventBus implements ArborBridge.Sink {
             case HookPoint.CLIENT_STARTED, HookPoint.CLIENT_STOPPING -> {
                 gameClient = a;
                 client.capture(a, false);
+                if (event == HookPoint.CLIENT_STARTED && network.modSync() != null) {
+                    network.modSync().confirmApplied(); // the game got this far with the new mod set
+                }
             }
             case HookPoint.CLIENT_TICK -> {
                 gameClient = a;
