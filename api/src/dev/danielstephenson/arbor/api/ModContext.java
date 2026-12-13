@@ -15,6 +15,15 @@ public interface ModContext {
     /** Server commands (registrations are ignored on the client). */
     Commands commands();
 
+    /**
+     * A file from this mod's own jar (an image, for {@link Ui#image(ModContext, String, int, int)}), or {@code null}
+     * when the jar has no such file. The path is relative to the jar root ({@code assets/arrow.png}); {@code ..},
+     * a leading {@code /} and directories give {@code null}. Files over 4 MiB give {@code null} too. Needs Arbor 0.7.0 or later.
+     */
+    default byte[] resource(String path) {
+        throw new UnsupportedOperationException("ModContext.resource needs Arbor 0.7.0 or later");
+    }
+
     /** This mod's config file. */
     ModConfig config();
 

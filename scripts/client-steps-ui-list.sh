@@ -5,7 +5,7 @@
 # window 854x480 at 85,80, GUI scale 2).
 client_click() { xdotool mousemove "$1" "$2"; sleep 0.5; xdotool click 1; }
 
-wait_client 'registered 5 mod key' 30
+wait_client 'registered 6 mod key' 30
 sleep 8                         # lets the "chat messages can't be verified" toast leave the top right
 client_key i
 wait_client 'key ui-widgets pressed' 20

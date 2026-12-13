@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **UI tree (U1c): images, tooltips, enabledIf/visibleIf.** `Ui.image` (PNG from the mod jar via `ModContext.resource`,
+  or an existing texture id), `.tooltip`, `.enabledIf`, `.visibleIf`; image limits and texture budgets, a placeholder
+  plus one log line on failure, textures released on close (new `screen_removed` hook). `Node` gains compatible fields.
+  The example client mod gets a sixth key (Z). Proof: `scripts/client-steps-ui-images.sh`.
+
 - **UI tree (U1b): slider, toggle, cycle, tabs, list, item icons.** `Ui.slider/toggle/cycle/list/tabs/itemIcon` (with
   `Tab` and `ListItem`) join the declarative screens; `UiState` gains `flag`, `index`, `setNumber`, `setFlag`,
   `setIndex`, and `onChange` works for every widget with an id. The agent builds `Checkbox`, `CycleButton`,

@@ -161,6 +161,46 @@ public final class Ui {
                 List.of(), List.of(), count);
     }
 
+    /**
+     * A PNG from the mod's own jar, drawn {@code width} by {@code height} GUI pixels (the loader scales it when the
+     * PNG has another size). The PNG is read now with {@link ModContext#resource}; a path that is not in the jar, or a
+     * PNG over {@link UiLimits#MAX_IMAGE_BYTES} or {@link UiLimits#MAX_IMAGE_SIDE}, shows a magenta placeholder (and is
+     * logged once) instead of failing. Needs Arbor 0.7.0 or later.
+     *
+     * @param path the resource path inside the jar, like {@code assets/arrow.png}
+     */
+    public static Node image(ModContext context, String path, int width, int height) {
+        if (context == null || path == null || path.isEmpty() || path.length() > 200) {
+            throw new IllegalArgumentException("image needs a context and a path of 1..200 characters");
+        }
+        size(width, height);
+        byte[] png = context.resource(path);
+        return new Node(Node.Kind.IMAGE, null, path, "", 0, width, height, List.of(), 0, 0, 0, 0,
+                List.of(), List.of(), 1, png == null ? new byte[0] : png, "", "", "");
+    }
+
+    /**
+     * A texture the client already has: a vanilla texture ({@code minecraft:textures/gui/title/minecraft.png}) or one
+     * from the accepted server resource pack. The id is the texture's path as the game knows it, with its
+     * {@code .png}. Unknown ids are drawn by the game as its own missing-texture checkerboard. The texture is drawn at
+     * {@code width} by {@code height}, using the top-left {@code width} by {@code height} pixels of the texture as they are
+     * (the loader does not scale game textures). Needs Arbor 0.7.0 or later.
+     */
+    public static Node image(String textureId, int width, int height) {
+        if (textureId == null || !textureId.matches(UiLimits.TEXTURE_ID_PATTERN)) {
+            throw new IllegalArgumentException("texture id must match " + UiLimits.TEXTURE_ID_PATTERN + ": " + textureId);
+        }
+        size(width, height);
+        return new Node(Node.Kind.IMAGE, null, textureId, "", 0, width, height, List.of(), 0, 0, 0, 0,
+                List.of(), List.of(), 0, new byte[0], "", "", "");
+    }
+
+    private static void size(int width, int height) {
+        if (width < 1 || height < 1 || width > UiLimits.MAX_IMAGE_DISPLAY || height > UiLimits.MAX_IMAGE_DISPLAY) {
+            throw new IllegalArgumentException("image size must be 1.." + UiLimits.MAX_IMAGE_DISPLAY + " per side: " + width + "x" + height);
+        }
+    }
+
     /** Empty space of the given size in GUI pixels. */
     public static Node spacer(int width, int height) {
         return new Node(Node.Kind.SPACER, null, "", "", 0, 0, 0, List.of()).width(width).height(height);

@@ -70,7 +70,7 @@ public final class ModRobustnessTest {
         }
     }
 
-    private static void uiTree() {
+    private static void uiTree() throws Exception {
         var ok = UiScreen.builder("t").root(Ui.column(Ui.label("a"), Ui.row(Ui.button("go", "Go"), Ui.textField("name", "h", "x")))).build();
         check(UiScreen.validate(ok.root()).size() == 2, "ids of a valid tree are collected");
         check(UiScreen.validate(ok.root()).get("go") == dev.danielstephenson.arbor.api.Node.Kind.BUTTON, "id maps to its kind");
@@ -138,7 +138,7 @@ public final class ModRobustnessTest {
         uiWidgets();
     }
 
-    private static void uiWidgets() {
+    private static void uiWidgets() throws Exception {
         var w = Ui.column(Ui.slider("qty", "Qty", 0, 10, 1, 3), Ui.toggle("flag", "F", true),
                 Ui.cycle("mode", "M", java.util.List.of("a", "b"), 1),
                 Ui.list("rows", java.util.List.of(new dev.danielstephenson.arbor.api.ListItem("r1", "One")), -1),
@@ -180,6 +180,97 @@ public final class ModRobustnessTest {
         try { state.index("a"); } catch (UnsupportedOperationException e) { threw[1] = true; }
         try { state.setNumber("a", 1); } catch (UnsupportedOperationException e) { threw[2] = true; }
         check(threw[0] && threw[1] && threw[2], "UiState widget methods default to a clear UnsupportedOperationException");
+        uiImages();
+    }
+
+    /** U1c: images, tooltips, conditions, record compatibility. */
+    private static void uiImages() throws Exception {
+        byte[] png = png(32, 32);
+        check(UiImages.problem(png) == null, "a 32x32 PNG header passes");
+        check(UiImages.problem(png(UiLimits.MAX_IMAGE_SIDE, UiLimits.MAX_IMAGE_SIDE)) == null, "a PNG of exactly the largest side passes");
+        check(UiImages.problem(png(UiLimits.MAX_IMAGE_SIDE + 1, 8)) != null, "a PNG one pixel too wide is refused");
+        check(UiImages.problem(png(8, UiLimits.MAX_IMAGE_SIDE + 1)) != null, "a PNG one pixel too tall is refused");
+        check(UiImages.problem(png(0, 8)) != null, "a PNG of width 0 is refused");
+        check(UiImages.problem(png(0x7FFFFFFF, 0x7FFFFFFF)) != null, "a huge PNG header is refused before decoding");
+        check(UiImages.problem(null) != null && UiImages.problem(new byte[0]) != null, "missing bytes are refused");
+        check(UiImages.problem(new byte[UiLimits.MAX_IMAGE_BYTES + 1]) != null, "over the byte limit is refused");
+        check(UiImages.problem("this is not a png at all, just some text of enough length".getBytes()) != null, "text is not a PNG");
+        byte[] broken = png.clone();
+        broken[13] = 'X';
+        check(UiImages.problem(broken) != null, "a PNG without IHDR is refused");
+        check(UiImages.key(png, 64, 64).equals(UiImages.key(png.clone(), 64, 64)), "same bytes and size give the same texture key");
+        check(!UiImages.key(png, 64, 64).equals(UiImages.key(png, 32, 32)), "another shown size gives another texture key");
+
+        Path jar = work.resolve("resource-test.jar");
+        try (var zip = new java.util.zip.ZipOutputStream(Files.newOutputStream(jar))) {
+            zip.putNextEntry(new java.util.zip.ZipEntry("pics/a.png"));
+            zip.write(png);
+            zip.closeEntry();
+            zip.putNextEntry(new java.util.zip.ZipEntry("dir/"));
+            zip.closeEntry();
+        }
+        check(java.util.Arrays.equals(ModResources.read(jar, "pics/a.png"), png), "a file of the mod's own jar is read");
+        check(ModResources.read(jar, "pics/missing.png") == null, "a missing file is null");
+        check(ModResources.read(jar, "dir/") == null && ModResources.read(jar, "dir") == null, "a directory is null");
+        check(ModResources.read(jar, "../a.png") == null && ModResources.read(jar, "/pics/a.png") == null
+                && ModResources.read(jar, "pics/../pics/a.png") == null && ModResources.read(jar, "pics\\a.png") == null
+                && ModResources.read(jar, "") == null && ModResources.read(jar, null) == null, "unsafe paths are null");
+
+        var ctx = ctxProxy(null);
+        check(unsupported(() -> Ui.image(ctx, "pics/a.png", 8, 8)) && unsupported(() -> ctx.resource("x")),
+                "ModContext.resource defaults to UnsupportedOperationException ('needs Arbor 0.7.0 or later')");
+        var jarCtx = ctxProxy(jar);
+        var image = Ui.image(jarCtx, "pics/a.png", 64, 64);
+        check(image.kind() == dev.danielstephenson.arbor.api.Node.Kind.IMAGE && image.data().length == png.length
+                && image.width() == 64 && image.height() == 64 && image.selected() == 1, "Ui.image reads the bytes now");
+        var missing = Ui.image(jarCtx, "pics/none.png", 16, 16);
+        check(missing.data().length == 0 && UiScreen.validate(missing).isEmpty(), "a missing image is a valid node (placeholder at runtime)");
+        check(Ui.image("minecraft:textures/gui/title/minecraft.png", 32, 8).selected() == 0, "a vanilla texture id is accepted");
+        check(rejects(() -> Ui.image("Not A Texture", 8, 8)) && rejects(() -> Ui.image("no_namespace", 8, 8)), "bad texture ids are rejected");
+        check(rejects(() -> Ui.image("minecraft:textures/a.png", 0, 8)) && rejects(() -> Ui.image(jarCtx, "pics/a.png", 8, UiLimits.MAX_IMAGE_DISPLAY + 1)),
+                "display sizes outside 1..max are rejected");
+        var many = new dev.danielstephenson.arbor.api.Node[UiLimits.MAX_IMAGES_PER_SCREEN + 1];
+        java.util.Arrays.fill(many, Ui.image("minecraft:textures/a.png", 8, 8));
+        check(rejects(() -> UiScreen.validate(Ui.column(many))), "more images than the per-screen limit are rejected");
+        check(UiScreen.validate(Ui.column(java.util.Arrays.copyOf(many, UiLimits.MAX_IMAGES_PER_SCREEN))).isEmpty(), "exactly the per-screen limit passes");
+        var big = new dev.danielstephenson.arbor.api.Node(dev.danielstephenson.arbor.api.Node.Kind.IMAGE, null, "x.png", "", 0, 8, 8,
+                java.util.List.of(), 0, 0, 0, 0, java.util.List.of(), java.util.List.of(), 1, new byte[UiLimits.MAX_IMAGE_BYTES + 1], "", "", "");
+        check(rejects(() -> UiScreen.validate(big)), "validate rejects image bytes over the limit");
+
+        var tip = Ui.button("b", "B").tooltip("hello");
+        check(tip.tooltip().equals("hello") && tip.id().equals("b") && tip.text().equals("B"), "tooltip is a copy that keeps the rest");
+        check(tip.width(50).tooltip().equals("hello") && tip.enabledIf("b").tooltip().equals("hello"), "later copies keep the tooltip");
+        check(rejects(() -> tip.tooltip("x".repeat(UiLimits.MAX_TEXT + 1))) && rejects(() -> tip.tooltip(null)), "bad tooltips are rejected");
+        var cond = Ui.column(Ui.toggle("t", "T", false), Ui.button("go", "Go").enabledIf("t"), Ui.label("x").visibleIf("!t"));
+        check(UiScreen.validate(cond).size() == 2, "a tree with conditions on existing ids is valid");
+        check(rejects(() -> UiScreen.validate(Ui.column(Ui.button("go", "Go").enabledIf("nothing")))), "a condition naming no widget is rejected");
+        check(rejects(() -> Ui.button("go", "Go").enabledIf("Bad Id")) && rejects(() -> Ui.button("go", "Go").visibleIf("!!x")), "bad condition syntax is rejected");
+        check(Ui.button("go", "Go").enabledIf("x").enabledIf("").enabledIf().isEmpty(), "an empty condition removes it");
+        // the 15-argument constructor of before U1c still works and leaves the new fields empty
+        var old = new dev.danielstephenson.arbor.api.Node(dev.danielstephenson.arbor.api.Node.Kind.BUTTON, "o", "O", "", 0, 0, 0,
+                java.util.List.of(), 0, 0, 0, 0, java.util.List.of(), java.util.List.of(), 0);
+        check(old.data().length == 0 && old.tooltip().isEmpty() && old.enabledIf().isEmpty() && old.visibleIf().isEmpty(), "the pre-U1c Node constructor still works");
+    }
+
+    private static boolean unsupported(Runnable r) {
+        try {
+            r.run();
+            return false;
+        } catch (UnsupportedOperationException e) {
+            return e.getMessage().contains("needs Arbor 0.7.0 or later");
+        }
+    }
+
+    /** A PNG signature plus an IHDR chunk header claiming {@code w} by {@code h} (enough for the header check). */
+    private static byte[] png(int w, int h) {
+        byte[] b = new byte[40];
+        byte[] magic = {(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 13, 'I', 'H', 'D', 'R'};
+        System.arraycopy(magic, 0, b, 0, magic.length);
+        for (int i = 0; i < 4; i++) {
+            b[16 + i] = (byte) (w >>> (24 - 8 * i));
+            b[20 + i] = (byte) (h >>> (24 - 8 * i));
+        }
+        return b;
     }
 
     // ---- pure pieces ----
@@ -729,5 +820,17 @@ public final class ModRobustnessTest {
         if (!ok) {
             throw new AssertionError("FAILED: " + what);
         }
+    }
+
+    /** A ModContext that implements only resource(path) (from the jar, if given); everything else uses the interface defaults. */
+    private static dev.danielstephenson.arbor.api.ModContext ctxProxy(java.nio.file.Path jar) {
+        return (dev.danielstephenson.arbor.api.ModContext) java.lang.reflect.Proxy.newProxyInstance(
+                dev.danielstephenson.arbor.api.ModContext.class.getClassLoader(),
+                new Class<?>[] { dev.danielstephenson.arbor.api.ModContext.class }, (proxy, m, a) -> {
+                    if (m.isDefault() && !(jar != null && m.getName().equals("resource")))
+                        return java.lang.reflect.InvocationHandler.invokeDefault(proxy, m, a);
+                    if (m.getName().equals("resource")) return ModResources.read(jar, (String) a[0]);
+                    throw new UnsupportedOperationException(m.getName());
+                });
     }
 }

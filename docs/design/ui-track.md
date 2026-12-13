@@ -439,7 +439,7 @@ Arbor):
 |----|---------|-------|
 | **U1a** | `Ui`, `Node`, `UiState`, `UiEvents`, `UiScreen` in `api/` (defaults throw); agent `UiBuilder` for `column/row/scroll/absolute`, `label`, `button`, `textField`, `spacer`; `Client.openScreen(UiScreen)`; `ModScreen` reimplemented over it; CHANGELOG + `docs/hooks.md` rows (no new hook) | unit tests (id rules, mapping, state); `client-steps-ui-layout.sh`, `-label-button.sh`, `-textfield.sh`, `-compat.sh` (old three scripts unchanged); `check.sh` PASS |
 | **U1b** | `slider`, `toggle`, `cycle` (generated slider subclass; `Checkbox`, `CycleButton` direct), `grid`, `tabs`, `list`, `itemIcon`; `GeneratedClasses` helper | `-slider.sh`, `-toggle-cycle.sh`, `-list.sh`, `-layout.sh` (tabs/grid) |
-| **U1c** | `image` from the mod jar (`ModContext.resource`, `DynamicTexture` registry, limits, release on close); `.tooltip`, `.enabledIf/visibleIf` | `-icons-images.sh`, unit tests of limits |
+| **U1c (done)** | `image` from the mod jar (`ModContext.resource`, `DynamicTexture` registry, limits, release on close); `.tooltip`, `.enabledIf/visibleIf` | `client-steps-ui-images.sh` (pixels, tooltip, enabledIf, texture release), unit tests of limits |
 | **U3a** | Wire codec (`UiWire`) + `UiLimits` + hello `ui` version negotiation, with codec unit tests and fuzz-style malformed-input tests; no screens yet | `UiWireTest`, `ModRobustnessTest` rows, `check.sh` PASS |
 | **U3b** | Server `Screens`/`ScreenSession`, client receiver (`arbor/ui`) opening a `UiScreen` via U1, events back on `arbor/uievent`, session/rate checks, `update`/`replace`/`close` | `-server-screen.sh`, `-abuse.sh` |
 | **U3c** | Chat fallback (`/arbor-ui`, clickable lines) | bot chat test; wrong-session refusal |

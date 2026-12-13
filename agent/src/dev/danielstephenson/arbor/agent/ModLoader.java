@@ -151,6 +151,7 @@ final class ModLoader {
             loaded.add(id);
             infos.add(info);
             bus.modRegistry().add(info(mod, info, mod.getClass()));
+            modJars.put(id, jarOf(mod.getClass()));
             try {
                 mod.onLoad(context(id, logger, config));
                 config.writeDefaultsIfMissing(id);
@@ -253,6 +254,8 @@ final class ModLoader {
         }
     }
 
+    private final Map<String, Path> modJars = new java.util.concurrent.ConcurrentHashMap<>();
+
     private static Path jarOf(Class<?> type) {
         try {
             return Path.of(type.getProtectionDomain().getCodeSource().getLocation().toURI()).toAbsolutePath().normalize();
@@ -313,6 +316,9 @@ final class ModLoader {
                 experimental.getOrDefault(id, java.util.Set.of()).contains(VirtualItems.EXPERIMENTAL_REGISTRIES));
         var modServices = services.forMod(id);
         return new ModContext() {
+            @Override public byte[] resource(String path) {
+                return ModResources.read(modJars.get(id), path);
+            }
             @Override public String gameVersion() {
                 String v = ArborAgent.GAME_VERSION.get();
                 return v == null ? "unknown" : v;

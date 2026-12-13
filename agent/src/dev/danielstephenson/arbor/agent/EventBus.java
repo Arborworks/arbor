@@ -349,6 +349,10 @@ final class EventBus implements ArborBridge.Sink {
                 screens.init(a);
                 return null;
             }
+            case HookPoint.SCREEN_REMOVED -> {
+                screens.removed(a);
+                return null;
+            }
             case HookPoint.REGISTRIES_OPEN -> {
                 if (a instanceof Class<?> registries) {
                     registeredItems.open(registries);

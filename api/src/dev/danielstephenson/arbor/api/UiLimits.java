@@ -27,4 +27,19 @@ public final class UiLimits {
     public static final int MAX_ICON_COUNT = 99;
     /** What an item id of an item icon looks like ({@code minecraft:stick}; the namespace is optional). */
     public static final String ITEM_ID_PATTERN = "([a-z0-9_.-]{1,64}:)?[a-z0-9_./-]{1,128}";
+
+    /** Largest side of a PNG from a mod jar, in pixels. */
+    public static final int MAX_IMAGE_SIDE = 512;
+    /** Largest PNG from a mod jar, in bytes. */
+    public static final int MAX_IMAGE_BYTES = 256 * 1024;
+    /** Largest displayed size of an image on a screen, per side, in GUI pixels. */
+    public static final int MAX_IMAGE_DISPLAY = 1024;
+    /** Most image nodes on one screen. */
+    public static final int MAX_IMAGES_PER_SCREEN = 16;
+    /** Most mod-jar textures the loader keeps at once, for all open screens together. */
+    public static final int MAX_IMAGES_TOTAL = 64;
+    /** What a texture id of an image looks like ({@code minecraft:textures/gui/title/minecraft.png}); the namespace is required. */
+    public static final String TEXTURE_ID_PATTERN = "[a-z0-9_.-]{1,64}:[a-z0-9_./-]{1,200}";
+    /** What a condition of {@code enabledIf}/{@code visibleIf} looks like: a widget id, optionally after {@code !}. */
+    public static final String CONDITION_PATTERN = "!?[a-z0-9_.-]{1,64}";
 }

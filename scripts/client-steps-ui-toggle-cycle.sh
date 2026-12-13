@@ -4,7 +4,7 @@
 # (Normal -> Hard -> Easy), unticks, then Close. Coordinates: see client-steps-ui-list.sh.
 client_click() { xdotool mousemove "$1" "$2"; sleep 0.5; xdotool click 1; }
 
-wait_client 'registered 5 mod key' 30
+wait_client 'registered 6 mod key' 30
 sleep 8
 client_key i
 wait_client 'key ui-widgets pressed' 20

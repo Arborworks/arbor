@@ -72,6 +72,11 @@ final class ClientScreens {
         });
     }
 
+    /** Hook {@code screen_removed}: a mod screen closed; UI screens give back their image textures. */
+    void removed(Object screen) {
+        ui.removed(screen);
+    }
+
     /** Hook {@code screen_init}: fills a mod screen with its widgets. */
     void init(Object screen) {
         if (ui.init(screen)) {
