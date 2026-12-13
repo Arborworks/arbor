@@ -72,4 +72,53 @@ public interface EntityHandle extends EntityRef {
     default boolean hasTag(String tag) {
         return tags().contains(tag);
     }
+
+    // ---- movement and item entities (needs Arbor 0.8.0 or later) ----
+
+    /** The entity's velocity in blocks per tick ({@code Entity.getDeltaMovement}). */
+    default Vec3 velocity() {
+        throw new UnsupportedOperationException("entity velocity needs Arbor 0.8.0 or later");
+    }
+
+    /**
+     * Sets the velocity (blocks per tick) and tells the clients that track the entity, so a client that predicts
+     * the entity's movement uses it at once. Call it every tick to keep an entity moving against friction: the
+     * game multiplies the velocity by a friction factor each tick, and the entity moves by what is set at the
+     * start of the tick. A player is pushed by the velocity packet like by knockback.
+     */
+    default void setVelocity(Vec3 velocity) {
+        throw new UnsupportedOperationException("entity velocity needs Arbor 0.8.0 or later");
+    }
+
+    /** True when the entity stands on something ({@code Entity.onGround}). */
+    default boolean onGround() {
+        throw new UnsupportedOperationException("entity ground state needs Arbor 0.8.0 or later");
+    }
+
+    /** Ticks since the entity was added to the world ({@code Entity.tickCount}). */
+    default int ageTicks() {
+        throw new UnsupportedOperationException("entity age needs Arbor 0.8.0 or later");
+    }
+
+    /**
+     * The stack of a dropped item entity ({@code minecraft:item}), with its Arbor virtual id when it has one;
+     * empty for every other entity.
+     */
+    default java.util.Optional<ItemView> itemStack() {
+        throw new UnsupportedOperationException("item entity stacks need Arbor 0.8.0 or later");
+    }
+
+    /**
+     * Pushes a dropped item's despawn time far out ({@code ItemEntity.setExtendedLifetime}: about 27 minutes
+     * from now instead of 5), so an item that is being carried does not despawn. The age is a vanilla value
+     * the game saves as it always does. False for every other entity.
+     */
+    default boolean extendItemLifetime() {
+        throw new UnsupportedOperationException("item lifetime needs Arbor 0.8.0 or later");
+    }
+
+    /** Removes the entity from the world without drops or death effects ({@code Entity.discard}). */
+    default void remove() {
+        throw new UnsupportedOperationException("entity removal needs Arbor 0.8.0 or later");
+    }
 }

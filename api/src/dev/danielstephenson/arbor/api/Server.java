@@ -78,4 +78,74 @@ public interface Server {
 
     /** The game object, for mods that accept a dependency on one game version. */
     Object handle();
+
+    // ---- blocks, containers and item entities (needs Arbor 0.8.0 or later) ----
+
+    /** True when the chunk holding the location is loaded in its dimension (never loads one). */
+    default boolean isLoaded(Location location) {
+        throw new UnsupportedOperationException("chunk checks need Arbor 0.8.0 or later");
+    }
+
+    /**
+     * The full block state at the location as a vanilla state string, e.g.
+     * {@code minecraft:crimson_button[face=floor,facing=north,powered=false]} (the game's own
+     * {@code BlockStateParser} format, properties sorted). Empty for an unknown dimension or a chunk that is not
+     * loaded; unlike {@link #blockAt} it never loads a chunk.
+     */
+    default Optional<String> blockState(Location location) {
+        throw new UnsupportedOperationException("block states need Arbor 0.8.0 or later");
+    }
+
+    /**
+     * Sets the block at the location to a vanilla state string (see {@link #blockState}; a bare id like
+     * {@code minecraft:air} takes the block's default state). The game's usual block update and client sync
+     * follow. With {@code onlyIfReplaceable} the old block must be air or replaceable (grass, snow layers, water)
+     * and the new state must be able to survive there (a button needs a floor), as when a player places it;
+     * otherwise nothing is changed. Returns false when nothing changed (unknown dimension or state, chunk not
+     * loaded, refused). Saves stay vanilla data: the state is an ordinary block state.
+     */
+    default boolean setBlockState(Location location, String state, boolean onlyIfReplaceable) {
+        throw new UnsupportedOperationException("block states need Arbor 0.8.0 or later");
+    }
+
+    /**
+     * Every loaded entity (players included) whose bounding box touches the box, in the dimension; empty for
+     * an unknown dimension. The box is in block coordinates (doubles). Loaded chunks only, never loads one.
+     */
+    default List<EntityHandle> entitiesInBox(String dimension, double minX, double minY, double minZ,
+                                             double maxX, double maxY, double maxZ) {
+        throw new UnsupportedOperationException("entity box queries need Arbor 0.8.0 or later");
+    }
+
+    /**
+     * True when the block at the location is a container the game's hoppers can use (chest, barrel, furnace,
+     * shulker box, hopper, dropper...; a double chest counts as one container).
+     */
+    default boolean isContainer(Location location) {
+        throw new UnsupportedOperationException("containers need Arbor 0.8.0 or later");
+    }
+
+    /**
+     * Takes up to {@code count} items (1 to 64) of ONE stack from the container at {@code container} and drops
+     * them as a new item entity at {@code dropAt} with no velocity; the stack keeps all its components. {@code face}
+     * is the side of the container that is accessed ({@code up}, {@code down}, {@code north}...): a container with
+     * slot rules (furnace, brewing stand, shulker box) only gives what the game's hoppers would take through that
+     * face; {@code down} is what a hopper under it sees (a furnace gives its output). Empty when the chunk is not
+     * loaded, the block is no container, or nothing can be taken. Nothing is lost: what leaves the container is the
+     * item entity.
+     */
+    default Optional<EntityHandle> takeItem(Location container, String face, int count, Location dropAt) {
+        throw new UnsupportedOperationException("containers need Arbor 0.8.0 or later");
+    }
+
+    /**
+     * Moves up to {@code max} items of a dropped item entity into the container at {@code container}, through
+     * {@code face} (the same rules as {@link #takeItem}, hopper rules for what each slot accepts: a furnace's
+     * {@code up} face takes smeltable input, its sides take fuel only). Returns how many moved; the entity's stack
+     * is shrunk by that many and the entity is removed when nothing is left. Items that do not fit stay in the
+     * entity, so nothing is lost or duplicated.
+     */
+    default int insertItem(EntityHandle itemEntity, Location container, String face, int max) {
+        throw new UnsupportedOperationException("containers need Arbor 0.8.0 or later");
+    }
 }
