@@ -232,3 +232,5 @@ The example `examples/strata-arcade` uses both: it runs a [Strata](https://githu
 game headless on its own thread (through the Java FFM API and a `libstrata` the player provides with
 `-Dstrata.lib=` or `STRATA_LIB`), copies each frame into a live image, and steers it with the arrow keys or WASD. Press
 K in a world to open it. Proof on a real client: `scripts/client-steps-strata-arcade.sh`.
+
+![A Strata game in a mod screen, drawn into a live image](media/ui-strata-arcade.png)
