@@ -181,6 +181,24 @@ An optional small HTTP server (`modsync.http-port` > 0) serves exactly the clien
 The pack-file `url` per mod (section 3) is an alternative or mirror; clients try the mirror first when present and
 fall back to the endpoint, verifying the hash either way.
 
+### Taking the set from a pack file
+
+Instead of the `client-mods/` folder, the server can take its client set from an [Arborworks/pack](https://github.com/Arborworks/pack)
+pack (`docs/pack-format.md` there). In `config/arbor-modsync.properties`:
+
+| Key | Meaning |
+|-----|---------|
+| `pack-file` | Path (from the server folder) to `arbor-pack.json`. The lock is `arbor-pack.lock.json` next to it, or `pack-lock`. The jars are the lock's `file` paths, relative to the pack folder. |
+| `pack-feed` | An `http(s)` URL of a published `latest.json` (format `arbor-feed/1`) instead. Its mods carry the download urls (relative ones are resolved against the feed's address); the server hosts no jars, clients download from those urls. Re-read every 10 minutes; a feed that fails keeps its last good set. |
+
+Everything is verified before it is used, and a mismatch refuses the **whole** pack (one log line with the reason, and the
+set falls back to `client-mods/`; `/arbor fingerprint` says `pack refused: ...`): the lock must be for the same pack and
+version as the pack file and list the same mod versions (a stale lock); every jar must exist inside the pack folder, match the
+lock's size and sha256 (a rebuilt jar that kept its version is caught here) and say the same id and version in its own
+descriptor; and the set's `arbor-fp1` code must equal the lock's `client_fingerprint` (the feed's `fingerprint`). The per-mod
+`url` of the pack file (or lock) becomes the mirror carried in the `mod` lines. With `http-port` set, the endpoint serves the
+pack's jars by hash like any other set.
+
 ## 6. Commands and log lines
 
 - `/arbor fingerprint` (server console and operators): prints the fingerprint of the server's client set, the

@@ -29,7 +29,7 @@ final class ArborBoot {
         sync.startHttp();
         List<ModSet.Entry> set = sync.local();
         ModLoader.log("modsync: " + (side == Side.SERVER ? "client set" : "this client's set") + " fp " + ModSet.fingerprint(set)
-                + " (" + set.size() + " mod(s) in " + sync.setDir().getFileName() + "/)"
+                + " (" + set.size() + " mod(s) in " + sync.source() + ")"
                 + (side == Side.SERVER ? ", policy " + sync.policy().wire() : ""));
         ArborBridge.install(bus);
 

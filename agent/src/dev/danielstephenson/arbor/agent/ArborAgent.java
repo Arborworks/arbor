@@ -94,7 +94,7 @@ public final class ArborAgent {
             arbor.literal("fingerprint", c -> c.executes(sender -> {
                 List<ModSet.Entry> set = sync.local();
                 sender.reply("arbor: client mod set fingerprint " + ModSet.fingerprint(set) + " (" + set.size() + " mod(s) in "
-                        + sync.setDir().getFileName() + "/, policy " + sync.policy().wire() + ")");
+                        + sync.source() + ", policy " + sync.policy().wire() + ")");
             }));
         }
         arbor.executes(sender -> sender.reply("arbor: " + mods.size() + " mod(s) loaded: " + String.join(", ", mods)));

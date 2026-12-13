@@ -29,15 +29,15 @@ final class ModSyncHttp {
     private final HttpServer server;
     private final Supplier<List<ModSet.Entry>> set;
     private final Supplier<String> message;
-    private final Path dir;
+    private final java.util.function.Function<ModSet.Entry, Path> locate;
     private final LongSupplier clock;
     private final Map<String, long[]> windows = new ConcurrentHashMap<>();
     private volatile long jarsServed;
 
     /** Binds {@code bind}:{@code port} (0 picks a free port); {@code set} and {@code message} are read per request. */
-    ModSyncHttp(String bind, int port, Path dir, Supplier<List<ModSet.Entry>> set, Supplier<String> message,
+    ModSyncHttp(String bind, int port, java.util.function.Function<ModSet.Entry, Path> locate, Supplier<List<ModSet.Entry>> set, Supplier<String> message,
                 LongSupplier clock) throws IOException {
-        this.dir = dir;
+        this.locate = locate;
         this.set = set;
         this.message = message;
         this.clock = clock;
@@ -103,7 +103,7 @@ final class ModSyncHttp {
                 for (ModSet.Entry e : set.get()) {
                     if (e.sha256().equals(m.group(1))) {
                         Path file = jarOf(e);
-                        if (file != null) {
+                        if (file != null && Files.isRegularFile(file)) {
                             byte[] bytes = Files.readAllBytes(file);
                             if (ModSet.sha256(bytes).equals(e.sha256())) { // changed on disk since the scan: do not serve it
                                 jarsServed++;
@@ -121,16 +121,9 @@ final class ModSyncHttp {
         }
     }
 
-    /** The jar file of an entry: found by listing the folder (the hash decides, never the request). */
-    private Path jarOf(ModSet.Entry e) throws IOException {
-        try (var files = Files.list(dir)) {
-            for (Path f : files.filter(p -> p.getFileName().toString().endsWith(".jar")).sorted().toList()) {
-                if (Files.size(f) == e.size() && ModSet.fileSha256(f).equals(e.sha256())) {
-                    return f;
-                }
-            }
-        }
-        return null;
+    /** The jar file of an entry as the owner's set knows it; the caller re-hashes it before sending. */
+    private Path jarOf(ModSet.Entry e) {
+        return locate.apply(e);
     }
 
     private static void reply(HttpExchange x, int code, String type, byte[] body) throws IOException {

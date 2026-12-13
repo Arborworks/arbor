@@ -115,6 +115,10 @@ if [ "${ARBOR_SKIP_CLIENT:-}" != 1 ] && ls "$DL"/client/libs/*natives-linux*.jar
   scripts/run-test-apply.sh abandon
   step "real client end to end: join a server with a different mod set, accept the one-click fix, relaunch, now the same mods"
   scripts/test-modsync-fix.sh
+  step "the same, with the server's set from a pack file, from a published feed, and the fix accepted from the title screen"
+  scripts/test-modsync-fix.sh pack
+  scripts/test-modsync-fix.sh feed
+  scripts/test-modsync-fix.sh title
   if [ -z "${ARBOR_CLIENT_STEPS+x}" ]; then
     step "real client again with 11 extra client mods: the Mods screen scrolls, a generated config screen saves"
     ARBOR_CLIENT_MODS="build/client-test-mods/config-demo.jar build/client-test-mods/filler-mods.jar" \

@@ -17,6 +17,7 @@
 # ARBOR_CLIENT_MODS (extra client mod jars, space separated), ARBOR_SERVER_MODS (extra server mod jars),
 # ARBOR_HELLO (default 1; 0 leaves out the hello-arbor example mods, so screenshots show only your mods and
 # the checks wait for Arbor's own join and network lines instead of the example mods' proofs),
+# ARBOR_SERVER_PACK_DIR, ARBOR_MODSYNC_PACK_FEED (see below),
 # ARBOR_CLIENT_KEEP_MODS (1: do not copy any mod into the client's mods/ folder; for a second launch of ARBOR_CLIENT_DIR),
 # ARBOR_SERVER_CLIENT_MODS (jars for the server's client-mods/ folder: the set a client is expected to run, see
 # docs/mod-set-sync.md), ARBOR_MODSYNC_POLICY (allow|warn|require, written to the server's config/arbor-modsync.properties),
@@ -67,6 +68,17 @@ fi
 if [ -n "${ARBOR_MODSYNC_POLICY:-}" ]; then
   mkdir -p "$SERVER_DIR/config"
   printf 'policy=%s\n' "$ARBOR_MODSYNC_POLICY" >> "$SERVER_DIR/config/arbor-modsync.properties"
+fi
+# ARBOR_SERVER_PACK_DIR: a pack folder (arbor-pack.json, arbor-pack.lock.json, mods/) the server takes its client set from;
+# ARBOR_MODSYNC_PACK_FEED: a published latest.json URL it takes the set from instead.
+if [ -n "${ARBOR_SERVER_PACK_DIR:-}" ]; then
+  mkdir -p "$SERVER_DIR/config"
+  cp -r "$ARBOR_SERVER_PACK_DIR" "$SERVER_DIR/pack"
+  printf 'pack-file=pack/arbor-pack.json\n' >> "$SERVER_DIR/config/arbor-modsync.properties"
+fi
+if [ -n "${ARBOR_MODSYNC_PACK_FEED:-}" ]; then
+  mkdir -p "$SERVER_DIR/config"
+  printf 'pack-feed=%s\n' "$ARBOR_MODSYNC_PACK_FEED" >> "$SERVER_DIR/config/arbor-modsync.properties"
 fi
 if [ -n "${ARBOR_MODSYNC_HTTP_PORT:-}" ]; then
   arbor_port_free "$ARBOR_MODSYNC_HTTP_PORT" || { echo "port $ARBOR_MODSYNC_HTTP_PORT is in use; set ARBOR_MODSYNC_HTTP_PORT" >&2; exit 1; }
