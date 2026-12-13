@@ -584,6 +584,7 @@ final class Networking {
             ModLoader.log("modsync: the server's mod set is unreadable (" + e.getMessage() + ")");
             return;
         }
+        sync.serverHost(joinedHost());
         ModSet.Diff diff = sync.serverMessage(m);
         serverModSetCurrent = true;
         String mine = sync.fingerprint();
@@ -591,6 +592,30 @@ final class Networking {
                 + ": " + diff.summary());
         sendToServer(MODSET, sync.clientReply().getBytes(StandardCharsets.UTF_8));
         modsetListeners.forEach(l -> safely("mod set", () -> l.accept(m, diff)));
+    }
+
+    /** The host of the server this client joined ({@code ServerData.ip} without its port), or empty when unknown. */
+    private String joinedHost() {
+        try {
+            Object server = Reflect.call(gameClient.get(), "getCurrentServer");
+            if (server == null) {
+                return "";
+            }
+            return hostOf(String.valueOf(server.getClass().getField("ip").get(server)));
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return "";
+        }
+    }
+
+    /** {@code host}, {@code host:port}, {@code [v6]:port} or a bare IPv6 address, to the host alone. */
+    static String hostOf(String address) {
+        String a = address.strip();
+        if (a.startsWith("[")) {
+            int end = a.indexOf(']');
+            return end > 0 ? a.substring(1, end) : "";
+        }
+        int colon = a.indexOf(':');
+        return colon < 0 || colon != a.lastIndexOf(':') ? a : a.substring(0, colon);
     }
 
     private void fromServer(String channel, byte[] data) {

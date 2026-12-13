@@ -23,9 +23,12 @@ final class ModsMenu {
     private final ClientAccess client;
     private final Supplier<List<String>> serverMods;
     private final Supplier<Boolean> serverHasArbor;
+    private final Supplier<ModSync> modSync;
+    private final ModStage.Fetcher fetcher = ModStage.httpFetcher();
 
     ModsMenu(ModRegistry registry, ClientAccess client, Supplier<List<String>> serverMods,
-             Supplier<Boolean> serverHasArbor) {
+             Supplier<Boolean> serverHasArbor, Supplier<ModSync> modSync) {
+        this.modSync = modSync;
         this.registry = registry;
         this.client = client;
         this.serverMods = serverMods;
@@ -91,6 +94,7 @@ final class ModsMenu {
         } else {
             b.line(GRAY + "Not connected to an Arbor server");
         }
+        modSetSection(b);
         for (ModRegistry.Info m : mods) {
             Supplier<ModScreen> config = registry.configScreen(m.id());
             if (config != null) {
@@ -108,6 +112,35 @@ final class ModsMenu {
         return b.build();
     }
 
+    /** The mod set status (docs/mod-set-sync.md): same as the server, or what differs with the one-click fix; apply results. */
+    private void modSetSection(ModScreen.Builder b) {
+        ModSync sync = modSync.get();
+        if (sync == null || sync.side() != dev.danielstephenson.arbor.api.Side.CLIENT) {
+            return;
+        }
+        b.line(GRAY + "Mod set fingerprint " + sync.fingerprint());
+        if (!sync.applyNote().isEmpty()) {
+            b.line(sync.applyNote().startsWith("applied") ? GREEN + "Applied the server's mod set at this launch"
+                    : RED + shorten(sync.applyNote()));
+        }
+        if (java.nio.file.Files.isRegularFile(sync.gameDir().resolve("mods-staged").resolve("pending.json"))) {
+            b.line(YELLOW + "A staged mod set is applied the next time the game starts");
+        }
+        ModSet.Message server = sync.lastServer();
+        ModSet.Diff diff = sync.lastDiff();
+        if (server == null || diff == null) {
+            return;
+        }
+        if (diff.matches()) {
+            b.line(GREEN + "Same mods as the server (" + server.fingerprint() + ")");
+            return;
+        }
+        int changes = diff.missing().size() + diff.different().size() + diff.extra().size();
+        b.line(YELLOW + "Your mods differ from the server's (" + changes + " change" + (changes == 1 ? "" : "s") + ")");
+        b.button("Match the server's mods...", c -> new ModSyncScreen(sync, fetcher, sync::serverHost).open(c));
+    }
+
+    private static final String GREEN = "\u00a7a";
     private static final String GRAY = "\u00a77";
     private static final String YELLOW = "\u00a7e";
     private static final String RED = "\u00a7c";

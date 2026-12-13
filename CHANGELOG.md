@@ -21,6 +21,13 @@
   is deleted), copies the new jars in and checks them; any failure restores the backup. The new set is on probation until
   the client has started; a launch that finds it unconfirmed rolls it back (the new jars stay in `mods-disabled/`).
   Proof: `ModApplyTest` and `scripts/run-test-apply.sh confirm|abandon` on the real client.
+- **Mod-set sync, part 4: the diff screen and the one-click fix.** When a server's client set differs, the client prints one
+  chat line; the Mods screen shows the fingerprint, the status (same mods, or what differs) and a "Match the server's mods..."
+  button. That screen lists missing / different (other version, or same version and another file) / extra in plain words,
+  says mods are code, offers "also move my extra mods aside", and downloads (progress shown) into `mods-staged/`; the jars
+  are applied at the next launch. The Mods screen also reports an apply or a rollback. The set is kept after leaving a server,
+  so a player removed under `require` can fix it from the title screen. Proof: `scripts/test-modsync-fix.sh` (a real client
+  joins a server with a different set, accepts the fix, relaunches and matches) with screenshots in docs/mod-set-sync.md.
 
 - **Live images and key polling; a Strata game inside Minecraft.** `Client.liveImage` (a texture a mod refills from any
   thread, uploaded on the render thread; 512 px a side, 8 open, 30 updates a second), `UiCanvas.liveImage` and

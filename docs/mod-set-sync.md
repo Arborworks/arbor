@@ -153,6 +153,21 @@ A client that accepts the fix never changes mods while the game runs.
 
 Mods are code. The screen says so: only match servers you trust.
 
+### The screens
+
+When the server's set differs, the client prints one chat line, and the Mods screen shows the status and a button.
+The match screen lists what differs in plain words, says mods are code, and downloads on one click:
+
+![The Mods screen with a mod set status line and the match button](media/modsync-mods-screen-differs.png)
+
+![The match screen: missing, different (same version, other file) and extra, with the option to move extra mods aside](media/modsync-match-screen.png)
+
+![After the click: the jars are downloaded and staged, nothing changed yet](media/modsync-staged.png)
+
+After the next launch the client matches (`same mods`), and the Mods screen says so:
+
+![The Mods screen after the relaunch: same mods as the server](media/modsync-mods-screen-matches.png)
+
 ## 5. Server download endpoint
 
 An optional small HTTP server (`modsync.http-port` > 0) serves exactly the client set:
