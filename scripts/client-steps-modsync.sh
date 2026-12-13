@@ -16,7 +16,7 @@ grep -- 'arbor: client mod set fingerprint' "$SERVER_LOG" | sed 's/^/server: /'
 # Policy require: a client missing or differing from the server's set is removed after the grace period
 if [ "${MODSYNC_POLICY:-warn}" = require ] && [ "$MODSYNC_EXPECT" != "same mods" ]; then
   wait_for "modsync: ArborDev: $MODSYNC_EXPECT" 5
-  wait_for 'network: removing ArborDev: This server requires its mod set (' 40
+  wait_for 'network: removing ArborDev: This server requires its mod set: ' 40
   sleep 3
   client_shot 02-removed-by-require
 fi

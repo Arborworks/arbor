@@ -142,15 +142,22 @@ public final class ModSetTest {
         }
     }
 
+    /** A fixed timestamp, so two jars built with the same content have the same bytes (entry times are in the file). */
+    private static JarEntry stamped(String name) {
+        JarEntry e = new JarEntry(name);
+        e.setTime(1_700_000_000_000L);
+        return e;
+    }
+
     private static Path jar(Path dir, String file, String descriptor, String payload) throws IOException {
         Path p = dir.resolve(file);
         try (OutputStream out = Files.newOutputStream(p); JarOutputStream j = new JarOutputStream(out)) {
             if (descriptor != null) {
-                j.putNextEntry(new JarEntry("arbor-mod.properties"));
+                j.putNextEntry(stamped("arbor-mod.properties"));
                 j.write(descriptor.getBytes(StandardCharsets.UTF_8));
                 j.closeEntry();
             }
-            j.putNextEntry(new JarEntry("payload.txt"));
+            j.putNextEntry(stamped("payload.txt"));
             j.write(payload.getBytes(StandardCharsets.UTF_8));
             j.closeEntry();
         }
