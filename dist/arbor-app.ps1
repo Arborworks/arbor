@@ -21,6 +21,13 @@
 # above. -NoSplash skips the window and does them straight away; so do -NoLaunch, -Quiet, -Install and
 # -Uninstall. If the window cannot be built, the app logs one line and carries on without it.
 #
+# Safety rules (nothing the app changes is lost):
+#   - before the app changes the launcher's installation list, replaces an Arbor file, or touches the mods folder,
+#     it copies what it is about to change into <Arbor>\backups\<timestamp>\ (the newest 5 sets are kept);
+#   - if a change fails or does not read back correctly, the backed-up file is put back automatically;
+#   - nothing is ever deleted: -Uninstall removes only the installation entry and the shortcuts that
+#     <Arbor>\install-record.json says Arbor wrote, and keeps every file you or a mod changed;
+#   - -RestoreBackup puts back the launcher installation list from the newest backup (the current one is copied aside first).
 # Testing options: -ProfilesPath, -InstallTo, -ShortcutDirs, -NoLaunch, -Quiet (no dialogs), -NoSplash,
 # -AssumeLauncherClosed (only with a copied -ProfilesPath: skips the running-launcher check).
 param(
@@ -32,7 +39,8 @@ param(
     [switch]$NoLaunch,
     [switch]$Quiet,
     [switch]$NoSplash,
-    [switch]$AssumeLauncherClosed
+    [switch]$AssumeLauncherClosed,
+    [switch]$RestoreBackup
 )
 $ErrorActionPreference = 'Stop'
 $ProfileKey = 'arbor'
@@ -42,12 +50,105 @@ $GameVersion = '26.3'
 $DefaultJavaArgs = '-Xmx2G -XX:+UnlockExperimentalVMOptions -XX:+UseG1GC -XX:G1NewSizePercent=20 -XX:G1ReservePercent=20 -XX:MaxGCPauseMillis=50 -XX:G1HeapRegionSize=32M'
 $Utf8 = New-Object System.Text.UTF8Encoding $false
 $script:LaunchExit = 0
+$script:ProfileWritten = $false
+$KeepBackupSets = 5
+$script:BackupSet = $null
 
 function Say([string]$text, [string]$kind = 'Information') {
     Write-Host $text
     if ($Quiet) { return }
     Add-Type -AssemblyName System.Windows.Forms
     [void][System.Windows.Forms.MessageBox]::Show($text, 'Arbor', 'OK', $kind)
+}
+
+# --- Backups, rollback and the install record ---------------------------------------------------------------
+
+function Get-Sha256([string]$path) {
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    $stream = [IO.File]::OpenRead($path)
+    try { return (($sha.ComputeHash($stream) | ForEach-Object { $_.ToString('x2') }) -join '') }
+    finally { $stream.Dispose(); $sha.Dispose() }
+}
+
+# One backup set per app run that changes something: <app>\backups\<yyyyMMdd-HHmmss-fff>\. Created on first use,
+# then the oldest sets beyond the newest $KeepBackupSets are removed (only backups are ever rotated away).
+function Get-BackupSet([string]$appDir) {
+    if ($script:BackupSet -and (Test-Path -LiteralPath $script:BackupSet)) { return $script:BackupSet }
+    $root = Join-Path $appDir 'backups'
+    New-Item -ItemType Directory -Force -Path $root | Out-Null
+    $set = Join-Path $root (Get-Date -Format 'yyyyMMdd-HHmmss-fff')
+    New-Item -ItemType Directory -Force -Path $set | Out-Null
+    $script:BackupSet = $set
+    $old = @(Get-ChildItem -LiteralPath $root -Directory | Sort-Object Name -Descending | Select-Object -Skip $KeepBackupSets)
+    foreach ($d in $old) { Remove-Item -LiteralPath $d.FullName -Recurse -Force -ErrorAction SilentlyContinue }
+    return $set
+}
+
+# Copies a file into the current backup set under $label (a relative name). Returns the copy's path, or $null
+# when there was nothing to copy.
+function Backup-File([string]$appDir, [string]$file, [string]$label) {
+    if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { return $null }
+    $dest = Join-Path (Get-BackupSet $appDir) $label
+    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $dest) | Out-Null
+    Copy-Item -LiteralPath $file -Destination $dest -Force
+    return $dest
+}
+
+# Copies every jar in the client mods folder into the backup set (mods are only ever copied or moved, never deleted).
+function Backup-ClientMods([string]$appDir) {
+    $dir = Join-Path $appDir 'client-game\mods'
+    if (-not (Test-Path -LiteralPath $dir)) { return 0 }
+    $n = 0
+    foreach ($jar in @(Get-ChildItem -LiteralPath $dir -Filter '*.jar' -File -ErrorAction SilentlyContinue)) {
+        [void](Backup-File $appDir $jar.FullName (Join-Path 'mods' $jar.Name)); $n++
+    }
+    return $n
+}
+
+function Get-InstallRecordPath([string]$appDir) { return (Join-Path $appDir 'install-record.json') }
+
+function Read-InstallRecord([string]$appDir) {
+    $f = Get-InstallRecordPath $appDir
+    if (-not (Test-Path -LiteralPath $f)) { return $null }
+    try { return ([IO.File]::ReadAllText($f, $Utf8) | ConvertFrom-Json) } catch { return $null }
+}
+
+# What the app wrote, so a later install or uninstall touches exactly that: files (path + sha256), shortcuts, and
+# the launcher installation key. Written through a temp file and one rename.
+function Write-InstallRecord([string]$appDir, [string[]]$files, [string[]]$shortcuts, [bool]$profileWritten) {
+    $entries = @()
+    foreach ($f in $files) {
+        $full = Join-Path $appDir $f
+        if (Test-Path -LiteralPath $full -PathType Leaf) { $entries += [pscustomobject]@{ path = $f; sha256 = (Get-Sha256 $full) } }
+    }
+    $record = [pscustomobject]@{
+        schema = 1
+        updated = (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'")
+        files = $entries
+        shortcuts = @($shortcuts)
+        launcherProfileKey = $(if ($profileWritten) { $ProfileKey } else { $null })
+    }
+    $json = $record | ConvertTo-Json -Depth 8
+    $null = $json | ConvertFrom-Json
+    $dest = Get-InstallRecordPath $appDir
+    $tmp = "$dest.tmp"
+    [IO.File]::WriteAllText($tmp, $json, $Utf8)
+    Move-Item -LiteralPath $tmp -Destination $dest -Force
+}
+
+# Puts the launcher installation list back from the newest backup (the current file is copied aside first).
+function Restore-Profiles([string]$appDir, [string]$path) {
+    $root = Join-Path $appDir 'backups'
+    $set = $null
+    if (Test-Path -LiteralPath $root) {
+        $set = Get-ChildItem -LiteralPath $root -Directory | Sort-Object Name -Descending |
+            Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'launcher_profiles.json') } | Select-Object -First 1
+    }
+    if (-not $set) { Say "There is no backup of the launcher's installation list in $root." 'Warning'; return $false }
+    if (Test-Path -LiteralPath $path) { Copy-Item -LiteralPath $path -Destination "$path.before-restore" -Force }
+    Copy-Item -LiteralPath (Join-Path $set.FullName 'launcher_profiles.json') -Destination $path -Force
+    Say "Restored the launcher's installation list from $($set.Name). The list as it was a moment ago is saved as $path.before-restore."
+    return $true
 }
 
 function Get-AgentArg([string]$appDir) {
@@ -75,14 +176,24 @@ function Read-Profiles([string]$path) {
     return ($text | ConvertFrom-Json)
 }
 
-function Write-Profiles([string]$path, $data) {
+function Write-Profiles([string]$path, $data, [string]$appDir = $null) {
     $json = $data | ConvertTo-Json -Depth 64
     $null = $json | ConvertFrom-Json   # refuse to write anything that does not parse back
     $tmp = "$path.arbor-tmp"
     [IO.File]::WriteAllText($tmp, $json, $Utf8)
     $pristine = "$path.before-arbor"
     if (-not (Test-Path -LiteralPath $pristine)) { Copy-Item -LiteralPath $path -Destination $pristine }
-    [IO.File]::Replace($tmp, $path, "$path.arbor-backup")
+    $saved = $null
+    if ($appDir) { $saved = Backup-File $appDir $path 'launcher_profiles.json' }
+    try {
+        [IO.File]::Replace($tmp, $path, "$path.arbor-backup")
+        $null = [IO.File]::ReadAllText($path, $Utf8) | ConvertFrom-Json   # read it back
+    } catch {
+        # put the old list back and say so; the launcher's file is never left half-changed
+        if ($saved) { Copy-Item -LiteralPath $saved -Destination $path -Force }
+        elseif (Test-Path -LiteralPath "$path.arbor-backup") { Copy-Item -LiteralPath "$path.arbor-backup" -Destination $path -Force }
+        throw "Could not update the launcher's installation list ($($_.Exception.Message)). The previous list was put back."
+    }
 }
 
 function Test-ProfileCurrent($data, [string]$appDir) {
@@ -192,7 +303,8 @@ function Invoke-Launch([string]$appDir) {
     }
     if (-not $running) {
         Set-ArborProfile $data $appDir
-        Write-Profiles $ProfilesPath $data
+        Write-Profiles $ProfilesPath $data $appDir
+        $script:ProfileWritten = $true
     }
     if (-not $NoLaunch) { Start-Launcher }
 }
@@ -380,28 +492,52 @@ try {
     if ($Install) {
         $src = $PSScriptRoot
         New-Item -ItemType Directory -Force -Path $InstallTo | Out-Null
-        foreach ($f in @('arbor-agent.jar', 'arbor-bridge.jar', 'arbor-app.ps1', 'arbor.ico', 'arbor.png', 'arbor_splash_banner.png', 'arbor_splash_bg.png', 'ART-LICENSE.txt', 'VERSION.txt', 'README-INSTALL.md', 'LICENSE')) {
-            $from = Join-Path $src $f
-            if (Test-Path -LiteralPath $from) {
-                if ((Resolve-Path -LiteralPath $from).Path -ne (Join-Path (Resolve-Path -LiteralPath $InstallTo).Path $f)) {
-                    Copy-Item -LiteralPath $from -Destination $InstallTo -Force
-                }
-            } elseif ($f -like 'arbor-*.jar' -or $f -eq 'arbor-app.ps1') { throw "$f is missing in $src" }
+        $appFiles = @('arbor-agent.jar', 'arbor-bridge.jar', 'arbor-app.ps1', 'arbor.ico', 'arbor.png', 'arbor_splash_banner.png', 'arbor_splash_bg.png', 'ART-LICENSE.txt', 'VERSION.txt', 'README-INSTALL.md', 'LICENSE')
+        $replaced = @()   # files that existed before and were overwritten: @{ To; Saved }
+        $written = @()
+        try {
+            foreach ($f in $appFiles) {
+                $from = Join-Path $src $f
+                if (Test-Path -LiteralPath $from) {
+                    $to = Join-Path (Convert-Path -LiteralPath $InstallTo) $f
+                    if ((Convert-Path -LiteralPath $from) -ne $to) {
+                        if ((Test-Path -LiteralPath $to) -and ((Get-Sha256 $to) -ne (Get-Sha256 $from))) {
+                            $replaced += @{ To = $to; Saved = (Backup-File $InstallTo $to (Join-Path 'app' $f)) }
+                        }
+                        Copy-Item -LiteralPath $from -Destination $InstallTo -Force
+                    }
+                    $written += $f
+                } elseif ($f -like 'arbor-*.jar' -or $f -eq 'arbor-app.ps1') { throw "$f is missing in $src" }
+            }
+            [void](Backup-ClientMods $InstallTo)
+            $links = @()
+            foreach ($d in $ShortcutDirs) { if ($d) { New-Shortcut $d $InstallTo; $links += (Join-Path $d 'Arbor.lnk') } }
+            Write-Host "Arbor installed in $InstallTo. Client mods go in $(Join-Path $InstallTo 'client-game\mods')."
+            Invoke-Launch $InstallTo
+            Write-InstallRecord $InstallTo $written $links $script:ProfileWritten
+        } catch {
+            $why = $_.Exception.Message
+            foreach ($r in $replaced) { if ($r.Saved) { Copy-Item -LiteralPath $r.Saved -Destination $r.To -Force } }
+            throw "$why (Files Arbor had replaced were put back from $($script:BackupSet).)"
         }
-        foreach ($d in $ShortcutDirs) { New-Shortcut $d $InstallTo }
-        Write-Host "Arbor installed in $InstallTo. Client mods go in $(Join-Path $InstallTo 'client-game\mods')."
-        Invoke-Launch $InstallTo
     } elseif ($Uninstall) {
         if (Test-LauncherRunning) { Say 'Close the Minecraft Launcher first, then run the uninstall again.' 'Warning'; exit 3 }
         if (Test-Path -LiteralPath $ProfilesPath) {
             $data = Read-Profiles $ProfilesPath
             if ($data.profiles -and $data.profiles.PSObject.Properties[$ProfileKey]) {
                 $data.profiles.PSObject.Properties.Remove($ProfileKey)
-                Write-Profiles $ProfilesPath $data
+                Write-Profiles $ProfilesPath $data $InstallTo
             }
         }
-        foreach ($d in $ShortcutDirs) { if ($d) { Remove-Item -LiteralPath (Join-Path $d 'Arbor.lnk') -ErrorAction SilentlyContinue } }
+        $rec = Read-InstallRecord $InstallTo
+        $links = @()
+        if ($rec -and $rec.shortcuts) { $links = @($rec.shortcuts) }
+        else { foreach ($d in $ShortcutDirs) { if ($d) { $links += (Join-Path $d 'Arbor.lnk') } } }
+        foreach ($l in $links) { Remove-Item -LiteralPath $l -ErrorAction SilentlyContinue }
         Say "Arbor's launcher installation and shortcuts are removed. Your Arbor folder ($InstallTo, with its worlds and mod data) is kept; delete it yourself if you no longer want it."
+    } elseif ($RestoreBackup) {
+        if (Test-LauncherRunning) { Say 'Close the Minecraft Launcher first, then run the restore again.' 'Warning'; exit 3 }
+        if (-not (Restore-Profiles $InstallTo $ProfilesPath)) { exit 4 }
     } else {
         $shown = $false
         if (-not ($NoSplash -or $NoLaunch -or $Quiet)) { $shown = Show-Splash $PSScriptRoot }

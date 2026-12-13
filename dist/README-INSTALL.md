@@ -75,6 +75,23 @@ normal launcher and Microsoft login, and your other installations and worlds are
 5. Because the game folder is fresh, the first start shows Minecraft's **Welcome / Narrator** screen;
    press **Continue**. The title screen then has a **Mods (n)** button: that is Arbor running.
 
+**Safety.** Before the app changes the launcher's installation list, replaces one of its own files, or installs, it copies
+what is about to change into `%LOCALAPPDATA%\Arbor\backups\<date-time>\` (`launcher_profiles.json`, replaced files
+under `app\`, your client mods under `mods\`; the newest five sets are kept). If a change fails, the old file is put
+back by itself. `install-record.json` lists every file the app wrote (with its sha256) and the shortcuts; the uninstall
+removes only those and never deletes a mod or a world. To go back to the installation list from before the last
+change, close the launcher and run
+`powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Arbor\arbor-app.ps1" -RestoreBackup`
+(the list as it is now is saved as `launcher_profiles.json.before-restore`).
+
+```
+%LOCALAPPDATA%\Arbor\
+  install-record.json
+  backups\20261213-150354-581\launcher_profiles.json
+                              app\arbor-agent.jar        (the file the install replaced)
+                              mods\my-mod.jar            (a copy; the original stays)
+```
+
 **Remove it:** close the launcher, then run
 `powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Arbor\arbor-app.ps1" -Uninstall`. It deletes the
 launcher installation and the shortcuts and keeps the `%LOCALAPPDATA%\Arbor` folder (worlds and mod data
