@@ -171,6 +171,12 @@ public record HookPoint(String owner, String method, String descriptor, At at, S
     public static final String PAUSE_SCREEN_BUILT = "pause_screen_built";
     /** Internal: {@code OptionsScreen.init} finished; the agent runs the screen-built listeners. */
     public static final String OPTIONS_SCREEN_BUILT = "options_screen_built";
+    /** Internal (tree theme): {@code PackRepository.<init>} returned; the subject is the new repository. */
+    public static final String PACK_REPOSITORY_BUILT = "pack_repository_built";
+    /** Internal (tree theme): the title screen drew its panorama and is about to draw its widgets ({@code screen, extractor}). */
+    public static final String TITLE_BACKDROP = "title_backdrop";
+    /** Internal (tree theme): the title screen finished drawing ({@code screen, extractor}). */
+    public static final String TITLE_DRAWN = "title_drawn";
     /** {@code ClientPacketListener.handleLogin} finished: the client joined a world or server. */
     public static final String JOIN_WORLD = "join_world";
     /** {@code Minecraft.disconnect}: the client left its world or server. */
@@ -436,6 +442,18 @@ public record HookPoint(String owner, String method, String descriptor, At at, S
                     At.ENTRY, TITLE_SCREEN, 0),
             new HookPoint("net/minecraft/client/gui/screens/TitleScreen", "init", "()V",
                     At.VOID_RETURN, TITLE_SCREEN_BUILT, 0),
+            // extractRenderState(GuiGraphicsExtractor=1, int, int, float): panorama first, then Screen's own
+            // extractRenderState (the widgets), then logo, splash and version text. The tree theme draws its
+            // leaves just before the widgets and its version line at the end.
+            new HookPoint("net/minecraft/client/gui/screens/TitleScreen", "extractRenderState",
+                    "(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIF)V", At.BEFORE_CALL, TITLE_BACKDROP, 0, 1,
+                    "net/minecraft/client/gui/screens/Screen.extractRenderState"),
+            new HookPoint("net/minecraft/client/gui/screens/TitleScreen", "extractRenderState",
+                    "(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIF)V", At.VOID_RETURN, TITLE_DRAWN, 0, 1),
+            // PackRepository(RepositorySource...): the client's repository gets the theme pack source (TreeTheme).
+            new HookPoint("net/minecraft/server/packs/repository/PackRepository", "<init>",
+                    "([Lnet/minecraft/server/packs/repository/RepositorySource;)V", At.VOID_RETURN,
+                    PACK_REPOSITORY_BUILT, 0),
             new HookPoint("net/minecraft/client/gui/screens/PauseScreen", "init", "()V",
                     At.VOID_RETURN, PAUSE_SCREEN_BUILT, 0),
             new HookPoint("net/minecraft/client/gui/screens/options/OptionsScreen", "init", "()V",

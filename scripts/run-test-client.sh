@@ -19,6 +19,10 @@
 # the checks wait for Arbor's own join and network lines instead of the example mods' proofs),
 # ARBOR_CLIENT_STEPS (a script sourced once the player is in the world; it can use the helpers below,
 # e.g. `client_key F8`, `client_shot name`, `wait_client 'pattern' 30`, `wait_for 'pattern' 30` (server)).
+# ARBOR_TITLE_ONLY=1: no server and no join; the client stays on the title screen, the script waits for the
+# title screen's Arbor lines, takes 01-title.png, sources ARBOR_CLIENT_STEPS (the helpers above, except the
+# server ones) and stops the client. Used for the tree theme screenshots (docs/theme.md), e.g. with
+# ARBOR_THEME=off (writes config/arbor.properties theme=false before the start).
 set -euo pipefail
 # A relative ARBOR_CLIENT_STEPS is relative to where this script was started.
 [ -z "${ARBOR_CLIENT_STEPS:-}" ] || ARBOR_CLIENT_STEPS="$(realpath "$ARBOR_CLIENT_STEPS")"
@@ -30,6 +34,7 @@ PORT="${ARBOR_PORT:-25591}"
 DISPLAY_NUM="${ARBOR_DISPLAY:-:91}"
 export MC_SERVER_JAR="${MC_SERVER_JAR:-$DL/jar/server.jar}"
 source scripts/test-server-lib.sh
+[ "${ARBOR_TITLE_ONLY:-}" != 1 ] || export ARBOR_CLIENT_PACK=0
 
 for f in "$DL/client/client.jar" "$DL/26.3.json" "$MC_SERVER_JAR"; do
   [ -f "$f" ] || { echo "missing $f" >&2; exit 1; }
@@ -115,8 +120,10 @@ for _ in $(seq 1 20); do [ -e "/tmp/.X11-unix/X${DISPLAY_NUM#:}" ] && break; sle
 export DISPLAY="$DISPLAY_NUM"
 
 cd "$SERVER_DIR"
-start_server "$SERVER_DIR/console.log"
-if [ "$HELLO" = 0 ]; then wait_for 'Done (' 240; else wait_for 'server started; hello from arbor' 240; fi
+if [ "${ARBOR_TITLE_ONLY:-}" != 1 ]; then
+  start_server "$SERVER_DIR/console.log"
+  if [ "$HELLO" = 0 ]; then wait_for 'Done (' 240; else wait_for 'server started; hello from arbor' 240; fi
+fi
 SERVER_LOG="$SERVER_DIR/console.log"
 
 CP="$DL/client/client.jar:$(ls "$DL"/client/libs/*.jar | tr '\n' ':')"
@@ -128,6 +135,12 @@ AGENT_ARG=$(python3 -I "$REPO/dist/arbor-launcher-args.py" --raw "$REPO/build/ja
 [ "$AGENT_ARG" = "-javaagent:$ARBOR_AGENT=$GAME/mods" ] || { echo "unexpected agent argument: $AGENT_ARG" >&2; exit 1; }
 # ARBOR_CLIENT_VANILLA=1: the plain game, no agent (what a vanilla client does with registered content).
 AGENT_ARGS=("$AGENT_ARG")
+JOIN_ARGS=(--quickPlayMultiplayer "127.0.0.1:$PORT")
+if [ "${ARBOR_TITLE_ONLY:-}" = 1 ]; then
+  JOIN_ARGS=()
+  mkdir -p "$GAME/config"
+  [ "${ARBOR_THEME:-on}" != off ] || printf 'theme=false\n' > "$GAME/config/arbor.properties"
+fi
 [ "${ARBOR_CLIENT_VANILLA:-}" != 1 ] || AGENT_ARGS=()
 "$JAVA_HOME/bin/java" -Xmx3G -XX:StackShadowPages=32 --enable-native-access=ALL-UNNAMED \
   --add-exports java.base/jdk.internal.misc=ALL-UNNAMED \
@@ -136,7 +149,7 @@ AGENT_ARGS=("$AGENT_ARG")
   "${AGENT_ARGS[@]}" -cp "$CP" net.minecraft.client.main.Main \
   --username ArborDev --uuid "$UUID" --accessToken 0 --version 26.3 --versionType release \
   --gameDir "$GAME" --assetsDir "$DL/assets" --assetIndex "$ASSET_INDEX" \
-  --width 854 --height 480 --quickPlayMultiplayer "127.0.0.1:$PORT" > "$GAME/client.log" 2>&1 &
+  --width 854 --height 480 "${JOIN_ARGS[@]}" > "$GAME/client.log" 2>&1 &
 CLIENT_PID=$!
 CLIENT_LOG="$GAME/client.log"
 
@@ -170,6 +183,19 @@ if [ "${ARBOR_CLIENT_VANILLA:-}" = 1 ]; then
   exit 0
 fi
 wait_client 'game version 26.3 -> hook table client-26.3' 180
+if [ "${ARBOR_TITLE_ONLY:-}" = 1 ]; then
+  wait_client 'screen-hooks: TITLE built' 300
+  sleep "${ARBOR_TITLE_WAIT:-10}"   # panorama fade-in, leaves in motion
+  client_shot 01-title
+  if [ -n "${ARBOR_CLIENT_STEPS:-}" ]; then source "$ARBOR_CLIENT_STEPS"; fi
+  grep -E 'tree theme|title decor' "$CLIENT_LOG" || true
+  kill "$CLIENT_PID" 2>/dev/null || true
+  for _ in $(seq 1 30); do kill -0 "$CLIENT_PID" 2>/dev/null || break; sleep 1; done
+  kill -9 "$CLIENT_PID" 2>/dev/null || true
+  CLIENT_PID=""
+  echo "client check (title only): done"
+  exit 0
+fi
 if [ "$HELLO" = 0 ]; then
   wait_for 'ArborDev joined the game' 480
   wait_client 'network: the server runs Arbor (server mods: ' 60

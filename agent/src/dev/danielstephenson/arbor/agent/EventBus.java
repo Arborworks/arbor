@@ -81,7 +81,9 @@ final class EventBus implements ArborBridge.Sink {
     private final RegisteredBlocks registeredBlocks = new RegisteredBlocks();
     private final RecipePacks recipePacks = new RecipePacks();
     private final ScreenHooks screenHooks = new ScreenHooks(client);
-    private final ModsMenu modsMenu = new ModsMenu(modRegistry, client, network::serverMods, network::serverHasArbor);
+    private final TreeTheme theme = TreeTheme.shared();
+    private final TitleDecor titleDecor = new TitleDecor(theme, () -> modRegistry.mods().size());
+    private final ModsMenu modsMenu = new ModsMenu(modRegistry, client, network::serverMods, network::serverHasArbor, theme);
 
     EventBus(CommandRegistry commands) {
         this.commands = commands;
@@ -308,6 +310,18 @@ final class EventBus implements ArborBridge.Sink {
             }
             case HookPoint.TITLE_SCREEN_BUILT -> {
                 screenBuilt(a, ScreenKind.TITLE);
+                return null;
+            }
+            case HookPoint.PACK_REPOSITORY_BUILT -> {
+                theme.repositoryBuilt(a);
+                return null;
+            }
+            case HookPoint.TITLE_BACKDROP -> {
+                titleDecor.drawLeaves(a, b);
+                return null;
+            }
+            case HookPoint.TITLE_DRAWN -> {
+                titleDecor.drawVersion(a, b);
                 return null;
             }
             case HookPoint.PAUSE_SCREEN_BUILT -> {

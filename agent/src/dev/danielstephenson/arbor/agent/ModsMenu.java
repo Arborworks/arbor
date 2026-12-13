@@ -23,9 +23,11 @@ final class ModsMenu {
     private final ClientAccess client;
     private final Supplier<List<String>> serverMods;
     private final Supplier<Boolean> serverHasArbor;
+    private final TreeTheme theme;
 
     ModsMenu(ModRegistry registry, ClientAccess client, Supplier<List<String>> serverMods,
-             Supplier<Boolean> serverHasArbor) {
+             Supplier<Boolean> serverHasArbor, TreeTheme theme) {
+        this.theme = theme;
         this.registry = registry;
         this.client = client;
         this.serverMods = serverMods;
@@ -91,6 +93,7 @@ final class ModsMenu {
         } else {
             b.line(GRAY + "Not connected to an Arbor server");
         }
+        b.button(themeLabel(), this::toggleTheme);
         for (ModRegistry.Info m : mods) {
             Supplier<ModScreen> config = registry.configScreen(m.id());
             if (config != null) {
@@ -106,6 +109,18 @@ final class ModsMenu {
         }
         b.footerButton("Done", Client::closeScreen);
         return b.build();
+    }
+
+    /** The theme button's label: "Tree theme: On" or "Tree theme: Off". */
+    String themeLabel() {
+        return "Tree theme: " + (theme.enabled() ? "On" : "Off");
+    }
+
+    /** Flips the theme, saves it, shows this screen again with the new label and reloads the resources. */
+    private void toggleTheme(Client c) {
+        theme.setEnabled(!theme.enabled());
+        c.openScreen(screen());
+        theme.reload(client.minecraft());
     }
 
     private static final String GRAY = "\u00a77";
