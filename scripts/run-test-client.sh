@@ -15,6 +15,7 @@
 # ARBOR_CLIENT_DIR (game dir; default a fresh temp folder, deleted afterwards unless ARBOR_KEEP=1),
 # ARBOR_SERVER_DIR (default a fresh temp folder), ARBOR_SHOTS (screenshot folder, default the game dir),
 # ARBOR_CLIENT_MODS (extra client mod jars, space separated), ARBOR_SERVER_MODS (extra server mod jars),
+# ARBOR_PACK_ZIP (a resource pack zip served instead of the test pack),
 # ARBOR_HELLO (default 1; 0 leaves out the hello-arbor example mods, so screenshots show only your mods and
 # the checks wait for Arbor's own join and network lines instead of the example mods' proofs),
 # ARBOR_CLIENT_STEPS (a script sourced once the player is in the world; it can use the helpers below,
@@ -63,7 +64,11 @@ PACK_PID=""
 if [ "${ARBOR_CLIENT_PACK:-1}" = 1 ]; then
   PACK_PORT="${ARBOR_PACK_PORT:-$((PORT + 1000))}"
   arbor_port_free "$PACK_PORT" || { echo "pack port $PACK_PORT is in use; set ARBOR_PACK_PORT" >&2; exit 1; }
-  PACK_SHA1=$(python3 -I scripts/test-resource-pack.py build "$WORK/test-pack.zip")
+  if [ -n "${ARBOR_PACK_ZIP:-}" ]; then   # a mod's own pack (e.g. conveyors' build/conveyors-pack.zip) instead of the test pack
+    cp "$ARBOR_PACK_ZIP" "$WORK/test-pack.zip"; PACK_SHA1=$(sha1sum "$WORK/test-pack.zip" | cut -d' ' -f1)
+  else
+    PACK_SHA1=$(python3 -I scripts/test-resource-pack.py build "$WORK/test-pack.zip")
+  fi
   python3 -I scripts/test-resource-pack.py serve "$WORK/test-pack.zip" "$PACK_PORT" > "$WORK/pack-server.log" 2>&1 &
   PACK_PID=$!
   printf 'resource-pack=http://127.0.0.1:%s/pack.zip\nresource-pack-sha1=%s\nresource-pack-id=00000000-0000-4000-8000-0000000a7b02\nrequire-resource-pack=false\n' \
