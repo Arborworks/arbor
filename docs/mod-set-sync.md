@@ -1,0 +1,167 @@
+# Mod-set sync: fingerprint, handshake, policy and download
+
+Everything here is Arbor's own design. It lets a client see, at join time, whether its client mods are the
+ones the server expects, and (with the player's confirmation) fetch the server's set. Other tools that read or
+write these formats (the pack tool in Arborworks/pack, for example) follow this document.
+
+Status: **format version 1** (`arbor-fp1`, `arbor-modset 1`). A change that alters any value in the test vectors
+below is a new version, never an edit of this one.
+
+## 1. Terms
+
+- **Client set**: the mod jars a server expects a client to run. On a server it is the `client-mods/` folder next
+  to `mods/` (a server owner drops the jars there). On a client it is the game's `mods/` folder.
+- **Entry**: one jar of a set, reduced to `(id, version, sha256)`.
+  - `id`, `version`: from the jar's `arbor-mod.properties` (docs/mod-metadata.md). A jar without a descriptor,
+    or whose descriptor has no `version`, uses `version = unknown`; a jar without a descriptor uses
+    `id = ~<file name without ".jar">` (the leading `~` cannot clash with a real id, which is `[a-z0-9_-]{1,64}`).
+  - `sha256`: lower-case hex SHA-256 of the jar file's bytes.
+- Two entries with the same `id` in one set: the first jar by file name wins (the same rule the loader applies),
+  the later one is left out of the set.
+
+## 2. Fingerprint (`arbor-fp1`)
+
+A 12-character code that means "same jars". Players compare it by eye; the handshake compares it by value.
+
+1. Build one line per entry: `<id> <version> <sha256>` (single spaces, no trailing space).
+2. Sort the entries as **tuples** `(id, version, sha256)`, each compared as UTF-8 bytes (not the joined
+   strings; the two orders agree for valid ids and versions, but implementations must sort tuples).
+3. `text = "arbor-fp1"` followed by `"\n" + line` for every entry in order. No trailing newline. An empty set
+   is exactly `arbor-fp1`.
+4. `fingerprint = hex(sha256(utf8(text)))[0:12]`, lower case.
+
+What is *not* in v1: file names, file sizes, mod settings (config values are per machine today; a later
+algorithm version, identified by a different prefix, may add shared settings), and anything outside the client
+set (server-only mods never change the code).
+
+The prefix is part of the hash on purpose: a future `arbor-fp2` can never collide with a v1 code.
+
+### Test vectors
+
+Sha256 values below are of the ASCII strings shown (not files), so every language can reproduce them.
+
+| Name | sha256 input | sha256 |
+|------|--------------|--------|
+| A1 | `alpha 1.0.0` | `0a9273e2489a1b7e0f4ec336d8d1238459a2f6f21f5463ddfba4e181c8e85245` |
+| A2 | `alpha 1.1.0` | `dffeecb8ccdf19bede4a2468e6b6860044971fdc7151baa23a2093cd521f2b1b` |
+| B | `beta 2.0` | `6a09c4555b6122ccae7d392f2a903ef12b565aa52cb8728c864d041a23152b1e` |
+| L | `loose` | `b5e0eee6e28efca6d6ad05d7b8a94631576037ec9e5ff6d305fe89faa0e1032e` |
+
+| Set (entries as `id version sha`) | fingerprint |
+|-----------------------------------|-------------|
+| empty | `90a65eb4909e` |
+| `alpha 1.0.0 <A1>` | `a18462c129c7` |
+| `beta 2.0 <B>`, `alpha 1.0.0 <A1>` (given in this order; sorted before hashing) | `0c79a628acde` |
+| `alpha 1.1.0 <A2>` | `4875c995b0fa` |
+| `beta 2.0 <B>`, `~loose-jar unknown <L>`, `alpha 1.0.0 <A1>` | `dca927328f92` |
+
+The text hashed for the third row is (`\n` shown as line breaks):
+
+```
+arbor-fp1
+alpha 1.0.0 0a9273e2489a1b7e0f4ec336d8d1238459a2f6f21f5463ddfba4e181c8e85245
+beta 2.0 6a09c4555b6122ccae7d392f2a903ef12b565aa52cb8728c864d041a23152b1e
+```
+
+A reference in Python (the implementation and `./check.sh` agree with it):
+
+```python
+import hashlib
+def fingerprint(entries):                      # entries: (id, version, sha256) tuples
+    text = "arbor-fp1" + "".join("\n%s %s %s" % e for e in sorted(entries))
+    return hashlib.sha256(text.encode()).hexdigest()[:12]
+```
+
+## 3. Handshake: channel `arbor/modset`
+
+The existing `arbor/hello` message (a comma-separated list of mod ids) is **unchanged**, so older peers behave as
+before. After a hello exchange, a peer that speaks this protocol uses one more channel, `arbor/modset`. A peer that
+does not know the channel ignores it (the existing "nobody listens on" path), which is how old clients and old
+servers keep working.
+
+Messages are UTF-8 text, one record per line, `\n` separated, fields separated by single spaces. Unknown record
+kinds and unknown trailing fields are ignored (this is the extension point).
+
+### Server to client (sent right after the server's hello)
+
+```
+arbor-modset 1
+fp <fingerprint>
+policy <allow|warn|require>
+http <base-url>                       (optional: the server's own download endpoint)
+mod <id> <version> <sha256> <size> [<url>]
+```
+
+- `fp` is the fingerprint of the server's client set; `mod` lines are its entries (at most 512; size is the jar's
+  byte size; `url` is an optional per-mod mirror, percent-encoded so it has no spaces).
+- `http`, when present, is the base of the server's endpoint (section 5).
+- A message over 1 MiB is dropped by the transport (the existing limit to a client).
+
+### Client to server (sent after the client received the server's message)
+
+```
+arbor-modset 1
+fp <fingerprint>
+mod <id> <version> <sha256>
+```
+
+The client lists its own entries (section 1). The transport limit to the server is 32,767 bytes, so a client with
+more than 150 entries sends `fp` and `truncated` (no `mod` lines); the server then knows only whether the codes
+are equal.
+
+### What each side does
+
+- Equal fingerprints: status **same**. Nothing else is shown or logged beyond one line.
+- Otherwise the receiver computes the diff, matching entries by `id`:
+
+| Section | Meaning | Server's view | Client's view |
+|---------|---------|---------------|---------------|
+| same | id, version and sha256 equal | | |
+| different | id present on both, version or sha256 differs | the client has another build | the client has another build |
+| missing | the server has it, the client does not | the client lacks it | needed |
+| extra | the client has it, the server does not | the client has more | not on the server |
+
+`different` is split in the UI into "other version" (versions differ) and "same version, other file" (only the
+hash differs; the dangerous case of a rebuild that kept its version number).
+
+### Policy
+
+Set by the server owner (`allow`, `warn`, `require`; default `warn`).
+
+- `allow`: the check runs and is logged; the client is not told anything is wrong.
+- `warn`: the client sees the diff and the one-click fix; it may play anyway.
+- `require`: a client whose set has any *missing* or *different* entry is removed with a readable message after a
+  short grace period (so it can open the fix screen); *extra* mods never block. A client that never answers
+  `arbor/modset` (an older Arbor) is removed under `require` with a message naming the Arbor version it needs.
+  Vanilla clients (no Arbor hello at all) are not affected by this policy; whether they may join at all is the
+  server's existing business.
+
+## 4. Applying a different set on the client
+
+A client that accepts the fix never changes mods while the game runs.
+
+1. Download each missing or different jar into `mods-staged/<fingerprint>/`, verify its sha256 (and size) against
+   the server's message **before** it is kept; a mismatch deletes the temp file and stops.
+2. Write `mods-staged/<fingerprint>/plan.json` (what to add, what to move aside).
+3. On the next launch, before any mod loads (the agent's premain), apply the plan: the current `mods/` is copied to
+   `mods-backup/<timestamp>/`, replaced jars and (when the player chose "match exactly") extra jars are moved to
+   `mods-disabled/`, never deleted, and staged jars are moved in.
+4. If the new set fails to start, the previous set is restored from the backup (section 6).
+
+Mods are code. The screen says so: only match servers you trust.
+
+## 5. Server download endpoint
+
+An optional small HTTP server (`modsync.http-port` > 0) serves exactly the client set:
+
+- `GET /modset.txt`: the server's message of section 3.
+- `GET /mods/<sha256>.jar`: a jar of the set by hash. Any other path, or a hash not in the current set, is 404.
+  No directory listing, no path is ever built from request text.
+
+The pack-file `url` per mod (section 3) is an alternative or mirror; clients try the mirror first when present and
+fall back to the endpoint, verifying the hash either way.
+
+## 6. Commands
+
+- `/arbor fingerprint` (server and client): prints the fingerprint of the local client set and the count.
+- The server prints the same code at start (`modsync: client set fp <code> (<n> mod(s)), policy <policy>`).
