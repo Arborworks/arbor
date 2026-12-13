@@ -115,6 +115,19 @@ game to plain vanilla. Then delete the Arbor folder if you like.
 Servers with Arbor mods are joinable by a plain, unmodified client: vanilla players are never sent
 anything they cannot handle. Client mods that talk to a server mod need Arbor on both sides.
 
+## Reporting a problem
+
+Click **Save a report** on the Mods screen (or, on a server, run `arbor report` in the console or as an operator). It writes
+`arbor-reports/arbor-report-<time>.zip` in the game folder. Attach that file to your bug report.
+
+- Inside: the end of the game log, up to three crash reports, the mod list (versions, jar hashes, a short mod-set code), the
+  mods' config files and `manifest.txt`, which lists what is in the report and what was left out.
+- Removed before anything is written: your Windows/Linux user name (in paths and on its own), player names (shown as
+  `<player-1>`), IP addresses (`<ip>`, `<lan-ip>`; `127.0.0.1` stays), tokens, passwords and e-mail addresses, UUIDs.
+- Never read: worlds, saves, backups, and the mods' saved data (`arbor-data`). `config/arbor-permissions.properties` is
+  left out because it names players. JVM arguments and environment variables are not collected.
+- Open the zip and read it before you send it. The redactor is careful, but you know what is private to you.
+
 ## What Arbor writes, and save safety
 
 - **Next to the `mods` folder** (the server folder, or the installation's game directory):

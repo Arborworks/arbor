@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **Support report with a redactor.** `/arbor report` (operators and the server console) and a **Save a report** button on
+  the Mods screen write `arbor-reports/arbor-report-<time>.zip` in the game folder: the game log (last 2 MB), the newest 3
+  crash reports, the mod list with versions, jar hashes and a short mod-set code, the mods' config files, and a
+  `manifest.txt` saying what is inside and what was left out. Every text passes a redactor that removes the operating
+  system user name (paths and on its own), player names (`<player-1>`), IP addresses (`<lan-ip>`, `<ip>`, `<ipv6>`;
+  loopback and version numbers stay), tokens and passwords, e-mail addresses and UUIDs, and collapses repeated log lines.
+  Files are named one by one from an allow-list; worlds, saves, backups and `arbor-data` are never read. Tests:
+  `RedactorChecks` (fixtures) plus real server and client runs.
 - **Live images and key polling; a Strata game inside Minecraft.** `Client.liveImage` (a texture a mod refills from any
   thread, uploaded on the render thread; 512 px a side, 8 open, 30 updates a second), `UiCanvas.liveImage` and
   `Client.isKeyDown`. New example `examples/strata-arcade` renders a Strata game headless and shows it in a UI screen

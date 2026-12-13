@@ -83,8 +83,16 @@ public final class ArborAgent {
     }
 
     /** {@code /arbor}: lists the loaded mods. */
-    static void registerBuiltins(CommandRegistry commands, List<String> mods) {
-        commands.forMod("arbor").register("arbor", sender ->
-                sender.reply("arbor: " + mods.size() + " mod(s) loaded: " + String.join(", ", mods)));
+    static void registerBuiltins(CommandRegistry commands, List<String> mods, ModRegistry registry, Side side) {
+        commands.forMod("arbor").command("arbor")
+                .literal("report", c -> c.permission(2).executes(sender -> {
+                    try {
+                        sender.reply("arbor: report saved to " + SupportReport.shown(SupportReport.create(registry, side.name()))
+                                + " in the game folder. Names, addresses and tokens were removed; read it before you send it.");
+                    } catch (java.io.IOException | RuntimeException e) {
+                        sender.reply("arbor: could not save the report: " + e.getMessage());
+                    }
+                }))
+                .executes(sender -> sender.reply("arbor: " + mods.size() + " mod(s) loaded: " + String.join(", ", mods)));
     }
 }
