@@ -310,7 +310,11 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   echo "gamerule natural_health_regeneration false" >&3
   wait_for 'natural_health_regeneration.* false' 60
   echo "gamerule spawn_monsters false" >&3
-  echo "gamerule spawn_mobs false" >&3            # flat worlds also spawn slimes; a slime killed the bot once          # a survival bot on a flat world gets attacked otherwise
+  echo "gamerule spawn_mobs false" >&3            # flat worlds also spawn slimes; a slime killed the bot once
+  # Killing a big slime splits it into smaller ones, which then attack the survival bot; on peaceful the game
+  # removes every hostile mob each tick, the split ones included. /damage still hurts, and with natural
+  # regeneration off peaceful does not heal. The later steps only summon pigs.
+  echo "difficulty peaceful" >&3
   echo "kill @e[type=!minecraft:player]" >&3
   echo "gamemode survival ArborBot" >&3
   sleep 1
