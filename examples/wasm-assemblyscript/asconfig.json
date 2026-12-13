@@ -1,0 +1,12 @@
+{
+  "targets": {
+    "release": {
+      "outFile": "wasm-demo.wasm",
+      "optimizeLevel": 3,
+      "shrinkLevel": 1,
+      "noAssert": true,
+      "runtime": "stub"
+    }
+  },
+  "options": {}
+}

@@ -1,0 +1,713 @@
+{
+  "schemaVersion": 1,
+  "package": "dev.danielstephenson.arbor.api",
+  "events": [
+    {"register": "onAdvancement", "payload": "AdvancementEarned", "cancellable": false, "default": false},
+    {"register": "onBeforeBlockBreak", "payload": "CancellableBlockEvent", "cancellable": true, "default": false},
+    {"register": "onBeforeBlockInteract", "payload": "BlockInteractEvent", "cancellable": true, "default": false},
+    {"register": "onBeforeBlockPlace", "payload": "CancellableBlockEvent", "cancellable": true, "default": false},
+    {"register": "onBeforeChat", "payload": "CancellableChat", "cancellable": true, "default": false},
+    {"register": "onBeforeContainerOpen", "payload": "ContainerOpenEvent", "cancellable": true, "default": false},
+    {"register": "onBeforeEntityDamage", "payload": "DamageEvent", "cancellable": true, "default": false},
+    {"register": "onBeforeEntityInteract", "payload": "EntityInteractEvent", "cancellable": true, "default": true},
+    {"register": "onBeforeExplosion", "payload": "ExplosionEvent", "cancellable": true, "default": true},
+    {"register": "onBeforeFireSpread", "payload": "FireSpreadEvent", "cancellable": true, "default": true},
+    {"register": "onBeforeItemUse", "payload": "ItemUseEvent", "cancellable": true, "default": false},
+    {"register": "onBeforePistonMove", "payload": "PistonMoveEvent", "cancellable": true, "default": true},
+    {"register": "onBlockBreak", "payload": "BlockEvent", "cancellable": false, "default": false},
+    {"register": "onBlockUse", "payload": "BlockEvent", "cancellable": false, "default": false},
+    {"register": "onChat", "payload": "ChatMessage", "cancellable": false, "default": false},
+    {"register": "onContainerOpen", "payload": "ContainerOpen", "cancellable": false, "default": false},
+    {"register": "onEntityDeath", "payload": "EntityDeath", "cancellable": false, "default": false},
+    {"register": "onEntityInteract", "payload": "EntityInteract", "cancellable": false, "default": false},
+    {"register": "onPlayerDeath", "payload": "PlayerDeath", "cancellable": false, "default": false},
+    {"register": "onPlayerJoin", "payload": "Player", "cancellable": false, "default": false},
+    {"register": "onPlayerLeave", "payload": "Player", "cancellable": false, "default": false},
+    {"register": "onPlayerMove", "payload": "PlayerMove", "cancellable": false, "default": false},
+    {"register": "onPlayerRespawn", "payload": "Player", "cancellable": false, "default": false},
+    {"register": "onServerEmpty", "payload": "Server", "cancellable": false, "default": false},
+    {"register": "onServerStarted", "payload": "Server", "cancellable": false, "default": false},
+    {"register": "onServerStopping", "payload": "Server", "cancellable": false, "default": false},
+    {"register": "onTick", "payload": "Server", "cancellable": false, "default": false},
+    {"register": "onWorldSaved", "payload": "WorldSaved", "cancellable": false, "default": false}
+  ],
+  "types": [
+    {"name": "AdvancementEarned", "kind": "record", "components": [{"name": "player", "type": "Player"}, {"name": "advancementId", "type": "String"}, {"name": "title", "type": "String"}], "methods": [
+      {"name": "equals", "params": [{"name": "o", "type": "Object"}], "returns": "boolean", "default": false, "static": false},
+      {"name": "hashCode", "params": [], "returns": "int", "default": false, "static": false},
+      {"name": "toString", "params": [], "returns": "String", "default": false, "static": false}
+    ]},
+    {"name": "ArborMod", "kind": "interface", "methods": [
+      {"name": "id", "params": [], "returns": "String", "default": false, "static": false},
+      {"name": "name", "params": [], "returns": "String", "default": true, "static": false},
+      {"name": "onConfigChanged", "params": [{"name": "config", "type": "ModConfig"}], "returns": "void", "default": true, "static": false},
+      {"name": "onLoad", "params": [{"name": "context", "type": "ModContext"}], "returns": "void", "default": false, "static": false},
+      {"name": "version", "params": [], "returns": "String", "default": true, "static": false}
+    ]},
+    {"name": "ArgType", "kind": "enum", "constants": ["WORD", "TEXT", "INTEGER", "PLAYER"], "methods": [
+      {"name": "choice", "params": [{"name": "values", "type": "String[]"}], "returns": "Choice", "default": false, "static": true},
+      {"name": "valueOf", "params": [{"name": "name", "type": "String"}], "returns": "ArgType", "default": false, "static": true},
+      {"name": "values", "params": [], "returns": "ArgType[]", "default": false, "static": true}
+    ]},
+    {"name": "BlockEvent", "kind": "interface", "methods": [
+      {"name": "chunk", "params": [], "returns": "ChunkPos", "default": true, "static": false},
+      {"name": "dimension", "params": [], "returns": "String", "default": false, "static": false},
+      {"name": "player", "params": [], "returns": "Player", "default": false, "static": false},
+      {"name": "pos", "params": [], "returns": "BlockPos", "default": false, "static": false}
+    ]},
+    {"name": "BlockHandle", "kind": "interface", "methods": [
+      {"name": "id", "params": [], "returns": "String", "default": false, "static": false},
+      {"name": "spec", "params": [], "returns": "BlockSpec", "default": false, "static": false}
+    ]},
+    {"name": "BlockInteractEvent", "kind": "interface", "extends": ["Cancellable"], "methods": [
+      {"name": "blockId", "params": [], "returns": "String", "default": false, "static": false},
+      {"name": "dimension", "params": [], "returns": "String", "default": false, "static": false},
+      {"name": "hand", "params": [], "returns": "String", "default": false, "static": false},
+      {"name": "player", "params": [], "returns": "Player", "default": false, "static": false},
+      {"name": "pos", "params": [], "returns": "BlockPos", "default": false, "static": false}
+    ]},
+    {"name": "BlockPos", "kind": "record", "components": [{"name": "x", "type": "int"}, {"name": "y", "type": "int"}, {"name": "z", "type": "int"}], "methods": [
+      {"name": "chunk", "params": [{"name": "dimension", "type": "String"}], "returns": "ChunkPos", "default": false, "static": false},
+      {"name": "equals", "params": [{"name": "o", "type": "Object"}], "returns": "boolean", "default": false, "static": false},
+      {"name": "hashCode", "params": [], "returns": "int", "default": false, "static": false},
+      {"name": "toString", "params": [], "returns": "String", "default": false, "static": false}
+    ]},
+    {"name": "BlockSpec", "kind": "record", "components": [{"name": "name", "type": "String"}, {"name": "hardness", "type": "float"}, {"name": "resistance", "type": "float"}], "methods": [
+      {"name": "equals", "params": [{"name": "o", "type": "Object"}], "returns": "boolean", "default": false, "static": false},
+      {"name": "hashCode", "params": [], "returns": "int", "default": false, "static": false},
+      {"name": "name", "params": [{"name": "text", "type": "String"}], "returns": "BlockSpec", "default": false, "static": false},
+      {"name": "stone", "params": [], "returns": "BlockSpec", "default": false, "static": true},
+      {"name": "strength", "params": [{"name": "hardness", "type": "float"}, {"name": "resistance", "type": "float"}], "returns": "BlockSpec", "default": false, "static": false},
+      {"name": "toString", "params": [], "returns": "String", "default": false, "static": false}
+    ]},
+    {"name": "BossBar", "kind": "interface", "methods": [
+      {"name": "color", "params": [{"name": "color", "type": "Color"}], "returns": "BossBar", "default": false, "static": false},
+      {"name": "hide", "params": [{"name": "player", "type": "Player"}], "returns": "BossBar", "default": false, "static": false},
+      {"name": "hideFromAll", "params": [], "returns": "BossBar", "default": false, "static": false},
+      {"name": "id", "params": [], "returns": "String", "default": false, "static": false},
+      {"name": "progress", "params": [{"name": "progress", "type": "float"}], "returns": "BossBar", "default": false, "static": false},
+      {"name": "remove", "params": [], "returns": "void", "default": false, "static": false},
+      {"name": "show", "params": [{"name": "player", "type": "Player"}], "returns": "BossBar", "default": false, "static": false},
+      {"name": "showToAll", "params": [], "returns": "BossBar", "default": false, "static": false},
+      {"name": "style", "params": [{"name": "style", "type": "Style"}], "returns": "BossBar", "default": false, "static": false},
+      {"name": "title", "params": [{"name": "title", "type": "String"}], "returns": "BossBar", "default": false, "static": false}
+    ]},
+    {"name": "Box", "kind": "record", "components": [{"name": "min", "type": "BlockPos"}, {"name": "max", "type": "BlockPos"}], "methods": [
+      {"name": "contains", "params": [{"name": "p", "type": "BlockPos"}], "returns": "boolean", "default": false, "static": false},
+      {"name": "equals", "params": [{"name": "o", "type": "Object"}], "returns": "boolean", "default": false, "static": false},
+      {"name": "hashCode", "params": [], "returns": "int", "default": false, "static": false},
+      {"name": "of", "params": [{"name": "x1", "type": "int"}, {"name": "y1", "type": "int"}, {"name": "z1", "type": "int"}, {"name": "x2", "type": "int"}, {"name": "y2", "type": "int"}, {"name": "z2", "type": "int"}], "returns": "Box", "default": false, "static": true},
+      {"name": "toString", "params": [], "returns": "String", "default": false, "static": false}
+    ]},
+    {"name": "Cancellable", "kind": "interface", "methods": [
+      {"name": "cancel", "params": [], "returns": "void", "default": false, "static": false},
+      {"name": "isCancelled", "params": [], "returns": "boolean", "default": false, "static": false}
+    ]},
+    {"name": "CancellableBlockEvent", "kind": "interface", "extends": ["BlockEvent", "Cancellable"]},
+    {"name": "CancellableChat", "kind": "interface", "extends": ["ChatMessage", "Cancellable"]},
+    {"name": "ChatMessage", "kind": "interface", "methods": [
+      {"name": "player", "params": [], "returns": "Player", "default": false, "static": false},
+      {"name": "text", "params": [], "returns": "String", "default": false, "static": false}
+    ]},
+    {"name": "Choice", "kind": "record", "components": [{"name": "values", "type": "List<String>"}], "methods": [
+      {"name": "equals", "params": [{"name": "o", "type": "Object"}], "returns": "boolean", "default": false, "static": false},
+      {"name": "hashCode", "params": [], "returns": "int", "default": false, "static": false},
+      {"name": "toString", "params": [], "returns": "String", "default": false, "static": false}
+    ]},
+    {"name": "ChunkPos", "kind": "record", "components": [{"name": "dimension", "type": "String"}, {"name": "x", "type": "int"}, {"name": "z", "type": "int"}], "methods": [
+      {"name": "equals", "params": [{"name": "o", "type": "Object"}], "returns": "boolean", "default": false, "static": false},
+      {"name": "hashCode", "params": [], "returns": "int", "default": false, "static": false},
+      {"name": "ofBlock", "params": [{"name": "dimension", "type": "String"}, {"name": "blockX", "type": "int"}, {"name": "blockZ", "type": "int"}], "returns": "ChunkPos", "default": false, "static": true},
+      {"name": "toString", "params": [], "returns": "String", "default": false, "static": false}
+    ]},
+    {"name": "Client", "kind": "interface", "methods": [
+      {"name": "closeScreen", "params": [], "returns": "void", "default": false, "static": false},
+      {"name": "handle", "params": [], "returns": "Object", "default": false, "static": false},
+      {"name": "isKeyDown", "params": [{"name": "glfwKey", "type": "int"}], "returns": "boolean", "default": true, "static": false},
+      {"name": "liveImage", "params": [{"name": "name", "type": "String"}, {"name": "width", "type": "int"}, {"name": "height", "type": "int"}], "returns": "LiveImage", "default": true, "static": false},
+      {"name": "openModsScreen", "params": [], "returns": "void", "default": false, "static": false},
+      {"name": "openScreen", "params": [{"name": "screen", "type": "ModScreen"}], "returns": "void", "default": false, "static": false},
+      {"name": "openScreen", "params": [{"name": "screen", "type": "UiScreen"}], "returns": "UiHandle", "default": true, "static": false},
+      {"name": "serverPolicy", "params": [{"name": "key", "type": "String"}], "returns": "Optional<String>", "default": true, "static": false},
+      {"name": "showActionBar", "params": [{"name": "text", "type": "String"}], "returns": "void", "default": false, "static": false},
+      {"name": "showMessage", "params": [{"name": "text", "type": "String"}], "returns": "void", "default": false, "static": false},
+      {"name": "tickCount", "params": [], "returns": "long", "default": false, "static": false},
+      {"name": "world", "params": [], "returns": "Optional<ClientWorld>", "default": true, "static": false}
+    ]},
+    {"name": "ClientEvents", "kind": "interface", "methods": [
+      {"name": "onClientStarted", "params": [{"name": "listener", "type": "Consumer<Client>"}], "returns": "void", "default": false, "static": false},
+      {"name": "onClientStopping", "params": [{"name": "listener", "type": "Consumer<Client>"}], "returns": "void", "default": false, "static": false},
+      {"name": "onClientTick", "params": [{"name": "listener", "type": "Consumer<Client>"}], "returns": "void", "default": false, "static": false},
+      {"name": "onHudText", "params": [{"name": "listener", "type": "Consumer<HudCanvas>"}], "returns": "void", "default": false, "static": false},
+      {"name": "onJoinWorld", "params": [{"name": "listener", "type": "Consumer<Client>"}], "returns": "void", "default": false, "static": false},
+      {"name": "onLeaveWorld", "params": [{"name": "listener", "type": "Consumer<Client>"}], "returns": "void", "default": false, "static": false},
+      {"name": "onScreenBuilt", "params": [{"name": "kind", "type": "ScreenKind"}, {"name": "listener", "type": "Consumer<ScreenBuildContext>"}], "returns": "void", "default": true, "static": false},
+      {"name": "onScreenDraw", "params": [{"name": "listener", "type": "Consumer<UiCanvas>"}], "returns": "void", "default": true, "static": false},
+      {"name": "onTitleScreen", "params": [{"name": "listener", "type": "Consumer<Client>"}], "returns": "void", "default": false, "static": false},
+      {"name": "registerConfigScreen", "params": [{"name": "screen", "type": "Supplier<ModScreen>"}], "returns": "void", "default": false, "static": false},
+      {"name": "registerKey", "params": [{"name": "id", "type": "String"}, {"name": "label", "type": "String"}, {"name": "defaultKey", "type": "String"}, {"name": "category", "type": "String"}, {"name": "onPressed", "type": "Consumer<Client>"}], "returns": "KeyBinding", "default": false, "static": false},
+      {"name": "registerKey", "params": [{"name": "id", "type": "String"}, {"name": "label", "type": "String"}, {"name": "keyCode", "type": "int"}, {"name": "category", "type": "String"}, {"name": "onPressed", "type": "Consumer<Client>"}], "returns": "KeyBinding", "default": false, "static": false}
+    ]},
+    {"name": "ClientWorld", "kind": "interface", "methods": [
+      {"name": "dimension", "params": [], "returns": "String", "default": false, "static": false},
+      {"name": "topColor", "params": [{"name": "x", "type": "int"}, {"name": "z", "type": "int"}], "returns": "int", "default": false, "static": false},
+      {"name": "topHeight", "params": [{"name": "x", "type": "int"}, {"name": "z", "type": "int"}], "returns": "int", "default": true, "static": false},
+      {"name": "x", "params": [], "returns": "double", "default": false, "static": false},
+      {"name": "y", "params": [], "returns": "double", "default": false, "static": false},
+      {"name": "yaw", "params": [], "returns": "float", "default": false, "static": false},
+      {"name": "z", "params": [], "returns": "double", "default": false, "static": false}
+    ]},
+    {"name": "CommandArgs", "kind": "interface", "methods": [
+      {"name": "has", "params": [{"name": "name", "type": "String"}], "returns": "boolean", "default": false, "static": false},
+      {"name": "integer", "params": [{"name": "name", "type": "String"}], "returns": "int", "default": false, "static": false},
+      {"name": "player", "params": [{"name": "name", "type": "String"}], "returns": "Player", "default": false, "static": false},
+      {"name": "string", "params": [{"name": "name", "type": "String"}], "returns": "String", "default": false, "static": false}
+    ]},
+    {"name": "CommandBuilder", "kind": "interface", "methods": [
+      {"name": "alias", "params": [{"name": "aliases", "type": "String[]"}], "returns": "CommandBuilder", "default": true, "static": false},
+      {"name": "argument", "params": [{"name": "name", "type": "String"}, {"name": "type", "type": "ArgType"}], "returns": "CommandBuilder", "default": false, "static": false},
+      {"name": "argument", "params": [{"name": "name", "type": "String"}, {"name": "choice", "type": "Choice"}], "returns": "CommandBuilder", "default": true, "static": false},
+      {"name": "executes", "params": [{"name": "handler", "type": "CommandHandler"}], "returns": "void", "default": false, "static": false},
+      {"name": "literal", "params": [{"name": "name", "type": "String"}, {"name": "configure", "type": "Consumer<CommandBuilder>"}], "returns": "CommandBuilder", "default": true, "static": false},
+      {"name": "optionalArgument", "params": [{"name": "name", "type": "String"}, {"name": "type", "type": "ArgType"}], "returns": "CommandBuilder", "default": false, "static": false},
+      {"name": "optionalArgument", "params": [{"name": "name", "type": "String"}, {"name": "choice", "type": "Choice"}], "returns": "CommandBuilder", "default": true, "static": false},
+      {"name": "permission", "params": [{"name": "node", "type": "String"}, {"name": "defaultLevel", "type": "int"}], "returns": "CommandBuilder", "default": true, "static": false},
+      {"name": "permission", "params": [{"name": "level", "type": "int"}], "returns": "CommandBuilder", "default": false, "static": false},
+      {"name": "register", "params": [], "returns": "void", "default": true, "static": false}
+    ]},
+    {"name": "CommandHandler", "kind": "interface", "methods": [
+      {"name": "run", "params": [{"name": "sender", "type": "CommandSender"}], "returns": "void", "default": false, "static": false}
+    ]},
+    {"name": "CommandSender", "kind": "interface", "methods": [
+      {"name": "args", "params": [], "returns": "CommandArgs", "default": false, "static": false},
+      {"name": "handle", "params": [], "returns": "Object", "default": false, "static": false},
+      {"name": "hasPermission", "params": [{"name": "node", "type": "String"}, {"name": "defaultLevel", "type": "int"}], "returns": "boolean", "default": true, "static": false},
+      {"name": "hasPermission", "params": [{"name": "level", "type": "int"}], "returns": "boolean", "default": false, "static": false},
+      {"name": "name", "params": [], "returns": "String", "default": false, "static": false},
+      {"name": "player", "params": [], "returns": "Optional<Player>", "default": false, "static": false},
+      {"name": "reply", "params": [{"name": "message", "type": "String"}], "returns": "void", "default": false, "static": false},
+      {"name": "reply", "params": [{"name": "message", "type": "Text"}], "returns": "void", "default": true, "static": false}
+    ]},
+    {"name": "Commands", "kind": "interface", "methods": [
+      {"name": "alias", "params": [{"name": "alias", "type": "String"}, {"name": "target", "type": "String"}], "returns": "void", "default": true, "static": false},
+      {"name": "command", "params": [{"name": "name", "type": "String"}], "returns": "CommandBuilder", "default": false, "static": false},
+      {"name": "register", "params": [{"name": "name", "type": "String"}, {"name": "handler", "type": "CommandHandler"}], "returns": "void", "default": false, "static": false}
+    ]},
+    {"name": "ContainerOpen", "kind": "record", "components": [{"name": "player", "type": "Player"}, {"name": "menuType", "type": "String"}, {"name": "title", "type": "String"}, {"name": "pos", "type": "Optional<BlockPos>"}], "methods": [
+      {"name": "equals", "params": [{"name": "o", "type": "Object"}], "returns": "boolean", "default": false, "static": false},
+      {"name": "hashCode", "params": [], "returns": "int", "default": false, "static": false},
+      {"name": "toString", "params": [], "returns": "String", "default": false, "static": false}
+    ]},
+    {"name": "ContainerOpenEvent", "kind": "interface", "extends": ["Cancellable"], "methods": [
+      {"name": "player", "params": [], "returns": "Player", "default": false, "static": false},
+      {"name": "pos", "params": [], "returns": "Optional<BlockPos>", "default": false, "static": false},
+      {"name": "title", "params": [], "returns": "String", "default": false, "static": false}
+    ]},
+    {"name": "Content", "kind": "interface", "methods": [
+      {"name": "item", "params": [{"name": "id", "type": "String"}], "returns": "Optional<ItemHandle>", "default": false, "static": false},
+      {"name": "item", "params": [{"name": "id", "type": "String"}, {"name": "spec", "type": "ItemSpec"}], "returns": "ItemHandle", "default": false, "static": false},
+      {"name": "itemIds", "params": [], "returns": "List<String>", "default": false, "static": false},
+      {"name": "recipe", "params": [{"name": "id", "type": "String"}, {"name": "spec", "type": "RecipeSpec"}], "returns": "void", "default": true, "static": false},
+      {"name": "recipeIds", "params": [], "returns": "List<String>", "default": true, "static": false},
+      {"name": "registerBlock", "params": [{"name": "id", "type": "String"}, {"name": "spec", "type": "BlockSpec"}], "returns": "BlockHandle", "default": false, "static": false},
+      {"name": "registerItem", "params": [{"name": "id", "type": "String"}, {"name": "spec", "type": "ItemSpec"}], "returns": "ItemHandle", "default": false, "static": false},
+      {"name": "registeredBlockIds", "params": [], "returns": "List<String>", "default": false, "static": false},
+      {"name": "registeredItemIds", "params": [], "returns": "List<String>", "default": false, "static": false},
+      {"name": "shaped", "params": [{"name": "id", "type": "String"}, {"name": "result", "type": "String"}, {"name": "count", "type": "int"}, {"name": "pattern", "type": "List<String>"}, {"name": "key", "type": "Map<Character, String>"}], "returns": "void", "default": true, "static": false},
+      {"name": "shapeless", "params": [{"name": "id", "type": "String"}, {"name": "result", "type": "String"}, {"name": "count", "type": "int"}, {"name": "ingredients", "type": "String[]"}], "returns": "void", "default": true, "static": false}
+    ]},
+    {"name": "DamageEvent", "kind": "interface", "extends": ["Cancellable"], "methods": [
+      {"name": "amount", "params": [], "returns": "float", "default": false, "static": false},
+      {"name": "attacker", "params": [], "returns": "Optional<EntityRef>", "default": true, "static": false},
+      {"name": "damageType", "params": [], "returns": "String", "default": false, "static": false},
+      {"name": "directAttacker", "params": [], "returns": "Optional<EntityRef>", "default": true, "static": false},
+      {"name": "entity", "params": [], "returns": "EntityRef", "default": false, "static": false}
+    ]},
+    {"name": "DataStore", "kind": "interface", "methods": [
+      {"name": "get", "params": [{"name": "key", "type": "String"}], "returns": "Optional<String>", "default": false, "static": false},
+      {"name": "get", "params": [{"name": "key", "type": "String"}, {"name": "fallback", "type": "String"}], "returns": "String", "default": true, "static": false},
+      {"name": "keys", "params": [], "returns": "Set<String>", "default": false, "static": false},
+      {"name": "remove", "params": [{"name": "key", "type": "String"}], "returns": "void", "default": false, "static": false},
+      {"name": "removeAll", "params": [{"name": "keys", "type": "Collection<String>"}], "returns": "void", "default": true, "static": false},
+      {"name": "set", "params": [{"name": "key", "type": "String"}, {"name": "value", "type": "String"}], "returns": "void", "default": false, "static": false},
+      {"name": "setAll", "params": [{"name": "changes", "type": "Map<String, String>"}], "returns": "void", "default": true, "static": false}
+    ]},
+    {"name": "EntityDeath", "kind": "record", "components": [{"name": "entity", "type": "EntityRef"}, {"name": "killer", "type": "Optional<Player>"}, {"name": "damageType", "type": "String"}], "methods": [
+      {"name": "equals", "params": [{"name": "o", "type": "Object"}], "returns": "boolean", "default": false, "static": false},
+      {"name": "hashCode", "params": [], "returns": "int", "default": false, "static": false},
+      {"name": "toString", "params": [], "returns": "String", "default": false, "static": false}
+    ]},
+    {"name": "EntityHandle", "kind": "interface", "extends": ["EntityRef"], "methods": [
+      {"name": "addTag", "params": [{"name": "tag", "type": "String"}], "returns": "boolean", "default": false, "static": false},
+      {"name": "aiEnabled", "params": [], "returns": "boolean", "default": false, "static": false},
+      {"name": "alive", "params": [], "returns": "boolean", "default": false, "static": false},
+      {"name": "clearCustomName", "params": [], "returns": "void", "default": false, "static": false},
+      {"name": "customName", "params": [], "returns": "Optional<String>", "default": false, "static": false},
+      {"name": "customNameVisible", "params": [], "returns": "boolean", "default": false, "static": false},
+      {"name": "hasTag", "params": [{"name": "tag", "type": "String"}], "returns": "boolean", "default": true, "static": false},
+      {"name": "invulnerable", "params": [], "returns": "boolean", "default": false, "static": false},
+      {"name": "location", "params": [], "returns": "Location", "default": false, "static": false},
+      {"name": "persistent", "params": [], "returns": "boolean", "default": false, "static": false},
+      {"name": "removeTag", "params": [{"name": "tag", "type": "String"}], "returns": "boolean", "default": false, "static": false},
+      {"name": "setAiEnabled", "params": [{"name": "enabled", "type": "boolean"}], "returns": "boolean", "default": false, "static": false},
+      {"name": "setCustomName", "params": [{"name": "name", "type": "String"}], "returns": "void", "default": false, "static": false},
+      {"name": "setCustomNameVisible", "params": [{"name": "visible", "type": "boolean"}], "returns": "void", "default": false, "static": false},
+      {"name": "setInvulnerable", "params": [{"name": "invulnerable", "type": "boolean"}], "returns": "void", "default": false, "static": false},
+      {"name": "setPersistent", "params": [{"name": "persistent", "type": "boolean"}], "returns": "boolean", "default": false, "static": false},
+      {"name": "tags", "params": [], "returns": "Set<String>", "default": false, "static": false},
+      {"name": "teleport", "params": [{"name": "to", "type": "Location"}], "returns": "boolean", "default": false, "static": false}
+    ]},
+    {"name": "EntityInteract", "kind": "record", "components": [{"name": "player", "type": "Player"}, {"name": "entity", "type": "EntityRef"}], "methods": [
+      {"name": "equals", "params": [{"name": "o", "type": "Object"}], "returns": "boolean", "default": false, "static": false},
+      {"name": "hashCode", "params": [], "returns": "int", "default": false, "static": false},
+      {"name": "toString", "params": [], "returns": "String", "default": false, "static": false}
+    ]},
+    {"name": "EntityInteractEvent", "kind": "interface", "extends": ["Cancellable"], "methods": [
+      {"name": "hand", "params": [], "returns": "String", "default": false, "static": false},
+      {"name": "item", "params": [], "returns": "ItemView", "default": false, "static": false},
+      {"name": "player", "params": [], "returns": "Player", "default": false, "static": false},
+      {"name": "target", "params": [], "returns": "EntityHandle", "default": false, "static": false}
+    ]},
+    {"name": "EntityRef", "kind": "interface", "methods": [
+      {"name": "handle", "params": [], "returns": "Object", "default": false, "static": false},
+      {"name": "isPlayer", "params": [], "returns": "boolean", "default": true, "static": false},
+      {"name": "player", "params": [], "returns": "Optional<Player>", "default": false, "static": false},
+      {"name": "typeId", "params": [], "returns": "String", "default": false, "static": false},
+      {"name": "uuid", "params": [], "returns": "UUID", "default": false, "static": false}
+    ]},
+    {"name": "Events", "kind": "interface", "methods": [
+      {"name": "onAdvancement", "params": [{"name": "listener", "type": "Consumer<AdvancementEarned>"}], "returns": "void", "default": false, "static": false},
+      {"name": "onBeforeBlockBreak", "params": [{"name": "listener", "type": "Consumer<CancellableBlockEvent>"}], "returns": "void", "default": false, "static": false},
+      {"name": "onBeforeBlockInteract", "params": [{"name": "listener", "type": "Consumer<BlockInteractEvent>"}], "returns": "void", "default": false, "static": false},
+      {"name": "onBeforeBlockPlace", "params": [{"name": "listener", "type": "Consumer<CancellableBlockEvent>"}], "returns": "void", "default": false, "static": false},
+      {"name": "onBeforeChat", "params": [{"name": "listener", "type": "Consumer<CancellableChat>"}], "returns": "void", "default": false, "static": false},
+      {"name": "onBeforeContainerOpen", "params": [{"name": "listener", "type": "Consumer<ContainerOpenEvent>"}], "returns": "void", "default": false, "static": false},
+      {"name": "onBeforeEntityDamage", "params": [{"name": "listener", "type": "Consumer<DamageEvent>"}], "returns": "void", "default": false, "static": false},
+      {"name": "onBeforeEntityInteract", "params": [{"name": "listener", "type": "Consumer<EntityInteractEvent>"}], "returns": "void", "default": true, "static": false},
+      {"name": "onBeforeExplosion", "params": [{"name": "listener", "type": "Consumer<ExplosionEvent>"}], "returns": "void", "default": true, "static": false},
+      {"name": "onBeforeFireSpread", "params": [{"name": "listener", "type": "Consumer<FireSpreadEvent>"}], "returns": "void", "default": true, "static": false},
+      {"name": "onBeforeItemUse", "params": [{"name": "listener", "type": "Consumer<ItemUseEvent>"}], "returns": "void", "default": false, "static": false},
+      {"name": "onBeforePistonMove", "params": [{"name": "listener", "type": "Consumer<PistonMoveEvent>"}], "returns": "void", "default": true, "static": false},
+      {"name": "onBlockBreak", "params": [{"name": "listener", "type": "Consumer<BlockEvent>"}], "returns": "void", "default": false, "static": false},
+      {"name": "onBlockUse", "params": [{"name": "listener", "type": "Consumer<BlockEvent>"}], "returns": "void", "default": false, "static": false},
+      {"name": "onChat", "params": [{"name": "listener", "type": "Consumer<ChatMessage>"}], "returns": "void", "default": false, "static": false},
+      {"name": "onContainerOpen", "params": [{"name": "listener", "type": "Consumer<ContainerOpen>"}], "returns": "void", "default": false, "static": false},
+      {"name": "onEnterArea", "params": [{"name": "name", "type": "String"}, {"name": "dimension", "type": "String"}, {"name": "box", "type": "Box"}, {"name": "listener", "type": "Consumer<Player>"}], "returns": "void", "default": true, "static": false},
+      {"name": "onEntityDeath", "params": [{"name": "listener", "type": "Consumer<EntityDeath>"}], "returns": "void", "default": false, "static": false},
+      {"name": "onEntityInteract", "params": [{"name": "listener", "type": "Consumer<EntityInteract>"}], "returns": "void", "default": false, "static": false},
+      {"name": "onLeaveArea", "params": [{"name": "name", "type": "String"}, {"name": "dimension", "type": "String"}, {"name": "box", "type": "Box"}, {"name": "listener", "type": "Consumer<Player>"}], "returns": "void", "default": true, "static": false},
+      {"name": "onPlayerDeath", "params": [{"name": "listener", "type": "Consumer<PlayerDeath>"}], "returns": "void", "default": false, "static": false},
+      {"name": "onPlayerJoin", "params": [{"name": "listener", "type": "Consumer<Player>"}], "returns": "void", "default": false, "static": false},
+      {"name": "onPlayerLeave", "params": [{"name": "listener", "type": "Consumer<Player>"}], "returns": "void", "default": false, "static": false},
+      {"name": "onPlayerMove", "params": [{"name": "listener", "type": "Consumer<PlayerMove>"}], "returns": "void", "default": false, "static": false},
+      {"name": "onPlayerRespawn", "params": [{"name": "listener", "type": "Consumer<Player>"}], "returns": "void", "default": false, "static": false},
+      {"name": "onServerEmpty", "params": [{"name": "listener", "type": "Consumer<Server>"}], "returns": "void", "default": false, "static": false},
+      {"name": "onServerStarted", "params": [{"name": "listener", "type": "Consumer<Server>"}], "returns": "void", "default": false, "static": false},
+      {"name": "onServerStopping", "params": [{"name": "listener", "type": "Consumer<Server>"}], "returns": "void", "default": false, "static": false},
+      {"name": "onTick", "params": [{"name": "listener", "type": "Consumer<Server>"}], "returns": "void", "default": false, "static": false},
+      {"name": "onWorldSaved", "params": [{"name": "listener", "type": "Consumer<WorldSaved>"}], "returns": "void", "default": false, "static": false}
+    ]},
+    {"name": "ExplosionEvent", "kind": "interface", "extends": ["Cancellable"], "methods": [
+      {"name": "blocks", "params": [], "returns": "List<BlockPos>", "default": false, "static": false},
+      {"name": "center", "params": [], "returns": "Location", "default": false, "static": false},
+      {"name": "dimension", "params": [], "returns": "String", "default": false, "static": false},
+      {"name": "radius", "params": [], "returns": "float", "default": false, "static": false},
+      {"name": "source", "params": [], "returns": "Optional<EntityHandle>", "default": false, "static": false}
+    ]},
+    {"name": "FireSpreadEvent", "kind": "interface", "extends": ["Cancellable"], "methods": [
+      {"name": "blockId", "params": [], "returns": "String", "default": false, "static": false},
+      {"name": "dimension", "params": [], "returns": "String", "default": false, "static": false},
+      {"name": "from", "params": [], "returns": "Optional<BlockPos>", "default": false, "static": false},
+      {"name": "kind", "params": [], "returns": "String", "default": false, "static": false},
+      {"name": "pos", "params": [], "returns": "BlockPos", "default": false, "static": false}
+    ]},
+    {"name": "HudCanvas", "kind": "interface", "methods": [
+      {"name": "anchorX", "params": [{"name": "a", "type": "Anchor"}, {"name": "offsetX", "type": "int"}, {"name": "contentWidth", "type": "int"}], "returns": "int", "default": true, "static": false},
+      {"name": "anchorY", "params": [{"name": "a", "type": "Anchor"}, {"name": "offsetY", "type": "int"}, {"name": "contentHeight", "type": "int"}], "returns": "int", "default": true, "static": false},
+      {"name": "anchoredLabel", "params": [{"name": "text", "type": "String"}, {"name": "a", "type": "Anchor"}, {"name": "offsetX", "type": "int"}, {"name": "offsetY", "type": "int"}, {"name": "color", "type": "int"}, {"name": "shadow", "type": "boolean"}, {"name": "scale", "type": "float"}, {"name": "background", "type": "int"}, {"name": "padding", "type": "int"}], "returns": "void", "default": true, "static": false},
+      {"name": "anchoredText", "params": [{"name": "text", "type": "String"}, {"name": "a", "type": "Anchor"}, {"name": "offsetX", "type": "int"}, {"name": "offsetY", "type": "int"}, {"name": "color", "type": "int"}, {"name": "shadow", "type": "boolean"}, {"name": "scale", "type": "float"}], "returns": "void", "default": true, "static": false},
+      {"name": "fill", "params": [{"name": "x", "type": "int"}, {"name": "y", "type": "int"}, {"name": "width", "type": "int"}, {"name": "height", "type": "int"}, {"name": "color", "type": "int"}], "returns": "void", "default": false, "static": false},
+      {"name": "height", "params": [], "returns": "int", "default": false, "static": false},
+      {"name": "image", "params": [{"name": "slot", "type": "int"}, {"name": "argb", "type": "int[]"}, {"name": "width", "type": "int"}, {"name": "height", "type": "int"}, {"name": "x", "type": "int"}, {"name": "y", "type": "int"}, {"name": "scale", "type": "int"}], "returns": "void", "default": true, "static": false},
+      {"name": "image", "params": [{"name": "argb", "type": "int[]"}, {"name": "width", "type": "int"}, {"name": "height", "type": "int"}, {"name": "x", "type": "int"}, {"name": "y", "type": "int"}, {"name": "scale", "type": "int"}], "returns": "void", "default": true, "static": false},
+      {"name": "lineHeight", "params": [], "returns": "int", "default": false, "static": false},
+      {"name": "text", "params": [{"name": "text", "type": "String"}, {"name": "x", "type": "int"}, {"name": "y", "type": "int"}, {"name": "color", "type": "int"}], "returns": "void", "default": false, "static": false},
+      {"name": "text", "params": [{"name": "text", "type": "String"}, {"name": "x", "type": "int"}, {"name": "y", "type": "int"}, {"name": "color", "type": "int"}, {"name": "shadow", "type": "boolean"}, {"name": "scale", "type": "float"}], "returns": "void", "default": false, "static": false},
+      {"name": "textWidth", "params": [{"name": "text", "type": "String"}], "returns": "int", "default": false, "static": false},
+      {"name": "width", "params": [], "returns": "int", "default": false, "static": false}
+    ]},
+    {"name": "ItemHandle", "kind": "interface", "methods": [
+      {"name": "give", "params": [{"name": "player", "type": "Player"}, {"name": "count", "type": "int"}], "returns": "boolean", "default": false, "static": false},
+      {"name": "id", "params": [], "returns": "String", "default": false, "static": false},
+      {"name": "spec", "params": [], "returns": "ItemSpec", "default": false, "static": false}
+    ]},
+    {"name": "ItemSpec", "kind": "record", "components": [{"name": "standIn", "type": "String"}, {"name": "name", "type": "String"}, {"name": "customName", "type": "String"}, {"name": "model", "type": "String"}, {"name": "lore", "type": "List<String>"}, {"name": "maxStack", "type": "int"}, {"name": "food", "type": "Food"}, {"name": "profileTexture", "type": "String"}], "methods": [
+      {"name": "alwaysEdible", "params": [], "returns": "ItemSpec", "default": false, "static": false},
+      {"name": "consumeEffect", "params": [{"name": "effectId", "type": "String"}, {"name": "seconds", "type": "int"}, {"name": "amplifier", "type": "int"}], "returns": "ItemSpec", "default": false, "static": false},
+      {"name": "consumeEffect", "params": [{"name": "effectId", "type": "String"}, {"name": "seconds", "type": "int"}, {"name": "amplifier", "type": "int"}, {"name": "chance", "type": "float"}], "returns": "ItemSpec", "default": false, "static": false},
+      {"name": "customName", "params": [{"name": "text", "type": "String"}], "returns": "ItemSpec", "default": false, "static": false},
+      {"name": "drink", "params": [], "returns": "ItemSpec", "default": false, "static": false},
+      {"name": "eatSeconds", "params": [{"name": "seconds", "type": "float"}], "returns": "ItemSpec", "default": false, "static": false},
+      {"name": "equals", "params": [{"name": "o", "type": "Object"}], "returns": "boolean", "default": false, "static": false},
+      {"name": "food", "params": [{"name": "nutrition", "type": "int"}, {"name": "saturation", "type": "float"}], "returns": "ItemSpec", "default": false, "static": false},
+      {"name": "hashCode", "params": [], "returns": "int", "default": false, "static": false},
+      {"name": "lore", "params": [{"name": "lines", "type": "String[]"}], "returns": "ItemSpec", "default": false, "static": false},
+      {"name": "maxStack", "params": [{"name": "n", "type": "int"}], "returns": "ItemSpec", "default": false, "static": false},
+      {"name": "model", "params": [{"name": "modelId", "type": "String"}], "returns": "ItemSpec", "default": false, "static": false},
+      {"name": "name", "params": [{"name": "text", "type": "String"}], "returns": "ItemSpec", "default": false, "static": false},
+      {"name": "profileTexture", "params": [{"name": "base64", "type": "String"}], "returns": "ItemSpec", "default": false, "static": false},
+      {"name": "stand", "params": [{"name": "vanillaItemId", "type": "String"}], "returns": "ItemSpec", "default": false, "static": true},
+      {"name": "toString", "params": [], "returns": "String", "default": false, "static": false},
+      {"name": "useRemainder", "params": [{"name": "vanillaItemId", "type": "String"}], "returns": "ItemSpec", "default": false, "static": false}
+    ]},
+    {"name": "ItemUseEvent", "kind": "interface", "extends": ["Cancellable"], "methods": [
+      {"name": "hand", "params": [], "returns": "String", "default": false, "static": false},
+      {"name": "item", "params": [], "returns": "ItemView", "default": false, "static": false},
+      {"name": "player", "params": [], "returns": "Player", "default": false, "static": false}
+    ]},
+    {"name": "ItemView", "kind": "record", "components": [{"name": "id", "type": "String"}, {"name": "count", "type": "int"}, {"name": "arborId", "type": "Optional<String>"}], "methods": [
+      {"name": "equals", "params": [{"name": "o", "type": "Object"}], "returns": "boolean", "default": false, "static": false},
+      {"name": "hashCode", "params": [], "returns": "int", "default": false, "static": false},
+      {"name": "isEmpty", "params": [], "returns": "boolean", "default": false, "static": false},
+      {"name": "toString", "params": [], "returns": "String", "default": false, "static": false}
+    ]},
+    {"name": "KeyBinding", "kind": "interface", "methods": [
+      {"name": "id", "params": [], "returns": "String", "default": false, "static": false},
+      {"name": "isDown", "params": [], "returns": "boolean", "default": false, "static": false}
+    ]},
+    {"name": "ListItem", "kind": "record", "components": [{"name": "id", "type": "String"}, {"name": "text", "type": "String"}], "methods": [
+      {"name": "equals", "params": [{"name": "o", "type": "Object"}], "returns": "boolean", "default": false, "static": false},
+      {"name": "hashCode", "params": [], "returns": "int", "default": false, "static": false},
+      {"name": "toString", "params": [], "returns": "String", "default": false, "static": false}
+    ]},
+    {"name": "LiveImage", "kind": "interface", "extends": ["AutoCloseable"], "methods": [
+      {"name": "close", "params": [], "returns": "void", "default": false, "static": false},
+      {"name": "height", "params": [], "returns": "int", "default": false, "static": false},
+      {"name": "textureId", "params": [], "returns": "String", "default": false, "static": false},
+      {"name": "update", "params": [{"name": "rgba", "type": "byte[]"}], "returns": "boolean", "default": false, "static": false},
+      {"name": "width", "params": [], "returns": "int", "default": false, "static": false}
+    ]},
+    {"name": "LiveImageLimits", "kind": "class", "methods": [
+      {"name": "check", "params": [{"name": "name", "type": "String"}, {"name": "width", "type": "int"}, {"name": "height", "type": "int"}, {"name": "open", "type": "int"}], "returns": "void", "default": false, "static": true},
+      {"name": "checkPixels", "params": [{"name": "width", "type": "int"}, {"name": "height", "type": "int"}, {"name": "byteCount", "type": "int"}], "returns": "void", "default": false, "static": true}
+    ]},
+    {"name": "Location", "kind": "record", "components": [{"name": "dimension", "type": "String"}, {"name": "x", "type": "double"}, {"name": "y", "type": "double"}, {"name": "z", "type": "double"}, {"name": "yaw", "type": "float"}, {"name": "pitch", "type": "float"}], "methods": [
+      {"name": "blockPos", "params": [], "returns": "BlockPos", "default": false, "static": false},
+      {"name": "chunk", "params": [], "returns": "ChunkPos", "default": false, "static": false},
+      {"name": "equals", "params": [{"name": "o", "type": "Object"}], "returns": "boolean", "default": false, "static": false},
+      {"name": "hashCode", "params": [], "returns": "int", "default": false, "static": false},
+      {"name": "toString", "params": [], "returns": "String", "default": false, "static": false}
+    ]},
+    {"name": "Message", "kind": "record", "components": [{"name": "channel", "type": "String"}, {"name": "data", "type": "byte[]"}], "methods": [
+      {"name": "equals", "params": [{"name": "o", "type": "Object"}], "returns": "boolean", "default": false, "static": false},
+      {"name": "hashCode", "params": [], "returns": "int", "default": false, "static": false},
+      {"name": "text", "params": [], "returns": "String", "default": false, "static": false},
+      {"name": "toString", "params": [], "returns": "String", "default": false, "static": false}
+    ]},
+    {"name": "ModConfig", "kind": "interface", "methods": [
+      {"name": "file", "params": [], "returns": "Path", "default": false, "static": false},
+      {"name": "get", "params": [{"name": "key", "type": "String"}, {"name": "defaultValue", "type": "String"}], "returns": "String", "default": false, "static": false},
+      {"name": "getBoolean", "params": [{"name": "key", "type": "String"}, {"name": "defaultValue", "type": "boolean"}], "returns": "boolean", "default": false, "static": false},
+      {"name": "getInt", "params": [{"name": "key", "type": "String"}, {"name": "defaultValue", "type": "int"}], "returns": "int", "default": false, "static": false}
+    ]},
+    {"name": "ModContext", "kind": "interface", "methods": [
+      {"name": "arborVersion", "params": [], "returns": "String", "default": true, "static": false},
+      {"name": "clientEvents", "params": [], "returns": "ClientEvents", "default": false, "static": false},
+      {"name": "commands", "params": [], "returns": "Commands", "default": false, "static": false},
+      {"name": "config", "params": [], "returns": "ModConfig", "default": false, "static": false},
+      {"name": "content", "params": [], "returns": "Content", "default": false, "static": false},
+      {"name": "data", "params": [{"name": "name", "type": "String"}], "returns": "DataStore", "default": true, "static": false},
+      {"name": "events", "params": [], "returns": "Events", "default": false, "static": false},
+      {"name": "gameVersion", "params": [], "returns": "String", "default": false, "static": false},
+      {"name": "knownPlayers", "params": [], "returns": "Set<UUID>", "default": true, "static": false},
+      {"name": "loadedMods", "params": [], "returns": "List<String>", "default": false, "static": false},
+      {"name": "logger", "params": [], "returns": "ModLogger", "default": false, "static": false},
+      {"name": "modInfo", "params": [{"name": "id", "type": "String"}], "returns": "Optional<ModInfo>", "default": true, "static": false},
+      {"name": "modInfos", "params": [], "returns": "List<ModInfo>", "default": true, "static": false},
+      {"name": "network", "params": [], "returns": "Network", "default": false, "static": false},
+      {"name": "playerData", "params": [{"name": "player", "type": "UUID"}], "returns": "DataStore", "default": false, "static": false},
+      {"name": "resource", "params": [{"name": "path", "type": "String"}], "returns": "byte[]", "default": true, "static": false},
+      {"name": "scheduler", "params": [], "returns": "Scheduler", "default": false, "static": false},
+      {"name": "server", "params": [], "returns": "Server", "default": false, "static": false},
+      {"name": "serverData", "params": [], "returns": "DataStore", "default": false, "static": false},
+      {"name": "services", "params": [], "returns": "Services", "default": true, "static": false},
+      {"name": "side", "params": [], "returns": "Side", "default": false, "static": false}
+    ]},
+    {"name": "ModDependency", "kind": "record", "components": [{"name": "id", "type": "String"}, {"name": "minVersion", "type": "String"}], "methods": [
+      {"name": "equals", "params": [{"name": "o", "type": "Object"}], "returns": "boolean", "default": false, "static": false},
+      {"name": "hashCode", "params": [], "returns": "int", "default": false, "static": false},
+      {"name": "toString", "params": [], "returns": "String", "default": false, "static": false}
+    ]},
+    {"name": "ModInfo", "kind": "record", "components": [{"name": "id", "type": "String"}, {"name": "version", "type": "String"}, {"name": "name", "type": "String"}, {"name": "description", "type": "String"}, {"name": "authors", "type": "List<String>"}, {"name": "requiresArbor", "type": "String"}, {"name": "depends", "type": "List<ModDependency>"}, {"name": "optionalDepends", "type": "List<ModDependency>"}], "methods": [
+      {"name": "equals", "params": [{"name": "o", "type": "Object"}], "returns": "boolean", "default": false, "static": false},
+      {"name": "hashCode", "params": [], "returns": "int", "default": false, "static": false},
+      {"name": "toString", "params": [], "returns": "String", "default": false, "static": false}
+    ]},
+    {"name": "ModLogger", "kind": "interface", "methods": [
+      {"name": "info", "params": [{"name": "message", "type": "String"}], "returns": "void", "default": false, "static": false},
+      {"name": "warn", "params": [{"name": "message", "type": "String"}], "returns": "void", "default": false, "static": false}
+    ]},
+    {"name": "ModScreen", "kind": "class", "methods": [
+      {"name": "builder", "params": [{"name": "title", "type": "String"}], "returns": "Builder", "default": false, "static": true},
+      {"name": "buttons", "params": [], "returns": "List<Button>", "default": false, "static": false},
+      {"name": "fields", "params": [], "returns": "List<Field>", "default": false, "static": false},
+      {"name": "footerButtons", "params": [], "returns": "List<Button>", "default": false, "static": false},
+      {"name": "lines", "params": [], "returns": "List<String>", "default": false, "static": false},
+      {"name": "rows", "params": [], "returns": "List<Row>", "default": false, "static": false},
+      {"name": "title", "params": [], "returns": "String", "default": false, "static": false}
+    ]},
+    {"name": "Network", "kind": "interface", "methods": [
+      {"name": "clearFeaturePolicy", "params": [{"name": "key", "type": "String"}], "returns": "void", "default": true, "static": false},
+      {"name": "hasArbor", "params": [{"name": "player", "type": "Player"}], "returns": "boolean", "default": false, "static": false},
+      {"name": "onMessageFromPlayer", "params": [{"name": "channel", "type": "String"}, {"name": "handler", "type": "BiConsumer<Player, Message>"}], "returns": "void", "default": false, "static": false},
+      {"name": "onMessageFromServer", "params": [{"name": "channel", "type": "String"}, {"name": "handler", "type": "Consumer<Message>"}], "returns": "void", "default": false, "static": false},
+      {"name": "onPlayerReady", "params": [{"name": "listener", "type": "Consumer<Player>"}], "returns": "void", "default": false, "static": false},
+      {"name": "onServerReady", "params": [{"name": "listener", "type": "Consumer<List<String>>"}], "returns": "void", "default": false, "static": false},
+      {"name": "sendToPlayer", "params": [{"name": "player", "type": "Player"}, {"name": "channel", "type": "String"}, {"name": "text", "type": "String"}], "returns": "boolean", "default": true, "static": false},
+      {"name": "sendToPlayer", "params": [{"name": "player", "type": "Player"}, {"name": "channel", "type": "String"}, {"name": "data", "type": "byte[]"}], "returns": "boolean", "default": false, "static": false},
+      {"name": "sendToServer", "params": [{"name": "channel", "type": "String"}, {"name": "text", "type": "String"}], "returns": "boolean", "default": true, "static": false},
+      {"name": "sendToServer", "params": [{"name": "channel", "type": "String"}, {"name": "data", "type": "byte[]"}], "returns": "boolean", "default": false, "static": false},
+      {"name": "serverHasArbor", "params": [], "returns": "boolean", "default": false, "static": false},
+      {"name": "setFeaturePolicy", "params": [{"name": "key", "type": "String"}, {"name": "value", "type": "String"}], "returns": "void", "default": true, "static": false}
+    ]},
+    {"name": "Node", "kind": "record", "components": [{"name": "kind", "type": "Kind"}, {"name": "id", "type": "String"}, {"name": "text", "type": "String"}, {"name": "hint", "type": "String"}, {"name": "columns", "type": "int"}, {"name": "width", "type": "int"}, {"name": "height", "type": "int"}, {"name": "children", "type": "List<Node>"}, {"name": "min", "type": "double"}, {"name": "max", "type": "double"}, {"name": "step", "type": "double"}, {"name": "value", "type": "double"}, {"name": "options", "type": "List<String>"}, {"name": "keys", "type": "List<String>"}, {"name": "selected", "type": "int"}, {"name": "data", "type": "byte[]"}, {"name": "tooltip", "type": "String"}, {"name": "enabledIf", "type": "String"}, {"name": "visibleIf", "type": "String"}, {"name": "painter", "type": "Consumer<UiCanvas>"}], "methods": [
+      {"name": "enabledIf", "params": [{"name": "condition", "type": "String"}], "returns": "Node", "default": false, "static": false},
+      {"name": "equals", "params": [{"name": "o", "type": "Object"}], "returns": "boolean", "default": false, "static": false},
+      {"name": "hasId", "params": [], "returns": "boolean", "default": false, "static": false},
+      {"name": "hashCode", "params": [], "returns": "int", "default": false, "static": false},
+      {"name": "height", "params": [{"name": "pixels", "type": "int"}], "returns": "Node", "default": false, "static": false},
+      {"name": "toString", "params": [], "returns": "String", "default": false, "static": false},
+      {"name": "tooltip", "params": [{"name": "text", "type": "String"}], "returns": "Node", "default": false, "static": false},
+      {"name": "visibleIf", "params": [{"name": "condition", "type": "String"}], "returns": "Node", "default": false, "static": false},
+      {"name": "width", "params": [{"name": "pixels", "type": "int"}], "returns": "Node", "default": false, "static": false}
+    ]},
+    {"name": "PermissionProvider", "kind": "interface", "methods": [
+      {"name": "check", "params": [{"name": "playerId", "type": "UUID"}, {"name": "playerName", "type": "String"}, {"name": "node", "type": "String"}, {"name": "defaultLevel", "type": "int"}], "returns": "Optional<Boolean>", "default": false, "static": false}
+    ]},
+    {"name": "PistonMoveEvent", "kind": "interface", "extends": ["Cancellable"], "methods": [
+      {"name": "destroyed", "params": [], "returns": "List<BlockPos>", "default": false, "static": false},
+      {"name": "dimension", "params": [], "returns": "String", "default": false, "static": false},
+      {"name": "direction", "params": [], "returns": "String", "default": false, "static": false},
+      {"name": "extending", "params": [], "returns": "boolean", "default": false, "static": false},
+      {"name": "moved", "params": [], "returns": "List<BlockPos>", "default": false, "static": false},
+      {"name": "pos", "params": [], "returns": "BlockPos", "default": false, "static": false}
+    ]},
+    {"name": "Player", "kind": "interface", "methods": [
+      {"name": "awardRecipes", "params": [{"name": "recipeIds", "type": "String[]"}], "returns": "int", "default": true, "static": false},
+      {"name": "countArbor", "params": [{"name": "arborId", "type": "String"}], "returns": "int", "default": false, "static": false},
+      {"name": "give", "params": [{"name": "itemId", "type": "String"}, {"name": "count", "type": "int"}], "returns": "void", "default": false, "static": false},
+      {"name": "handle", "params": [], "returns": "Object", "default": false, "static": false},
+      {"name": "hasPermission", "params": [{"name": "node", "type": "String"}], "returns": "boolean", "default": true, "static": false},
+      {"name": "hasPermission", "params": [{"name": "node", "type": "String"}, {"name": "defaultLevel", "type": "int"}], "returns": "boolean", "default": true, "static": false},
+      {"name": "hasPermission", "params": [{"name": "level", "type": "int"}], "returns": "boolean", "default": true, "static": false},
+      {"name": "heldItem", "params": [], "returns": "ItemView", "default": false, "static": false},
+      {"name": "location", "params": [], "returns": "Location", "default": false, "static": false},
+      {"name": "name", "params": [], "returns": "String", "default": false, "static": false},
+      {"name": "openScreen", "params": [{"name": "screen", "type": "UiScreen"}, {"name": "events", "type": "ScreenEvents"}], "returns": "ScreenSession", "default": true, "static": false},
+      {"name": "permissionLevel", "params": [], "returns": "int", "default": false, "static": false},
+      {"name": "sendActionBar", "params": [{"name": "message", "type": "String"}], "returns": "void", "default": false, "static": false},
+      {"name": "sendMessage", "params": [{"name": "message", "type": "String"}], "returns": "void", "default": false, "static": false},
+      {"name": "sendMessage", "params": [{"name": "message", "type": "Text"}], "returns": "void", "default": true, "static": false},
+      {"name": "sendTitle", "params": [{"name": "title", "type": "String"}, {"name": "subtitle", "type": "String"}], "returns": "void", "default": false, "static": false},
+      {"name": "shrinkHeld", "params": [{"name": "count", "type": "int"}], "returns": "int", "default": false, "static": false},
+      {"name": "sidebar", "params": [], "returns": "Sidebar", "default": false, "static": false},
+      {"name": "take", "params": [{"name": "itemId", "type": "String"}, {"name": "count", "type": "int"}], "returns": "int", "default": false, "static": false},
+      {"name": "takeArbor", "params": [{"name": "arborId", "type": "String"}, {"name": "count", "type": "int"}], "returns": "int", "default": false, "static": false},
+      {"name": "teleport", "params": [{"name": "to", "type": "Location"}], "returns": "boolean", "default": false, "static": false},
+      {"name": "uuid", "params": [], "returns": "UUID", "default": false, "static": false}
+    ]},
+    {"name": "PlayerDeath", "kind": "record", "components": [{"name": "player", "type": "Player"}, {"name": "message", "type": "String"}, {"name": "damageType", "type": "String"}, {"name": "killer", "type": "Optional<Player>"}], "methods": [
+      {"name": "equals", "params": [{"name": "o", "type": "Object"}], "returns": "boolean", "default": false, "static": false},
+      {"name": "hashCode", "params": [], "returns": "int", "default": false, "static": false},
+      {"name": "toString", "params": [], "returns": "String", "default": false, "static": false}
+    ]},
+    {"name": "PlayerMove", "kind": "record", "components": [{"name": "player", "type": "Player"}, {"name": "from", "type": "Optional<Location>"}, {"name": "to", "type": "Location"}], "methods": [
+      {"name": "equals", "params": [{"name": "o", "type": "Object"}], "returns": "boolean", "default": false, "static": false},
+      {"name": "hashCode", "params": [], "returns": "int", "default": false, "static": false},
+      {"name": "toString", "params": [], "returns": "String", "default": false, "static": false}
+    ]},
+    {"name": "RecipeSpec", "kind": "record", "components": [{"name": "shaped", "type": "boolean"}, {"name": "result", "type": "String"}, {"name": "count", "type": "int"}, {"name": "pattern", "type": "List<String>"}, {"name": "key", "type": "Map<Character, String>"}, {"name": "ingredients", "type": "List<String>"}], "methods": [
+      {"name": "checked", "params": [], "returns": "RecipeSpec", "default": false, "static": false},
+      {"name": "equals", "params": [{"name": "o", "type": "Object"}], "returns": "boolean", "default": false, "static": false},
+      {"name": "hashCode", "params": [], "returns": "int", "default": false, "static": false},
+      {"name": "key", "params": [{"name": "symbol", "type": "char"}, {"name": "ingredient", "type": "String"}], "returns": "RecipeSpec", "default": false, "static": false},
+      {"name": "shaped", "params": [{"name": "result", "type": "String"}, {"name": "count", "type": "int"}, {"name": "rows", "type": "String[]"}], "returns": "RecipeSpec", "default": false, "static": true},
+      {"name": "shapeless", "params": [{"name": "result", "type": "String"}, {"name": "count", "type": "int"}, {"name": "ingredients", "type": "String[]"}], "returns": "RecipeSpec", "default": false, "static": true},
+      {"name": "toString", "params": [], "returns": "String", "default": false, "static": false}
+    ]},
+    {"name": "Scheduler", "kind": "interface", "methods": [
+      {"name": "runEvery", "params": [{"name": "periodTicks", "type": "long"}, {"name": "task", "type": "Runnable"}], "returns": "Task", "default": false, "static": false},
+      {"name": "runLater", "params": [{"name": "delayTicks", "type": "long"}, {"name": "task", "type": "Runnable"}], "returns": "Task", "default": false, "static": false}
+    ]},
+    {"name": "ScreenBuildContext", "kind": "interface", "methods": [
+      {"name": "addButton", "params": [{"name": "label", "type": "String"}, {"name": "corner", "type": "Corner"}, {"name": "width", "type": "int"}, {"name": "onClick", "type": "Consumer<Client>"}], "returns": "boolean", "default": false, "static": false},
+      {"name": "height", "params": [], "returns": "int", "default": false, "static": false},
+      {"name": "kind", "params": [], "returns": "ScreenKind", "default": false, "static": false},
+      {"name": "width", "params": [], "returns": "int", "default": false, "static": false}
+    ]},
+    {"name": "ScreenEvents", "kind": "interface", "methods": [
+      {"name": "onChange", "params": [{"name": "screen", "type": "ScreenSession"}, {"name": "fieldId", "type": "String"}, {"name": "value", "type": "String"}], "returns": "void", "default": true, "static": false},
+      {"name": "onClick", "params": [{"name": "screen", "type": "ScreenSession"}, {"name": "buttonId", "type": "String"}], "returns": "void", "default": true, "static": false},
+      {"name": "onClose", "params": [{"name": "screen", "type": "ScreenSession"}], "returns": "void", "default": true, "static": false},
+      {"name": "onSubmit", "params": [{"name": "screen", "type": "ScreenSession"}, {"name": "buttonId", "type": "String"}, {"name": "fields", "type": "Map<String, String>"}], "returns": "void", "default": true, "static": false}
+    ]},
+    {"name": "ScreenKind", "kind": "enum", "constants": ["TITLE", "PAUSE", "OPTIONS"], "methods": [
+      {"name": "valueOf", "params": [{"name": "name", "type": "String"}], "returns": "ScreenKind", "default": false, "static": true},
+      {"name": "values", "params": [], "returns": "ScreenKind[]", "default": false, "static": true}
+    ]},
+    {"name": "ScreenSession", "kind": "interface", "methods": [
+      {"name": "close", "params": [], "returns": "void", "default": false, "static": false},
+      {"name": "isOpen", "params": [], "returns": "boolean", "default": true, "static": false},
+      {"name": "player", "params": [], "returns": "Player", "default": false, "static": false},
+      {"name": "replace", "params": [{"name": "screen", "type": "UiScreen"}], "returns": "boolean", "default": false, "static": false},
+      {"name": "setText", "params": [{"name": "fieldId", "type": "String"}, {"name": "text", "type": "String"}], "returns": "boolean", "default": false, "static": false},
+      {"name": "status", "params": [], "returns": "Status", "default": false, "static": false}
+    ]},
+    {"name": "Server", "kind": "interface", "methods": [
+      {"name": "blockAt", "params": [{"name": "location", "type": "Location"}], "returns": "Optional<String>", "default": false, "static": false},
+      {"name": "bossBar", "params": [{"name": "id", "type": "String"}], "returns": "BossBar", "default": false, "static": false},
+      {"name": "broadcast", "params": [{"name": "message", "type": "String"}], "returns": "void", "default": false, "static": false},
+      {"name": "broadcast", "params": [{"name": "message", "type": "Text"}], "returns": "void", "default": true, "static": false},
+      {"name": "entitiesNear", "params": [{"name": "center", "type": "Location"}, {"name": "radius", "type": "double"}], "returns": "List<EntityHandle>", "default": true, "static": false},
+      {"name": "entity", "params": [{"name": "uuid", "type": "UUID"}], "returns": "Optional<EntityHandle>", "default": true, "static": false},
+      {"name": "handle", "params": [], "returns": "Object", "default": false, "static": false},
+      {"name": "player", "params": [{"name": "name", "type": "String"}], "returns": "Optional<Player>", "default": false, "static": false},
+      {"name": "player", "params": [{"name": "uuid", "type": "UUID"}], "returns": "Optional<Player>", "default": false, "static": false},
+      {"name": "playerId", "params": [{"name": "name", "type": "String"}], "returns": "Optional<UUID>", "default": false, "static": false},
+      {"name": "players", "params": [], "returns": "List<Player>", "default": false, "static": false},
+      {"name": "playersOnline", "params": [], "returns": "int", "default": true, "static": false},
+      {"name": "sidebar", "params": [], "returns": "Sidebar", "default": false, "static": false},
+      {"name": "spawn", "params": [{"name": "entityTypeId", "type": "String"}, {"name": "at", "type": "Location"}], "returns": "Optional<EntityHandle>", "default": true, "static": false},
+      {"name": "stats", "params": [], "returns": "ServerStats", "default": false, "static": false},
+      {"name": "tickCount", "params": [], "returns": "long", "default": false, "static": false}
+    ]},
+    {"name": "ServerStats", "kind": "record", "components": [{"name": "tps", "type": "double"}, {"name": "mspt", "type": "double"}, {"name": "playersOnline", "type": "int"}, {"name": "playersMax", "type": "int"}, {"name": "uptimeSeconds", "type": "long"}], "methods": [
+      {"name": "equals", "params": [{"name": "o", "type": "Object"}], "returns": "boolean", "default": false, "static": false},
+      {"name": "hashCode", "params": [], "returns": "int", "default": false, "static": false},
+      {"name": "toString", "params": [], "returns": "String", "default": false, "static": false}
+    ]},
+    {"name": "Services", "kind": "interface", "methods": [
+      {"name": "lookup", "params": [{"name": "api", "type": "Class<T>"}], "returns": "Optional<T>", "default": false, "static": false},
+      {"name": "provide", "params": [{"name": "api", "type": "Class<T>"}, {"name": "impl", "type": "T"}], "returns": "void", "default": false, "static": false}
+    ]},
+    {"name": "Side", "kind": "enum", "constants": ["SERVER", "CLIENT"], "methods": [
+      {"name": "valueOf", "params": [{"name": "name", "type": "String"}], "returns": "Side", "default": false, "static": true},
+      {"name": "values", "params": [], "returns": "Side[]", "default": false, "static": true}
+    ]},
+    {"name": "Sidebar", "kind": "interface", "methods": [
+      {"name": "clear", "params": [], "returns": "void", "default": false, "static": false},
+      {"name": "lines", "params": [{"name": "lines", "type": "List<String>"}], "returns": "Sidebar", "default": false, "static": false},
+      {"name": "lines", "params": [{"name": "lines", "type": "String[]"}], "returns": "Sidebar", "default": true, "static": false},
+      {"name": "title", "params": [{"name": "title", "type": "String"}], "returns": "Sidebar", "default": false, "static": false}
+    ]},
+    {"name": "Tab", "kind": "record", "components": [{"name": "id", "type": "String"}, {"name": "title", "type": "String"}, {"name": "content", "type": "Node"}], "methods": [
+      {"name": "equals", "params": [{"name": "o", "type": "Object"}], "returns": "boolean", "default": false, "static": false},
+      {"name": "hashCode", "params": [], "returns": "int", "default": false, "static": false},
+      {"name": "toString", "params": [], "returns": "String", "default": false, "static": false}
+    ]},
+    {"name": "Text", "kind": "class", "methods": [
+      {"name": "append", "params": [{"name": "next", "type": "String"}], "returns": "Text", "default": false, "static": false},
+      {"name": "append", "params": [{"name": "next", "type": "Text"}], "returns": "Text", "default": false, "static": false},
+      {"name": "bold", "params": [], "returns": "Text", "default": false, "static": false},
+      {"name": "bold", "params": [{"name": "on", "type": "boolean"}], "returns": "Text", "default": false, "static": false},
+      {"name": "click", "params": [], "returns": "Click", "default": false, "static": false},
+      {"name": "clickValue", "params": [], "returns": "String", "default": false, "static": false},
+      {"name": "color", "params": [], "returns": "String", "default": false, "static": false},
+      {"name": "color", "params": [{"name": "color", "type": "String"}], "returns": "Text", "default": false, "static": false},
+      {"name": "extra", "params": [], "returns": "List<Text>", "default": false, "static": false},
+      {"name": "hover", "params": [], "returns": "Text", "default": false, "static": false},
+      {"name": "hover", "params": [{"name": "hover", "type": "String"}], "returns": "Text", "default": false, "static": false},
+      {"name": "hover", "params": [{"name": "hover", "type": "Text"}], "returns": "Text", "default": false, "static": false},
+      {"name": "isBold", "params": [], "returns": "Boolean", "default": false, "static": false},
+      {"name": "isItalic", "params": [], "returns": "Boolean", "default": false, "static": false},
+      {"name": "isUnderline", "params": [], "returns": "Boolean", "default": false, "static": false},
+      {"name": "italic", "params": [], "returns": "Text", "default": false, "static": false},
+      {"name": "italic", "params": [{"name": "on", "type": "boolean"}], "returns": "Text", "default": false, "static": false},
+      {"name": "literal", "params": [{"name": "text", "type": "String"}], "returns": "Text", "default": false, "static": true},
+      {"name": "openUrl", "params": [{"name": "url", "type": "String"}], "returns": "Text", "default": false, "static": false},
+      {"name": "plain", "params": [], "returns": "String", "default": false, "static": false},
+      {"name": "runCommand", "params": [{"name": "command", "type": "String"}], "returns": "Text", "default": false, "static": false},
+      {"name": "suggestCommand", "params": [{"name": "command", "type": "String"}], "returns": "Text", "default": false, "static": false},
+      {"name": "text", "params": [], "returns": "String", "default": false, "static": false},
+      {"name": "toString", "params": [], "returns": "String", "default": false, "static": false},
+      {"name": "underline", "params": [], "returns": "Text", "default": false, "static": false},
+      {"name": "underline", "params": [{"name": "on", "type": "boolean"}], "returns": "Text", "default": false, "static": false}
+    ]},
+    {"name": "Ui", "kind": "class", "methods": [
+      {"name": "button", "params": [{"name": "id", "type": "String"}, {"name": "label", "type": "String"}], "returns": "Node", "default": false, "static": true},
+      {"name": "canvas", "params": [{"name": "width", "type": "int"}, {"name": "height", "type": "int"}, {"name": "painter", "type": "Consumer<UiCanvas>"}], "returns": "Node", "default": false, "static": true},
+      {"name": "column", "params": [{"name": "children", "type": "Node[]"}], "returns": "Node", "default": false, "static": true},
+      {"name": "cycle", "params": [{"name": "id", "type": "String"}, {"name": "label", "type": "String"}, {"name": "options", "type": "List<String>"}, {"name": "initial", "type": "int"}], "returns": "Node", "default": false, "static": true},
+      {"name": "frame", "params": [{"name": "child", "type": "Node"}], "returns": "Node", "default": false, "static": true},
+      {"name": "grid", "params": [{"name": "columns", "type": "int"}, {"name": "children", "type": "Node[]"}], "returns": "Node", "default": false, "static": true},
+      {"name": "image", "params": [{"name": "context", "type": "ModContext"}, {"name": "path", "type": "String"}, {"name": "width", "type": "int"}, {"name": "height", "type": "int"}], "returns": "Node", "default": false, "static": true},
+      {"name": "image", "params": [{"name": "textureId", "type": "String"}, {"name": "width", "type": "int"}, {"name": "height", "type": "int"}], "returns": "Node", "default": false, "static": true},
+      {"name": "itemIcon", "params": [{"name": "itemId", "type": "String"}, {"name": "count", "type": "int"}], "returns": "Node", "default": false, "static": true},
+      {"name": "label", "params": [{"name": "text", "type": "String"}], "returns": "Node", "default": false, "static": true},
+      {"name": "list", "params": [{"name": "id", "type": "String"}, {"name": "items", "type": "List<ListItem>"}, {"name": "selected", "type": "int"}], "returns": "Node", "default": false, "static": true},
+      {"name": "row", "params": [{"name": "children", "type": "Node[]"}], "returns": "Node", "default": false, "static": true},
+      {"name": "slider", "params": [{"name": "id", "type": "String"}, {"name": "label", "type": "String"}, {"name": "min", "type": "double"}, {"name": "max", "type": "double"}, {"name": "step", "type": "double"}, {"name": "initial", "type": "double"}], "returns": "Node", "default": false, "static": true},
+      {"name": "spacer", "params": [{"name": "width", "type": "int"}, {"name": "height", "type": "int"}], "returns": "Node", "default": false, "static": true},
+      {"name": "tabs", "params": [{"name": "id", "type": "String"}, {"name": "tabs", "type": "Tab[]"}], "returns": "Node", "default": false, "static": true},
+      {"name": "textField", "params": [{"name": "id", "type": "String"}, {"name": "hint", "type": "String"}, {"name": "initial", "type": "String"}], "returns": "Node", "default": false, "static": true},
+      {"name": "toggle", "params": [{"name": "id", "type": "String"}, {"name": "label", "type": "String"}, {"name": "initial", "type": "boolean"}], "returns": "Node", "default": false, "static": true}
+    ]},
+    {"name": "UiCanvas", "kind": "interface", "methods": [
+      {"name": "fill", "params": [{"name": "x", "type": "int"}, {"name": "y", "type": "int"}, {"name": "width", "type": "int"}, {"name": "height", "type": "int"}, {"name": "color", "type": "int"}], "returns": "void", "default": false, "static": false},
+      {"name": "fillGradient", "params": [{"name": "x", "type": "int"}, {"name": "y", "type": "int"}, {"name": "width", "type": "int"}, {"name": "height", "type": "int"}, {"name": "topColor", "type": "int"}, {"name": "bottomColor", "type": "int"}], "returns": "void", "default": false, "static": false},
+      {"name": "height", "params": [], "returns": "int", "default": false, "static": false},
+      {"name": "item", "params": [{"name": "itemId", "type": "String"}, {"name": "x", "type": "int"}, {"name": "y", "type": "int"}], "returns": "void", "default": false, "static": false},
+      {"name": "item", "params": [{"name": "itemId", "type": "String"}, {"name": "x", "type": "int"}, {"name": "y", "type": "int"}, {"name": "scale", "type": "float"}], "returns": "void", "default": true, "static": false},
+      {"name": "lineHeight", "params": [], "returns": "int", "default": false, "static": false},
+      {"name": "liveImage", "params": [{"name": "image", "type": "LiveImage"}, {"name": "x", "type": "int"}, {"name": "y", "type": "int"}, {"name": "width", "type": "int"}, {"name": "height", "type": "int"}], "returns": "void", "default": true, "static": false},
+      {"name": "outline", "params": [{"name": "x", "type": "int"}, {"name": "y", "type": "int"}, {"name": "width", "type": "int"}, {"name": "height", "type": "int"}, {"name": "color", "type": "int"}], "returns": "void", "default": false, "static": false},
+      {"name": "player", "params": [{"name": "x", "type": "int"}, {"name": "y", "type": "int"}, {"name": "width", "type": "int"}, {"name": "height", "type": "int"}, {"name": "scale", "type": "int"}, {"name": "lookX", "type": "float"}, {"name": "lookY", "type": "float"}], "returns": "void", "default": true, "static": false},
+      {"name": "pop", "params": [], "returns": "void", "default": true, "static": false},
+      {"name": "popClip", "params": [], "returns": "void", "default": true, "static": false},
+      {"name": "push", "params": [], "returns": "void", "default": true, "static": false},
+      {"name": "pushClip", "params": [{"name": "x", "type": "int"}, {"name": "y", "type": "int"}, {"name": "width", "type": "int"}, {"name": "height", "type": "int"}], "returns": "void", "default": true, "static": false},
+      {"name": "rotate", "params": [{"name": "degrees", "type": "float"}], "returns": "void", "default": true, "static": false},
+      {"name": "scale", "params": [{"name": "sx", "type": "float"}, {"name": "sy", "type": "float"}], "returns": "void", "default": true, "static": false},
+      {"name": "text", "params": [{"name": "text", "type": "String"}, {"name": "x", "type": "int"}, {"name": "y", "type": "int"}, {"name": "color", "type": "int"}], "returns": "void", "default": true, "static": false},
+      {"name": "text", "params": [{"name": "text", "type": "String"}, {"name": "x", "type": "int"}, {"name": "y", "type": "int"}, {"name": "color", "type": "int"}, {"name": "shadow", "type": "boolean"}, {"name": "scale", "type": "float"}], "returns": "void", "default": false, "static": false},
+      {"name": "textWidth", "params": [{"name": "text", "type": "String"}], "returns": "int", "default": false, "static": false},
+      {"name": "textWrapped", "params": [{"name": "text", "type": "String"}, {"name": "x", "type": "int"}, {"name": "y", "type": "int"}, {"name": "maxWidth", "type": "int"}, {"name": "color", "type": "int"}, {"name": "shadow", "type": "boolean"}], "returns": "int", "default": true, "static": false},
+      {"name": "texture", "params": [{"name": "id", "type": "String"}, {"name": "x", "type": "int"}, {"name": "y", "type": "int"}, {"name": "width", "type": "int"}, {"name": "height", "type": "int"}, {"name": "u", "type": "float"}, {"name": "v", "type": "float"}], "returns": "void", "default": true, "static": false},
+      {"name": "texture", "params": [{"name": "id", "type": "String"}, {"name": "x", "type": "int"}, {"name": "y", "type": "int"}, {"name": "width", "type": "int"}, {"name": "height", "type": "int"}, {"name": "u", "type": "float"}, {"name": "v", "type": "float"}, {"name": "regionWidth", "type": "int"}, {"name": "regionHeight", "type": "int"}, {"name": "textureWidth", "type": "int"}, {"name": "textureHeight", "type": "int"}], "returns": "void", "default": false, "static": false},
+      {"name": "translate", "params": [{"name": "dx", "type": "float"}, {"name": "dy", "type": "float"}], "returns": "void", "default": true, "static": false},
+      {"name": "width", "params": [], "returns": "int", "default": false, "static": false},
+      {"name": "wrap", "params": [{"name": "text", "type": "String"}, {"name": "maxWidth", "type": "int"}], "returns": "List<String>", "default": true, "static": false}
+    ]},
+    {"name": "UiHandle", "kind": "interface", "methods": [
+      {"name": "close", "params": [], "returns": "void", "default": false, "static": false},
+      {"name": "replaceRoot", "params": [{"name": "root", "type": "Node"}], "returns": "void", "default": false, "static": false},
+      {"name": "state", "params": [], "returns": "UiState", "default": false, "static": false}
+    ]},
+    {"name": "UiLimits", "kind": "class"},
+    {"name": "UiScreen", "kind": "class", "methods": [
+      {"name": "builder", "params": [{"name": "title", "type": "String"}], "returns": "Builder", "default": false, "static": true},
+      {"name": "changeHandler", "params": [{"name": "id", "type": "String"}], "returns": "BiConsumer<Client, UiState>", "default": false, "static": false},
+      {"name": "checkConditionSyntax", "params": [{"name": "condition", "type": "String"}], "returns": "void", "default": false, "static": true},
+      {"name": "clickHandler", "params": [{"name": "id", "type": "String"}], "returns": "BiConsumer<Client, UiState>", "default": false, "static": false},
+      {"name": "root", "params": [], "returns": "Node", "default": false, "static": false},
+      {"name": "title", "params": [], "returns": "String", "default": false, "static": false},
+      {"name": "validate", "params": [{"name": "root", "type": "Node"}], "returns": "Map<String, Kind>", "default": false, "static": true}
+    ]},
+    {"name": "UiState", "kind": "interface", "methods": [
+      {"name": "flag", "params": [{"name": "id", "type": "String"}], "returns": "boolean", "default": true, "static": false},
+      {"name": "index", "params": [{"name": "id", "type": "String"}], "returns": "int", "default": true, "static": false},
+      {"name": "number", "params": [{"name": "id", "type": "String"}], "returns": "double", "default": true, "static": false},
+      {"name": "set", "params": [{"name": "id", "type": "String"}, {"name": "value", "type": "String"}], "returns": "void", "default": false, "static": false},
+      {"name": "setFlag", "params": [{"name": "id", "type": "String"}, {"name": "value", "type": "boolean"}], "returns": "void", "default": true, "static": false},
+      {"name": "setIndex", "params": [{"name": "id", "type": "String"}, {"name": "index", "type": "int"}], "returns": "void", "default": true, "static": false},
+      {"name": "setNumber", "params": [{"name": "id", "type": "String"}, {"name": "value", "type": "double"}], "returns": "void", "default": true, "static": false},
+      {"name": "snapshot", "params": [], "returns": "Map<String, String>", "default": false, "static": false},
+      {"name": "text", "params": [{"name": "id", "type": "String"}], "returns": "String", "default": false, "static": false}
+    ]},
+    {"name": "WorldSaved", "kind": "record", "components": [{"name": "shutdown", "type": "boolean"}], "methods": [
+      {"name": "equals", "params": [{"name": "o", "type": "Object"}], "returns": "boolean", "default": false, "static": false},
+      {"name": "hashCode", "params": [], "returns": "int", "default": false, "static": false},
+      {"name": "toString", "params": [], "returns": "String", "default": false, "static": false}
+    ]}
+  ]
+}

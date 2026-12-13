@@ -80,6 +80,21 @@ trap 'rm -rf "$WORK" "$REG"' EXIT
 if grep -qs '^eula=true' "$EULA_FILE"; then cp "$EULA_FILE" "$REG/eula.txt"; fi
 ARBOR_SERVER_DIR="$REG" scripts/run-test-registry.sh
 
+step "WebAssembly host (polyglot P1): AssemblyScript demo answers a command and cancels TNT in its protected box"
+WASM="$(mktemp -d "${TMPDIR:-/tmp}/arbor-wasm.XXXXXX")"
+trap 'rm -rf "$WORK" "$REG" "$WASM"' EXIT
+if grep -qs '^eula=true' "$EULA_FILE"; then cp "$EULA_FILE" "$WASM/eula.txt"; fi
+ARBOR_SERVER_DIR="$WASM" scripts/run-test-wasm.sh
+if command -v npm >/dev/null 2>&1; then
+  step "AssemblyScript demo rebuilds to the checked-in wasm (npm present)"
+  ASB="$(mktemp -d "${TMPDIR:-/tmp}/arbor-asb.XXXXXX")"
+  cp -r examples/wasm-assemblyscript/. "$ASB/"
+  rm -rf "$ASB/node_modules"
+  (cd "$ASB" && npm ci --silent && npm run build --silent)
+  cmp "$ASB/wasm-demo.wasm" examples/wasm-assemblyscript/wasm-demo.wasm || { echo "checked-in wasm-demo.wasm is stale: cd examples/wasm-assemblyscript && npm run build" >&2; exit 1; }
+  rm -rf "$ASB"
+fi
+
 if [ "${ARBOR_SKIP_CLIENT:-}" != 1 ] && ls "$DL"/client/libs/*natives-linux*.jar >/dev/null 2>&1 && [ -d "$DL/assets/indexes" ]; then
   step "real $VERSION client on a virtual display, joined to a fresh test server"
   # Keys, chat, action bar, mod screens, rebinding, Mods screen, HUD anchors, join/leave, driven with xdotool (ARBOR_CLIENT_STEPS= to skip).
