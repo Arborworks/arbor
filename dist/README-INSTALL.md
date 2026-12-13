@@ -60,6 +60,11 @@ normal launcher and Microsoft login, and your other installations and worlds are
    Arbor update moves things) the app asks you to close the launcher and click again. Before the first
    change it saves `launcher_profiles.json.before-arbor` next to the launcher's file, and
    `launcher_profiles.json.arbor-backup` before every later one.
+4. Before the app's first run, open the Minecraft Launcher once and sign in: the app needs the
+   launcher's `launcher_profiles.json` to exist. The first **Play** downloads Minecraft 26.3 and its
+   Java runtime, so it needs internet and takes a few minutes.
+5. Because the game folder is fresh, the first start shows Minecraft's **Welcome / Narrator** screen;
+   press **Continue**. The title screen then has a **Mods (n)** button: that is Arbor running.
 
 **Remove it:** close the launcher, then run
 `powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Arbor\arbor-app.ps1" -Uninstall`. It deletes the
@@ -97,9 +102,11 @@ Do this once. It makes a separate installation, so your normal Minecraft is not 
      own. Only if you ticked it earlier, point it at a Java 25 `javaw.exe`.
    - **JVM arguments:** *More options*; **add** the line from step 2 at the end of the existing
      text, separated by one space (do not delete the other arguments).
-4. **Create**, then **Play** that installation. Look for Arbor in `logs\latest.log` of the game
-   directory: `[arbor] arbor agent starting` and `arbor: N mod(s) loaded`. In game, the title screen
-   and the pause menu have a **Mods** button.
+4. **Create**, then **Play** that installation. In game, the title screen and the pause menu have a
+   **Mods** button. In `logs\latest.log` of the game directory Arbor's lines start with
+   `[arbor] hooked` (for example `[arbor] hooked title_screen`). The `arbor agent starting` and
+   `N mod(s) loaded` lines go to the game's standard output, which the launcher only shows if its
+   *Open output log when the game starts* setting is on.
 
 **Remove Arbor again:** in the launcher's Installations list, delete the `Minecraft 26.3 + Arbor`
 installation (or just delete the `-javaagent:...` text from its JVM arguments). That returns the

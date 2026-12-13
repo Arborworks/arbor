@@ -145,26 +145,29 @@ expect 'duration: 600, [^}]*id: "?minecraft:speed' pie.line "the pie's 30-second
   # components, exactly as /ruby gives them.
   echo "forceload add 0 0" >&3
   echo "setblock 0 100 0 minecraft:crafter[orientation=up_north]" >&3
+  # The crafter faces up into a chest, so the crafted stack lands in a container the test can read, instead of a
+  # dropped item entity that can fall or drift out of range on a loaded machine.
+  echo "setblock 0 101 0 minecraft:chest" >&3
   echo "item replace block 0 100 0 container.0 with minecraft:emerald" >&3
   echo "item replace block 0 100 0 container.1 with minecraft:redstone" >&3
   # The crafter fires on a rising edge, and a freshly force-loaded chunk can miss the first pulse, so re-pulse and
-  # ask again until the crafted ruby shows up (one query used to flake with "No entity was found").
-  for _ in $(seq 1 10); do
+  # ask again until the crafted ruby shows up in the chest.
+  for _ in $(seq 1 15); do
     echo "setblock 0 99 0 minecraft:air" >&3
     sleep 1
     echo "setblock 0 99 0 minecraft:redstone_block" >&3
     sleep 2
-    echo "data get entity @e[type=minecraft:item,x=0,y=100,z=0,distance=..8,limit=1]" >&3
+    echo "data get block 0 101 0 Items" >&3
     sleep 1
-    grep -qE 'has the following entity data: \{.*hello-arbor:ruby' console.log && break
+    grep -qE 'has the following block data: .*hello-arbor:ruby' console.log && break
   done
-  wait_for 'has the following entity data: {.*hello-arbor:ruby' 10
-  grep -E 'has the following entity data: \{.*hello-arbor:ruby' console.log | tail -1 > crafted.line
+  wait_for 'has the following block data: .*hello-arbor:ruby' 10
+  grep -E 'has the following block data: .*hello-arbor:ruby' console.log | tail -1 > crafted.line
   expect 'id: "minecraft:emerald"' crafted.line "the crafted ruby's stand-in"
   expect '"minecraft:item_name": "Ruby"' crafted.line "the crafted ruby's name"
   expect '"minecraft:lore": \["Made by hello-arbor.", "A virtual item."\]' crafted.line "the crafted ruby's lore"
   expect '"minecraft:max_stack_size": 16' crafted.line "the crafted ruby's max stack size"
-  echo "kill @e[type=minecraft:item,x=0,y=100,z=0,distance=..8]" >&3
+  echo "setblock 0 101 0 minecraft:air" >&3
   echo "proof: 3 recipes in data pack arbor/hello-arbor, decoded by the game and given to ArborBot; a crafter made a ruby with its components"
   # Data mod (D1, examples/data-mod-hello): its join rule, commands, item, recipe and dirt rule, all from JSON.
   wait_for 'rule welcome (player-join) fired for ArborBot' 30
@@ -183,21 +186,22 @@ expect 'duration: 600, [^}]*id: "?minecraft:speed' pie.line "the pie's 30-second
   expect 'recipes of data-hello: 2 in data pack arbor/data-hello' console.log "the data mod's recipe pack"
   echo "setblock 4 100 0 minecraft:crafter[orientation=up_north]" >&3
   echo "item replace block 4 100 0 container.0 with minecraft:amethyst_block" >&3
+  echo "setblock 4 101 0 minecraft:chest" >&3
   echo "item replace block 4 100 0 container.1 with minecraft:gold_ingot" >&3
-  # Same re-pulse-and-ask loop as the ruby crafter above: one pulse can miss a freshly placed crafter.
+  # Same chest and re-pulse-and-ask loop as the ruby crafter above: one pulse can miss a freshly placed crafter.
   for _ in $(seq 1 10); do
     echo "setblock 4 99 0 minecraft:air" >&3
     sleep 1
     echo "setblock 4 99 0 minecraft:redstone_block" >&3
     sleep 2
-    echo "data get entity @e[type=minecraft:item,x=4,y=100,z=0,distance=..8,limit=1]" >&3
+    echo "data get block 4 101 0 Items" >&3
     sleep 1
-    grep -qE 'has the following entity data: \{.*data-hello:gem' console.log && break
+    grep -qE 'has the following block data: .*data-hello:gem' console.log && break
   done
-  wait_for 'has the following entity data: {.*data-hello:gem' 10
-  grep -E 'has the following entity data: \{.*data-hello:gem' console.log | tail -1 > crafted-gem.line
+  wait_for 'has the following block data: .*data-hello:gem' 10
+  grep -E 'has the following block data: .*data-hello:gem' console.log | tail -1 > crafted-gem.line
   expect '"minecraft:item_name": "Data Gem"' crafted-gem.line "the crafted data gem's name"
-  echo "kill @e[type=minecraft:item,x=4,y=100,z=0,distance=..8]" >&3
+  echo "setblock 4 101 0 minecraft:air" >&3
   echo "proof: data mod data-hello: /dhello and /dgem ran, the join and dirt rules fired, the gem has its components, a crafter made it from the shapeless recipe"
   wait_for 'ArborBot places a block at -\?[0-9]*, -61, ' 30
   wait_for 'kept ArborBot from placing a block at -\?[0-9]*, -60, .*(y >= -60)' 30
@@ -551,6 +555,10 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   [ "$open_left" -lt 75 ] || { echo "fire never burnt the unprotected planks" >&2; exit 1; }
   [ "$prot_left" = 75 ] && [ "$prot_end" = 75 ] || { echo "protected planks did not all survive the fire (left $prot_left, then $prot_end)" >&2; exit 1; }
   echo "proof: unprotected planks burnt ($open_left of 75 left), all 75 protected planks survived the same fire (onBeforeFireSpread)"
+  # Put the fire out: refused spread attempts otherwise log a line every tick for the rest of the run, which slows a
+  # loaded machine enough to time out later steps.
+  echo "fill 200 -62 210 215 -45 225 minecraft:air replace minecraft:fire" >&3
+  echo "fill 300 -62 310 315 -45 325 minecraft:air replace minecraft:fire" >&3
   # Move cues: a teleport into the demo area (x/z 100..104), a step inside it (no second enter), a teleport out.
   echo "tp ArborBot 102 -60 102" >&3
   wait_for 'ArborBot entered area demo-area at 102, -60, 102' 60
