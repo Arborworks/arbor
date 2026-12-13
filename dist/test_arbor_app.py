@@ -73,10 +73,25 @@ class ProfileCopy(unittest.TestCase):
     def winpath(self, p):
         return subprocess.run(["wslpath", "-w", p], capture_output=True, text=True, check=True).stdout.strip()
 
+    def prepare(self, app):
+        # powershell.exe -File on a \\wsl$ path hangs, so the script text is run as a script block with its
+        # $PSScriptRoot replaced by the (Windows form of the) app folder; everything else is the real script.
+        script = os.path.join(app, "arbor-app.ps1")
+        with open(script, encoding="utf-8") as f:
+            text = f.read().replace("$PSScriptRoot", "'" + self.winpath(app) + "'")
+        # File.Replace is not supported on a \\wsl$ share; swap that one call for copy + move (NTFS has it for real)
+        swap = '[IO.File]::Replace($tmp, $path, "$path.arbor-backup")'
+        self.assertIn(swap, text)
+        text = text.replace(swap, 'Copy-Item -LiteralPath $path -Destination "$path.arbor-backup" -Force; Move-Item -LiteralPath $tmp -Destination $path -Force')
+        with open(script, "w", encoding="utf-8") as f:
+            f.write(text)
+
     def run_app(self, app, profiles):
-        r = subprocess.run([POWERSHELL, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", self.winpath(os.path.join(app, "arbor-app.ps1")),
-                            "-ProfilesPath", self.winpath(profiles), "-AssumeLauncherClosed", "-NoLaunch", "-Quiet"],
-                           capture_output=True, text=True, timeout=120)
+        script = os.path.join(app, "arbor-app.ps1")
+        command = "& ([scriptblock]::Create([IO.File]::ReadAllText('%s'))) -ProfilesPath '%s' -AssumeLauncherClosed -NoLaunch -Quiet" % (
+            self.winpath(script), self.winpath(profiles))
+        r = subprocess.run([POWERSHELL, "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", command],
+                           capture_output=True, text=True, timeout=180, stdin=subprocess.DEVNULL)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
     def test_icon_written_and_other_profiles_untouched(self):
@@ -97,6 +112,7 @@ class ProfileCopy(unittest.TestCase):
                         "authenticationDatabase": {"k": {"username": "x"}}}
             with open(profiles, "w", encoding="utf-8") as f:
                 json.dump(original, f)
+            self.prepare(app)
             for _ in range(2):  # the second run must change nothing but lastUsed
                 self.run_app(app, profiles)
                 with open(profiles, encoding="utf-8-sig") as f:

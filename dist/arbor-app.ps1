@@ -271,7 +271,7 @@ $SplashXaml = @'
   <Grid>
     <Grid.Background><ImageBrush x:Name="bgBrush" Stretch="UniformToFill"/></Grid.Background>
     <Grid.RowDefinitions><RowDefinition Height="240"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-    <Image x:Name="banner" Grid.Row="0" Stretch="UniformToFill" VerticalAlignment="Top"/>
+    <Image x:Name="banner" Grid.Row="0" Stretch="UniformToFill" VerticalAlignment="Center"/>
     <Grid Grid.Row="1" Margin="28,8,28,20">
       <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="300"/></Grid.ColumnDefinitions>
       <Border Grid.Column="0" Background="#B00B1A12" BorderBrush="#807FB069" BorderThickness="1" Padding="14,10" Margin="0,0,20,0">
