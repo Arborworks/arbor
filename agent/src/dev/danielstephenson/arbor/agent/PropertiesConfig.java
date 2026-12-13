@@ -152,6 +152,33 @@ final class PropertiesConfig implements ModConfig {
         return file;
     }
 
+    /** Re-reads the file (the server's {@code /arbor settings reload}); true when a shared value differs now. */
+    boolean reload() {
+        Map<String, String> before = new TreeMap<>(sharedValues());
+        if (Files.isRegularFile(file)) {
+            Properties fresh = new Properties();
+            try (Reader r = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
+                fresh.load(r);
+                values.clear();
+                values.putAll(fresh);
+            } catch (IOException | IllegalArgumentException e) {
+                log.warn("could not re-read " + file + ", keeping the current values: " + e);
+            }
+        }
+        return !before.equals(sharedValues());
+    }
+
+    private Map<String, String> sharedValues() {
+        Map<String, String> out = new TreeMap<>();
+        Map<String, String> all = entries();
+        declared.forEach((k, d) -> {
+            if (d.scope == dev.danielstephenson.arbor.api.ConfigScope.SHARED && all.get(k) != null) {
+                out.put(k, all.get(k));
+            }
+        });
+        return out;
+    }
+
     /** The keys the Mods screen shows: those in the file and those the mod asked for, with the current values. */
     Map<String, String> entries() {
         Map<String, String> all = new TreeMap<>(defaults);

@@ -21,7 +21,7 @@ final class ArborBoot {
         EventBus bus = new EventBus(commands);
         ModLoader loader = new ModLoader(modsDir, side, bus, commands);
         List<String> mods = loader.loadAll();
-        ArborAgent.registerBuiltins(commands, mods);
+        ArborAgent.registerBuiltins(commands, mods, loader.settingsAdmin());
         ArborBridge.install(bus);
 
         // The hook table depends on the game version (version.json in the game jar). The system loader

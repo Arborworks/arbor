@@ -7,6 +7,7 @@
   written to the player's file) and `onConfigChanged` fires on join and on leave; needs-restart keys are only listed.
   The generated config screen shows a "set by server" badge, the Mods screen lists the server's settings. New channel
   `arbor/settings`. Default methods throw "needs Arbor 0.8.0 or later". Proof: `scripts/run-test-shared-settings.sh`.
+  `/arbor settings` (list), `/arbor settings resend` and `/arbor settings reload` (re-read the config files, push live).
   See docs/config-scopes.md.
 - **Live images and key polling; a Strata game inside Minecraft.** `Client.liveImage` (a texture a mod refills from any
   thread, uploaded on the render thread; 512 px a side, 8 open, 30 updates a second), `UiCanvas.liveImage` and

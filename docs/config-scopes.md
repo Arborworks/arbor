@@ -34,6 +34,15 @@ The default methods throw "needs Arbor 0.8.0 or later" on an older Arbor.
   older peer ignores the channel. A server without the mod, or a client without the declaration, sends or uses
   nothing.
 
+## Server owners: `/arbor settings`
+
+Operators (level 3) and the console:
+
+- `/arbor settings` lists the shared values the server sends (`mod.key = value`, `(needs restart)` where it applies).
+- `/arbor settings resend` sends them to every joined Arbor client now.
+- `/arbor settings reload` re-reads every mod's config file, then resends, so a changed shared value reaches players
+  without a rejoin. A client's mod gets `onConfigChanged` with the new value.
+
 ## What the player sees
 
 The generated config screen marks each shared key. While joined, a key the server sets is shown with a
@@ -45,8 +54,11 @@ that needs a restart and differs shows **[needs restart]** with the server's val
 
 ![The Mods screen lists the settings from the server](media/client-shared-settings-mods-screen.png)
 
+![After `/arbor settings reload`, the client shows the new value 25 without rejoining](media/client-shared-settings-live-change.png)
+
 ## Proof
 
 `scripts/run-test-shared-settings.sh` starts a real server and a real client (config-demo on both sides, with
 different values), joins, and checks that the mod sees `volume=11` from the server while the file keeps
-`volume=3`, that `greeting=bonjour` is only listed, and that leaving restores `volume=3`.
+`volume=3`, that `greeting=bonjour` is only listed, and that leaving restores `volume=3`. It also edits the server's file to `volume=25`, runs `/arbor settings reload` from the
+server console, and checks that the client's mod sees `volume=25` while joined.

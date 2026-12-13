@@ -84,7 +84,35 @@ public final class ArborAgent {
 
     /** {@code /arbor}: lists the loaded mods. */
     static void registerBuiltins(CommandRegistry commands, List<String> mods) {
-        commands.forMod("arbor").register("arbor", sender ->
-                sender.reply("arbor: " + mods.size() + " mod(s) loaded: " + String.join(", ", mods)));
+        registerBuiltins(commands, mods, null);
+    }
+
+    /**
+     * {@code /arbor} lists the mods; with {@code admin}: {@code /arbor settings} lists the shared config values,
+     * {@code /arbor settings resend} pushes them to joined Arbor clients, {@code /arbor settings reload} re-reads the
+     * config files first (operators, level 3; the console always may).
+     */
+    static void registerBuiltins(CommandRegistry commands, List<String> mods, SettingsAdmin admin) {
+        dev.danielstephenson.arbor.api.CommandBuilder builder = commands.forMod("arbor").command("arbor");
+        if (admin != null) {
+            builder.literal("settings", c -> {
+                c.permission(3);
+                c.literal("resend", r -> r.executes(sender -> {
+                    admin.resend();
+                    sender.reply("arbor: shared settings sent to joined Arbor clients");
+                }));
+                c.literal("reload", r -> r.executes(sender -> {
+                    int changed = admin.reload();
+                    admin.resend();
+                    sender.reply("arbor: config files re-read (" + changed + " shared value(s) changed), sent to joined Arbor clients");
+                }));
+                c.executes(sender -> {
+                    List<String> lines = admin.lines();
+                    sender.reply("arbor: " + lines.size() + " shared setting(s)" + (lines.isEmpty() ? "" : ":"));
+                    lines.forEach(l -> sender.reply("  " + l));
+                });
+            });
+        }
+        builder.executes(sender -> sender.reply("arbor: " + mods.size() + " mod(s) loaded: " + String.join(", ", mods)));
     }
 }
