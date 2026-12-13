@@ -37,4 +37,13 @@ public interface ClientWorld {
      * from the player along either axis.
      */
     int topColor(int x, int z);
+
+    /**
+     * The y of the top block of the column {@code x, z} (the surface a paper map shows: the water surface over a
+     * lake), for shading a map by slope. Same range and loaded-chunk rule as {@link #topColor}; returns
+     * {@link Integer#MIN_VALUE} when it is not known (also on a loader that predates this method).
+     */
+    default int topHeight(int x, int z) {
+        return Integer.MIN_VALUE;
+    }
 }
