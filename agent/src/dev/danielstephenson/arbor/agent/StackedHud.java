@@ -7,12 +7,29 @@ final class StackedHud implements HudCanvas {
     private final HudCanvas inner;
     private final HudStack stack;
     private final String mod;
+    private final HudTextures textures;
     private boolean up;
 
     StackedHud(HudCanvas inner, HudStack stack, String mod) {
+        this(inner, stack, mod, null);
+    }
+
+    StackedHud(HudCanvas inner, HudStack stack, String mod, HudTextures textures) {
         this.inner = inner;
         this.stack = stack;
         this.mod = mod;
+        this.textures = textures;
+    }
+
+    @Override public void image(int slot, int[] argb, int width, int height, int x, int y, int scale) {
+        HudTextures.validate(slot, argb, width, height, scale);
+        if (textures == null || !(inner instanceof HudImageSink sink)) {
+            throw new UnsupportedOperationException("HudCanvas.image is not available here");
+        }
+        int w = width * scale;
+        int h = height * scale;
+        int dy = stack.place(mod, x, y, w, h, up);
+        sink.drawTexture(textures.prepare(mod, slot, argb, width, height), x, y + dy, w, h);
     }
 
     @Override public int width() { return inner.width(); }

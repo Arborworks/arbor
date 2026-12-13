@@ -12,14 +12,23 @@ import java.util.concurrent.atomic.AtomicLong;
 final class ModFailures {
     private static final Map<String, AtomicLong> COUNTS = new ConcurrentHashMap<>();
 
+    private static volatile java.util.function.Consumer<String> failedListener = m -> { };
+
     private ModFailures() {}
+
+    /** Told (from any thread) the id of a mod each time a failure is logged, e.g. to release its textures. */
+    static void onFailed(java.util.function.Consumer<String> listener) {
+        failedListener = listener == null ? m -> { } : listener;
+    }
 
     static void report(String modId, String where, Throwable t) {
         long n = COUNTS.computeIfAbsent(modId + "\u0000" + where, k -> new AtomicLong()).incrementAndGet();
         if (n == 1) {
             ModLoader.log("mod " + modId + " failed in " + where + ": " + t);
+            failedListener.accept(modId);
         } else if (isPowerOfTen(n)) {
             ModLoader.log("mod " + modId + " failed in " + where + " again (" + n + " times so far): " + t);
+            failedListener.accept(modId);
         }
     }
 

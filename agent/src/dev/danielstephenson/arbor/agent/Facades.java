@@ -417,8 +417,8 @@ final class Facades {
      * {@code pose()} (a JOML {@code Matrix3x2fStack}: {@code pushMatrix()}, {@code popMatrix()}, {@code scale(float, float)}).
      */
     private record HudMethods(Class<?> extractorClass, Method getFont, Method text, Method fill, Method width,
-                              Method height, Method pose) {
-        static HudMethods of(Object hud, Object extractor) throws NoSuchMethodException {
+                              Method height, Method pose, Method blit) {
+        static HudMethods of(Object hud, Object extractor) throws ReflectiveOperationException {
             Method text = null;
             for (Method m : extractor.getClass().getMethods()) {
                 Class<?>[] p = m.getParameterTypes();
@@ -430,9 +430,16 @@ final class Facades {
                 throw new NoSuchMethodException("text(Font, String, int, int, int, boolean)");
             }
             Class<?> e = extractor.getClass();
+            Method blit = null; // only HudCanvas.image needs it; text drawing works without
+            try {
+                blit = e.getMethod("blit", Reflect.gameClass(extractor, "net.minecraft.resources.Identifier"),
+                        int.class, int.class, int.class, int.class, float.class, float.class, float.class, float.class);
+            } catch (ReflectiveOperationException | RuntimeException missing) {
+                // left null
+            }
             return new HudMethods(e, hud.getClass().getMethod("getFont"), text,
                     e.getMethod("fill", int.class, int.class, int.class, int.class, int.class),
-                    e.getMethod("guiWidth"), e.getMethod("guiHeight"), e.getMethod("pose"));
+                    e.getMethod("guiWidth"), e.getMethod("guiHeight"), e.getMethod("pose"), blit);
         }
     }
 
@@ -452,7 +459,14 @@ final class Facades {
         Object font = invoke(h.getFont(), hud);
         Object lh = field(font, "lineHeight");
         int lineHeight = lh instanceof Integer i ? i : 9;
-        return new HudCanvas() {
+        return new HudImageSink() {
+            @Override public void drawTexture(Object id, int x, int y, int width, int height) {
+                // GuiGraphicsExtractor.blit(Identifier, x0, y0, x1, y1, u0, u1, v0, v1)
+                if (h.blit() == null) {
+                    throw new IllegalStateException("HudCanvas.image is not available on this game version");
+                }
+                invoke(h.blit(), extractor, id, x, y, x + width, y + height, 0f, 1f, 0f, 1f);
+            }
             @Override public int width() { return asInt(invoke(h.width(), extractor)); }
             @Override public int height() { return asInt(invoke(h.height(), extractor)); }
             @Override public int lineHeight() { return lineHeight; }

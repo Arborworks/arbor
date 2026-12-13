@@ -376,6 +376,29 @@ and pops, the way the game's own scaled text does. `HudCanvas.Anchor` placement 
 bottom-left/right, center, with margins) is pure arithmetic on `guiWidth()`/`guiHeight()` and the text
 size, in the API (default methods), so it needs no further game names.
 
+#### HUD images, the client world view and feature policies (Arbor 0.7.0)
+
+No new bytecode hook: all three ride on `hud_text` and reflection on the `Minecraft` object (javap, 26.3).
+
+| API | Game names |
+|---|---|
+| `HudCanvas.image(argb, w, h, x, y, scale)` | `DynamicTexture(Supplier<String>, int, int, boolean)`, `getPixels()` (a `NativeImage`), `NativeImage.setPixel(int, int, int)` (ARGB), `DynamicTexture.upload()`, `close()`; `Minecraft.getTextureManager()`, `TextureManager.register(Identifier, AbstractTexture)` / `release(Identifier)`; drawn with `GuiGraphicsExtractor.blit(Identifier, x0, y0, x1, y1, u0, u1, v0, v1)` |
+| `Client.world()` | `Minecraft.level` / `Minecraft.player` (public fields), `Entity.getX/getY/getZ/getYRot`, `Level.getChunk(int, int, ChunkStatus, boolean)` (null when not loaded, `ChunkStatus.FULL`), `ChunkAccess.getHeight(Heightmap.Types, int, int)` (`WORLD_SURFACE`), `getBlockState(BlockPos)`, `BlockStateBase.getMapColor(BlockGetter, BlockPos)`, `MapColor.col` |
+| `Client.serverPolicy(key)` | none (the `arbor/caps` channel, below) |
+
+Images: one `DynamicTexture` per mod and slot (`arbor:hud/<mod>/<slot>`), at most 4 slots per mod, each at most 256x256,
+scale 1 to 8. The texture is created on the first draw, recreated when the size changes, and the pixels are uploaded
+only when they differ from the last upload. Bad sizes, a null or short array, a bad scale or slot throw
+`IllegalArgumentException`. The world view reads loaded chunks only and only the top surface (the `MapColor` of the
+highest block that has one), within 256 blocks of the player: no caves, no underground, no entities, so it gives no
+X-ray. Unloaded or out of range columns give 0.
+
+Policies: the server's `arbor/caps` reply stays `ui=<n>` (an Arbor 0.6.x peer reads only the first 256 characters of it, so
+nothing else rides on it). The policies follow on their own channel, `arbor/policy`: `p.<key>=<value>,...` (key and value
+`[a-z0-9_.-]{1,24}`, at most 16, message at most 1024 bytes). It is sent after every caps reply and, from the server
+thread, again to every Arbor player when a policy changes; a 0.6.x peer has no listener for it and ignores it. Old and new
+peers therefore keep agreeing on server screens however many policies are set.
+
 ### Client keys (`ClientEvents.registerKey`)
 
 26.3 (javap): `Options.keyMappings` is a `public final KeyMapping[]`, built near the end of the `Options`

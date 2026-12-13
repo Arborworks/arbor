@@ -25,6 +25,36 @@ public interface HudCanvas {
     /** Fills the rectangle at {@code x, y} of {@code width} by {@code height} GUI pixels. */
     void fill(int x, int y, int width, int height, int color);
 
+    /** Most pixels along one side of an image (see {@link #image(int, int[], int, int, int, int, int)}). */
+    int MAX_IMAGE_SIDE = 256;
+    /** Most image slots one mod may use; slots are {@code 0} to this minus 1. */
+    int MAX_IMAGE_SLOTS = 4;
+    /** Largest {@code scale} of an image. */
+    int MAX_IMAGE_SCALE = 8;
+
+    /** {@link #image(int, int[], int, int, int, int, int)} in slot 0. */
+    default void image(int[] argb, int width, int height, int x, int y, int scale) {
+        image(0, argb, width, height, x, y, scale);
+    }
+
+    /**
+     * Draws a picture from pixels: {@code argb} holds {@code width * height} colors {@code 0xAARRGGBB} row by row
+     * (the alpha is used as given: 0 is see-through), drawn with its top-left corner at {@code x, y} GUI pixels, each
+     * picture pixel {@code scale} GUI pixels wide and high (nearest neighbour, no smoothing). Sizes are limited to
+     * {@link #MAX_IMAGE_SIDE} per side and {@link #MAX_IMAGE_SCALE} for the scale.
+     *
+     * <p>Each mod has {@link #MAX_IMAGE_SLOTS} slots, each backed by one texture that Arbor creates, keeps and
+     * reuses; the pixels are uploaded to the graphics card only when they differ from the last call for that slot,
+     * so drawing the same array every frame is cheap. Keep one slot for one picture. The array is copied; change
+     * it as you like afterwards.
+     *
+     * @throws IllegalArgumentException for a null or too short array, a size or scale out of range, or a bad slot
+     * @throws UnsupportedOperationException on a loader older than Arbor 0.7.0
+     */
+    default void image(int slot, int[] argb, int width, int height, int x, int y, int scale) {
+        throw new UnsupportedOperationException("HudCanvas.image needs Arbor 0.7.0 or later");
+    }
+
     /** Width of a line of text in GUI pixels at scale 1. */
     int textWidth(String text);
 

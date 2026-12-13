@@ -152,3 +152,16 @@ square, items at scales 3 and 2, and the player model.
 The demo is the `canvas-demo` key (default `V`) in the example client mod; `scripts/client-steps-ui-canvas.sh` opens it on a
 real client and takes the screenshot above.
 
+## Minimap core: world view, images and server policy (Arbor 0.7.0)
+
+`Client.world()` gives a read-only view of the surface around the player and `HudCanvas.image(argb, w, h, x, y, scale)`
+draws pixels, so a mod can draw a small map in `ClientEvents.onHudText`. Images are limited to 256x256 and 4 slots per mod.
+
+A server decides whether such a feature may run. `Network.setFeaturePolicy("minimap", "off")` (or a
+`minimap=off` line in the server's `config/arbor-policies.properties`; the API overrides the file) sets a policy that every
+Arbor client receives; `Client.serverPolicy("minimap")` returns it (empty when the server said nothing, for example on a
+vanilla or older server). Values are `[a-z0-9_.-]{1,24}`; the convention for `minimap` is `off` or `surface`. A client mod
+should obey the policy and show the player why the feature is off, as the example client mod does ("minimap disabled by server").
+The policy is advice enforced by the mod, not by the game: it works because the mod honours it.
+
+![Corner map from Client.world()](media/ui-minimap-core.png)

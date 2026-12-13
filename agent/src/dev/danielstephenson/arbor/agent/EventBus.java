@@ -71,6 +71,8 @@ final class EventBus implements ArborBridge.Sink {
     private final ClientKeys keys = new ClientKeys();
     private final ClientAccess client = new ClientAccess(() -> clientTicks, new ClientScreens());
     private final ClientScreens screens = client.screens();
+    private final HudTextures hudTextures = new HudTextures(client::minecraft);
+    { ModFailures.onFailed(hudTextures::releaseModLater); }
     private final ModRegistry modRegistry = new ModRegistry();
     private final RegisteredItems registeredItems = new RegisteredItems();
     private final ItemStandIns standIns = new ItemStandIns(registeredItems);
@@ -120,6 +122,7 @@ final class EventBus implements ArborBridge.Sink {
         converters.put(HookPoint.JOIN_WORLD, (a, b) -> client.client(gameClient));
         converters.put(HookPoint.LEAVE_WORLD, (a, b) -> client.client(a));
         client.modsScreen(modsMenu::screen);
+        client.policies(network::serverPolicy);
         network.registry(this::registryIds, scheduler.forMod("arbor"));
     }
 
@@ -294,7 +297,11 @@ final class EventBus implements ArborBridge.Sink {
                     keys.poll(client.client(a));
                 }
             }
-            case HookPoint.TITLE_SCREEN -> { network.clientDisconnected(); GameCanvas.clearCaches(); }
+            case HookPoint.TITLE_SCREEN -> {
+                network.clientDisconnected();
+                GameCanvas.clearCaches();
+                hudTextures.releaseAll();
+            }
             case HookPoint.TITLE_SCREEN_BUILT -> {
                 screenBuilt(a, ScreenKind.TITLE);
                 return null;
@@ -321,6 +328,7 @@ final class EventBus implements ArborBridge.Sink {
                 gameClient = a;
                 client.capture(a, false);
                 network.clientDisconnected();
+                hudTextures.releaseAll();
             }
             case HookPoint.PLAYER_JOINED -> network.playerJoined(a);
             case HookPoint.CONFIG_STARTED -> {
@@ -387,9 +395,12 @@ final class EventBus implements ArborBridge.Sink {
             return null; // nothing to report (e.g. a placement without a player)
         }
         HudStack hudStack = value instanceof HudCanvas ? new HudStack() : null; // one per frame
+        if (hudStack != null) {
+            hudTextures.drain();
+        }
         for (Listener l : ls) {
             try {
-                l.callback().accept(hudStack == null ? value : new StackedHud((HudCanvas) value, hudStack, l.modId()));
+                l.callback().accept(hudStack == null ? value : new StackedHud((HudCanvas) value, hudStack, l.modId(), hudTextures));
             } catch (Throwable t) {
                 ModFailures.report(l.modId(), event, t);
             } finally {

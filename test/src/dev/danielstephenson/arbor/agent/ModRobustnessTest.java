@@ -44,6 +44,7 @@ public final class ModRobustnessTest {
         Files.createDirectories(work);
         versions();
         uiTree();
+        minimapCore();
         bridgeJarCheck();
         descriptors();
         resolver();
@@ -60,6 +61,94 @@ public final class ModRobustnessTest {
     }
 
     // ---- the declarative UI tree (U1a) ----
+
+    // ---- the minimap core: HudCanvas.image budgets, feature policies ----
+
+    private static void minimapCore() {
+        int[] px = new int[16 * 16];
+        HudTextures.validate(0, px, 16, 16, 1);
+        HudTextures.validate(3, new int[256 * 256], 256, 256, 8);
+        check("image: null pixels", rejects(() -> HudTextures.validate(0, null, 16, 16, 1)));
+        check("image: zero width", rejects(() -> HudTextures.validate(0, px, 0, 16, 1)));
+        check("image: negative height", rejects(() -> HudTextures.validate(0, px, 16, -1, 1)));
+        check("image: over the 256 cap", rejects(() -> HudTextures.validate(0, new int[257 * 16], 257, 16, 1)));
+        check("image: short array", rejects(() -> HudTextures.validate(0, new int[10], 16, 16, 1)));
+        check("image: scale 0", rejects(() -> HudTextures.validate(0, px, 16, 16, 0)));
+        check("image: scale over the cap", rejects(() -> HudTextures.validate(0, px, 16, 16, 9)));
+        check("image: slot over the budget", rejects(() -> HudTextures.validate(4, px, 16, 16, 1)));
+        check("image: negative slot", rejects(() -> HudTextures.validate(-1, px, 16, 16, 1)));
+        int[] other = px.clone();
+        check("image: no upload when unchanged", !HudTextures.needsUpload(px.clone(), 16, 16, other, 16, 16));
+        other[5] = 0xFF00FF00;
+        check("image: upload when a pixel changed", HudTextures.needsUpload(px, 16, 16, other, 16, 16));
+        check("image: upload when the size changed", HudTextures.needsUpload(px, 16, 16, new int[64], 8, 8));
+        check("image: upload when new", HudTextures.needsUpload(null, 0, 0, px, 16, 16));
+        check("image: budget is 4 slots of at most 256x256",
+                dev.danielstephenson.arbor.api.HudCanvas.MAX_IMAGE_SLOTS == 4 && dev.danielstephenson.arbor.api.HudCanvas.MAX_IMAGE_SIDE == 256);
+
+        check("policy: key ok", FeaturePolicies.validToken("minimap") && FeaturePolicies.validToken("a.b-c_1"));
+        check("policy: null/empty/upper/space/comma/equals rejected",
+                !FeaturePolicies.validToken(null) && !FeaturePolicies.validToken("") && !FeaturePolicies.validToken("Mini")
+                        && !FeaturePolicies.validToken("a b") && !FeaturePolicies.validToken("a,b") && !FeaturePolicies.validToken("a=b"));
+        check("policy: 25 characters rejected", !FeaturePolicies.validToken("a".repeat(25)) && FeaturePolicies.validToken("a".repeat(24)));
+        FeaturePolicies fp = new FeaturePolicies();
+        fp.set("minimap", "off");
+        fp.set("radar", "surface");
+        check("policy: bad value rejected", rejects(() -> fp.set("minimap", "x,y")));
+        check("policy: bad key rejected", rejects(() -> fp.set("Bad", "off")));
+        String caps = FeaturePolicies.encode(1, fp.snapshot());
+        check("policy: encode keeps ui= first", caps.equals("ui=1,p.minimap=off,p.radar=surface"));
+        check("policy: parse round trip", FeaturePolicies.parse(caps).equals(fp.snapshot()));
+        check("policy: old peers still read ui=", UiWire.parseUiVersion(caps) == 1);
+        check("policy: parse skips junk", FeaturePolicies.parse("ui=1,p.=x,p.a=B C,p.ok=on,zz,p.n").equals(Map.of("ok", "on")));
+        check("policy: parse of null/oversized gives none",
+                FeaturePolicies.parse(null).isEmpty() && FeaturePolicies.parse("p.a=b,".repeat(300)).isEmpty());
+        FeaturePolicies many = new FeaturePolicies();
+        for (int i = 0; i < FeaturePolicies.MAX_POLICIES; i++) {
+            many.set("k" + i, "v");
+        }
+        check("policy: at most 16", rejects(() -> many.set("extra", "v")));
+        many.set("k0", "w");
+        many.clear("k1");
+        many.set("extra", "v");
+        check("policy: replace and clear keep the budget", many.snapshot().size() == FeaturePolicies.MAX_POLICIES);
+        check("policy: a full encode fits in a caps message",
+                FeaturePolicies.encode(1, many.snapshot()).length() <= FeaturePolicies.MAX_CAPS_BYTES);
+        FeaturePolicies big = new FeaturePolicies();
+        for (int i = 0; i < FeaturePolicies.MAX_POLICIES; i++) {
+            big.set(("k" + "x".repeat(22) + i).substring(0, 24 - String.valueOf(i).length()) + i, "v".repeat(24));
+        }
+        String fullPolicies = FeaturePolicies.encodePolicies(big.snapshot());
+        String capsMsg = FeaturePolicies.encodeCaps(1);
+        check("policy: 16 max-length policies are over 256 bytes", fullPolicies.length() > 256
+                && fullPolicies.length() <= FeaturePolicies.MAX_CAPS_BYTES
+                && FeaturePolicies.parse(fullPolicies).equals(big.snapshot()));
+        check("policy: the caps message stays small and starts with ui=N", capsMsg.equals("ui=1") && capsMsg.length() <= 256);
+        check("policy: an old peer (256 limit) still reads ui=N", oldParseUi(capsMsg) == 1);
+        check("policy: the old single-message form would have been lost", oldParseUi(FeaturePolicies.encode(1, big.snapshot())) == 0);
+        check("policy: texture names of 'A b' and 'a_b' differ",
+                !HudTextures.textureName("A b", 0).equals(HudTextures.textureName("a_b", 0)));
+        System.out.println("ModRobustnessTest: minimap core ok");
+    }
+
+    /** The 0.6.x reading of a caps message: over 256 characters is empty. */
+    private static int oldParseUi(String caps) {
+        if (caps.length() > 256) {
+            return 0;
+        }
+        for (String part : caps.split(",")) {
+            if (part.startsWith("ui=")) {
+                return Integer.parseInt(part.substring(3));
+            }
+        }
+        return 0;
+    }
+
+    private static void check(String what, boolean ok) {
+        if (!ok) {
+            throw new AssertionError("FAIL: " + what);
+        }
+    }
 
     private static boolean rejects(Runnable r) {
         try {

@@ -88,6 +88,7 @@ public final class HelloArborClient implements ArborMod {
 
         hudAnchors(context);
         screenButtons(context);
+        minimap(context);
         events.onJoinWorld(client -> log.info("joined a world or server"));
         events.onLeaveWorld(client -> log.info("left the world or server"));
 
@@ -332,6 +333,70 @@ public final class HelloArborClient implements ArborMod {
                     client.closeScreen();
                 })
                 .build();
+    }
+
+    /**
+     * A tiny corner map: 32x32 surface colours around the player ({@code Client.world()}), drawn with
+     * {@code HudCanvas.image}. The server's {@code minimap} policy is obeyed: {@code off} shows a note instead.
+     * Key N asks the example server mod to flip the policy.
+     */
+    private static void minimap(ModContext context) {
+        ModLogger log = context.logger();
+        int size = 32;
+        int[] pixels = new int[size * size];
+        int[] frame = {0};
+        String[] lastPolicy = {null};
+        boolean[] loggedDrawn = {false};
+        boolean[] loggedOff = {false};
+        Client[] current = {null};
+        context.clientEvents().onClientTick(c -> current[0] = c);
+        context.clientEvents().onHudText(hud -> {
+            Client client = current[0];
+            if (client == null) {
+                return;
+            }
+            String policy = client.serverPolicy("minimap").orElse("surface");
+            if (!policy.equals(lastPolicy[0])) {
+                lastPolicy[0] = policy;
+                log.info("minimap: server policy is " + policy);
+            }
+            if (policy.equals("off")) {
+                hud.text("minimap disabled by server", 4, 60, 0xFFAA55);
+                if (!loggedOff[0]) {
+                    loggedOff[0] = true;
+                    log.info("minimap: disabled by server, note shown");
+                }
+                return;
+            }
+            var world = client.world();
+            if (world.isEmpty()) {
+                return;
+            }
+            if (frame[0]++ % 10 == 0) {
+                int px = (int) Math.floor(world.get().x());
+                int pz = (int) Math.floor(world.get().z());
+                int loaded = 0;
+                for (int dz = 0; dz < size; dz++) {
+                    for (int dx = 0; dx < size; dx++) {
+                        int c = world.get().topColor(px - size / 2 + dx, pz - size / 2 + dz);
+                        pixels[dz * size + dx] = c != 0 ? c : 0xFF202020;
+                        loaded += c != 0 ? 1 : 0;
+                    }
+                }
+                pixels[(size / 2) * size + size / 2] = 0xFFFF0000; // the player
+                if (!loggedDrawn[0] && loaded > 0) {
+                    loggedDrawn[0] = true;
+                    log.info("minimap: drawn " + size + "x" + size + " around the player, " + loaded + " columns loaded, dimension "
+                            + world.get().dimension());
+                }
+            }
+            hud.image(pixels, size, size, 4, 60, 3);
+        });
+        context.clientEvents().registerKey("minimap-toggle", "Ask the server to flip the minimap policy",
+                context.config().get("minimap-key", "N"), "Hello Arbor", c -> {
+                    boolean sent = context.network().serverHasArbor() && context.network().sendToServer("hello/minimap", "flip");
+                    log.info("key minimap-toggle pressed; request sent: " + sent);
+                });
     }
 
     /**

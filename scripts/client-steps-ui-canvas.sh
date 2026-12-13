@@ -29,7 +29,7 @@ clip_check() {
     [ "$inside" -ge 50 ] && [ "$outside" -eq 0 ]
 }
 
-wait_client 'registered 7 mod key' 30
+wait_client 'registered 8 mod key' 30
 client_key v
 wait_client 'key canvas-demo pressed' 20
 wait_client 'canvas-demo: drawn 240x110' 20
