@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- **Conveyor API (virtual blocks, item entities, containers):** new default methods, each throwing "needs Arbor 0.8.0 or later" on an older Arbor.
+  `Server.isLoaded(Location)`, `blockState(Location)` / `setBlockState(Location, String, boolean onlyIfReplaceable)` (vanilla state strings,
+  never loads a chunk), `entitiesInBox(dimension, ...)`, `isContainer`, `takeItem(container, face, count, dropAt)` and `insertItem(entity,
+  container, face, max)` (hopper slot rules, components kept, nothing lost); `EntityHandle.velocity()` / `setVelocity(Vec3)` (also sent to
+  tracking clients) / `onGround()` / `ageTicks()` / `itemStack()` / `extendItemLifetime()` / `remove()`; `ItemHandle.drop(Location, count)`;
+  `Player.creative()` and `sneaking()`; new record `Vec3`. See docs/hooks.md, "Block states, containers, item entities and velocity".
+  Built for the Arborworks `conveyors` mod, which proves them on a real server in its `check.sh`.
+- **Test bot:** a `break <dx> <dy> <dz> [seconds]` cue (`--events`) breaks the block at that offset, holding the dig for a survival break.
+
+## Unreleased
+
 - **Live images and key polling; a Strata game inside Minecraft.** `Client.liveImage` (a texture a mod refills from any
   thread, uploaded on the render thread; 512 px a side, 8 open, 30 updates a second), `UiCanvas.liveImage` and
   `Client.isKeyDown`. New example `examples/strata-arcade` renders a Strata game headless and shows it in a UI screen

@@ -269,6 +269,39 @@ No hook: all reflection on the entity or level object, every name read with `jav
   (and are not "persistence required" in the game's sense): `setPersistent` and `setAiEnabled` return false and do nothing.
 - Proven by `check.sh`: the example mod's `arborentity` command logs each step (`entity test: ...`).
 
+### Block states, containers, item entities and velocity (conveyor API, needs Arbor 0.8.0)
+
+No hook: reflection, every name read with `javap -public` on the 26.3 server jar. Built for virtual blocks (design A0): a mod puts
+a vanilla stand-in block state in the world and keeps its own identity record (the `Conveyors` mod: belts and inserters).
+
+- **Blocks.** `Server.isLoaded(Location)` is `Level.hasChunkAt(BlockPos)`. `Server.blockState(Location)` is
+  `BlockStateParser.serialize(Level.getBlockState(pos))` (`minecraft:crimson_button[face=floor,facing=north,powered=false]`,
+  properties sorted) and is empty for a chunk that is not loaded; it never loads one (`blockAt` still does).
+  `Server.setBlockState(Location, String, boolean onlyIfReplaceable)` parses with `BlockStateParser.parseForBlock(BuiltInRegistries.BLOCK,
+  string, false).blockState()` and calls `Level.setBlock(pos, state, 3)`. With `onlyIfReplaceable` the old state must pass
+  `canBeReplaced()` and the new one `canSurvive(level, pos)` (a button needs a floor), as for a player's placement. A world saved with
+  such blocks holds ordinary block states only.
+- **Entities.** `Server.entitiesInBox(dimension, min x/y/z, max x/y/z)` is `Level.getEntities(null, AABB)`. `EntityHandle.velocity()` /
+  `setVelocity(Vec3)` are `getDeltaMovement` / `setDeltaMovement`, and `setVelocity` also sends `ClientboundSetEntityMotionPacket(id, vec)` with
+  `ServerChunkCache.sendToTrackingPlayersAndSelf`: the game's own entity tracker only sends a motion packet when the velocity changed from the
+  last one it sent, but a client moves an item entity by its last velocity and applies friction every tick, so a belt must resend the
+  velocity every tick to keep the movement smooth. `onGround()` = `Entity.onGround()`, `ageTicks()` = `Entity.tickCount`, `remove()` =
+  `Entity.discard()`. For an `ItemEntity`: `itemStack()` = `getItem()` as an `ItemView` (with `arborId`) and `extendItemLifetime()` =
+  `setExtendedLifetime()` (age is set so the item despawns after about 27 minutes instead of 5; saved as the vanilla `Age`).
+- **Containers.** `Server.isContainer`, `takeItem`, `insertItem` use what hoppers use: `HopperBlockEntity.getContainerAt(Level, BlockPos)` (a
+  double chest is one container), `WorldlyContainer.getSlotsForFace(Direction)` with `canTakeItemThroughFace` for taking, and
+  `HopperBlockEntity.addItem(null, Container, ItemStack, Direction)` for inserting (stacking, slot rules: a furnace takes fuel through its sides
+  and input through the top, gives its output through `down`). `takeItem` removes up to `count` of one stack with `Container.removeItem`,
+  calls `setChanged` and spawns an `ItemEntity(level, x, y, z, stack, 0, 0, 0)` carrying the same `ItemStack` (all components kept); if the
+  game refuses to add the entity the items are put back. `insertItem` offers `copyWithCount(n)`, shrinks the entity by what was accepted
+  and `discard`s it when empty.
+- **Items.** `ItemHandle.drop(Location, count)` builds the virtual stack (as `give` does) and adds an `ItemEntity` with the usual toss.
+  `Player.creative()` = `Player.isCreative()`, `Player.sneaking()` = `Entity.isShiftKeyDown()`.
+- All of these are default methods that throw "needs Arbor 0.8.0 or later" on an older Arbor. Proven on a real server by the check of
+  the Arborworks `conveyors` mod (`check.sh` there builds against this agent): placement through the game, belts moving item entities along
+  lines, corners and side-loads, inserters moving items between chests, furnaces and belts with the item counts conserved, and the plain game
+  loading the world afterwards.
+
 ### Virtual items (no hook; design A0)
 
 `context.content()` adds no hook and no registry entry. `ItemAccess` (agent) builds a vanilla stack by
