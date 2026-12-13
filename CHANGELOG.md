@@ -175,6 +175,14 @@
   the server log gets a `WARNING:` line and every operator who joins gets it in chat; a single-player player gets a chat
   line and a toast. The first run only records. The older record is kept as `<world>.previous.json`. Nothing is
   changed or deleted. Tests: `WorldModSetChecks` (offline) plus a real server run.
+- **More client events, world drawing and mouse polling.** `ClientEvents.onChatReceived`, `onScreenOpened`,
+  `onScreenClosed`, `onDimensionChanged`, `onPlayerListJoin`, `onPlayerListLeave` (new hooks on the chat component, `Gui.setScreen`,
+  the respawn and player-info handlers). `ClientEvents.onWorldDraw(WorldCanvas)`: block and box outlines, filled boxes,
+  lines and camera-facing labels in the 3D world, drawn through the game's gizmos (depth-tested, optional see-through),
+  immediate-mode, 512 shapes a frame per mod, off when a server sets the feature policy `worlddraw=off`.
+  `Client.isMouseDown(button)` (left, right, middle). Default methods throw "needs Arbor 0.8.0 or later". Proof: transform
+  checks of the new hooks and reflected members against the 26.3 client jar, `WorldShapesChecks`; no in-game run yet.
+  See docs/hooks.md.
 - **Live images and key polling; a Strata game inside Minecraft.** `Client.liveImage` (a texture a mod refills from any
   thread, uploaded on the render thread; 512 px a side, 8 open, 30 updates a second), `UiCanvas.liveImage` and
   `Client.isKeyDown`. New example `examples/strata-arcade` renders a Strata game headless and shows it in a UI screen
