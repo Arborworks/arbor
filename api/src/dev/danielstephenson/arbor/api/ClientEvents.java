@@ -82,4 +82,72 @@ public interface ClientEvents {
 
     /** Same, with the game's own numeric key code instead of a name. */
     KeyBinding registerKey(String id, String label, int keyCode, String category, Consumer<Client> onPressed);
+
+    /**
+     * A chat line or system message arrived from the server (not the mod's own {@link Client#showMessage}). The text
+     * is the plain, unformatted line. Read-only: it cannot be changed or hidden.
+     *
+     * @since 0.8.0
+     */
+    default void onChatReceived(Consumer<String> listener) {
+        throw new UnsupportedOperationException("ClientEvents.onChatReceived needs Arbor 0.8.0 or later");
+    }
+
+    /**
+     * A screen opened (the listener gets its simple class name, e.g. {@code InventoryScreen}); the game's own and mod
+     * screens alike.
+     *
+     * @since 0.8.0
+     */
+    default void onScreenOpened(Consumer<String> listener) {
+        throw new UnsupportedOperationException("ClientEvents.onScreenOpened needs Arbor 0.8.0 or later");
+    }
+
+    /**
+     * A screen closed or was replaced (the listener gets its simple class name).
+     *
+     * @since 0.8.0
+     */
+    default void onScreenClosed(Consumer<String> listener) {
+        throw new UnsupportedOperationException("ClientEvents.onScreenClosed needs Arbor 0.8.0 or later");
+    }
+
+    /**
+     * The local player is in another dimension than before (a portal, a teleport; not a respawn into the same one).
+     * The listener gets the new dimension id, e.g. {@code minecraft:the_nether}.
+     *
+     * @since 0.8.0
+     */
+    default void onDimensionChanged(Consumer<String> listener) {
+        throw new UnsupportedOperationException("ClientEvents.onDimensionChanged needs Arbor 0.8.0 or later");
+    }
+
+    /**
+     * A player was added to the tab list (the listener gets the name). On joining, this fires once for each player
+     * already online.
+     *
+     * @since 0.8.0
+     */
+    default void onPlayerListJoin(Consumer<String> listener) {
+        throw new UnsupportedOperationException("ClientEvents.onPlayerListJoin needs Arbor 0.8.0 or later");
+    }
+
+    /**
+     * A player was removed from the tab list (the listener gets the name; empty when the client never learned it).
+     *
+     * @since 0.8.0
+     */
+    default void onPlayerListLeave(Consumer<String> listener) {
+        throw new UnsupportedOperationException("ClientEvents.onPlayerListLeave needs Arbor 0.8.0 or later");
+    }
+
+    /**
+     * Every frame the world is drawn: draw shapes in the 3D world with the canvas (see {@link WorldCanvas}). Not
+     * called when the server sets the feature policy {@code worlddraw} to {@code off}.
+     *
+     * @since 0.8.0
+     */
+    default void onWorldDraw(Consumer<WorldCanvas> listener) {
+        throw new UnsupportedOperationException("ClientEvents.onWorldDraw needs Arbor 0.8.0 or later");
+    }
 }

@@ -78,4 +78,14 @@ public interface Client {
     default boolean isKeyDown(int glfwKey) {
         throw new UnsupportedOperationException("Client.isKeyDown needs Arbor 0.8.0 or later");
     }
+
+    /**
+     * Whether the mouse button ({@code 0} left, {@code 1} right, {@code 2} middle) is held down right now; other
+     * buttons are not tracked by the game and read as {@code false}. There is no scroll polling.
+     *
+     * @since 0.8.0
+     */
+    default boolean isMouseDown(int button) {
+        throw new UnsupportedOperationException("Client.isMouseDown needs Arbor 0.8.0 or later");
+    }
 }

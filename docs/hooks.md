@@ -333,6 +333,12 @@ rename (`setAll`/`removeAll` change several keys in that one rename). A store th
 | `client_started` | `net.minecraft.client.Minecraft` | `onGameLoadFinished(GameLoadCookie)V` (private) | method entry | `this` |
 | `title_screen` | `net.minecraft.client.gui.screens.TitleScreen` | `init()V` (protected; runs again after a resize) | method entry | `this` |
 | `client_tick` | `net.minecraft.client.Minecraft` | `tick()V` | method entry | `this` |
+| `chat_received` | `net.minecraft.client.gui.components.ChatComponent` | `addServerSystemMessage(Component)V` and `addPlayerMessage(Component, MessageSignature, GuiMessageTag)V` | method entry | `this`, local 1 (`Component`, read with `getString()`) |
+| `screen_changed` | `net.minecraft.client.gui.Gui` | `setScreen(Screen)V` | method entry | `this` and local 1 (the new screen; the old one is `Gui.screen()`); fires `screen_opened` / `screen_closed` listeners with the simple class names |
+| `dimension_change` | `net.minecraft.client.multiplayer.ClientPacketListener` | `handleRespawn(ClientboundRespawnPacket)V` | every `return` (only reached on the client thread) | `this`; the agent compares `Minecraft.level`'s dimension with the last one and fires only when it differs |
+| `player_list_add` | `net.minecraft.client.multiplayer.ClientPacketListener` | `handlePlayerInfoUpdate(ClientboundPlayerInfoUpdatePacket)V` | every `return` | `this`, local 1 (`newEntries()`: new players' names) |
+| `player_list_remove` | `net.minecraft.client.multiplayer.ClientPacketListener` | `handlePlayerInfoRemove(ClientboundPlayerInfoRemovePacket)V` | every `return` | `this`, local 1 (`profileIds()`; names come from the ones `player_list_add` saw) |
+| `world_draw` | `net.minecraft.client.renderer.LevelRenderer` | `submitFeatures(LevelRenderState, SubmitNodeCollector, boolean)V` | before its `invokevirtual finalizeGizmoCollection` | `this`; the agent opens `collectPerFrameRenderThreadGizmos()`, mods draw through `WorldCanvas` (the game's `Gizmos`), then it closes the collection |
 | `client_stopping` | `net.minecraft.client.Minecraft` | `stop()V` | method entry | `this` |
 | `hud_text` | `net.minecraft.client.gui.Hud` | `extractRenderState(GuiGraphicsExtractor, DeltaTracker)V` | before its `invokevirtual extractChat` | `this` and local 1 (`GuiGraphicsExtractor`) |
 | `title_screen_built` (internal) | `net.minecraft.client.gui.screens.TitleScreen` | `init()V` | before every `return` (a second hook on the method that has `title_screen`) | `this` |
@@ -753,3 +759,18 @@ to its constructor, built in `ServerPacksSource.createPackRepository(LevelStorag
 **Still to be measured (phase 1b tests, not blockers for writing code):** an extra `arbor/<mod>/` folder beside the
 world (not scanned; the 1b removal test on a scratch world will show whether the game ignores it); and the `pack.mcmeta`
 layout for a pushed pack (1c).
+
+## Client events, world drawing and mouse polling (0.8.0)
+
+`ClientEvents.onChatReceived`, `onScreenOpened`, `onScreenClosed`, `onDimensionChanged`, `onPlayerListJoin`,
+`onPlayerListLeave` and `onWorldDraw`, plus `Client.isMouseDown`. The incoming-chat hooks sit on `ChatComponent`, not on
+the packet handlers (those move to the client thread after their entry), and not on `addClientSystemMessage`, so a mod's
+own `showMessage` never comes back as a received message. The packet-handler hooks are at `return`: the handlers throw
+when called off the client thread, so a return only happens on it.
+
+World drawing uses the game's own gizmo system (`net.minecraft.gizmos.Gizmos`): `WorldCanvas` calls `Gizmos.cuboid`,
+`line` and `billboardText` (and `setAlwaysOnTop` for `seeThrough`) while the per-frame collection is open, so shapes are
+depth-tested and drawn by the game with its own pipelines, no custom rendering. The budget is 512 shapes a frame per mod.
+A server turns it off with the feature policy `worlddraw=off` (the listeners are then not called). Mouse polling reads
+`MouseHandler.isLeftPressed/isRightPressed/isMiddlePressed`; the game tracks no other button, and there is no scroll
+polling.

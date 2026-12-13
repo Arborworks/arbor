@@ -123,6 +123,7 @@ final class EventBus implements ArborBridge.Sink {
         converters.put(HookPoint.CLIENT_STOPPING, (a, b) -> client.client(a));
         converters.put(HookPoint.JOIN_WORLD, (a, b) -> client.client(gameClient));
         converters.put(HookPoint.LEAVE_WORLD, (a, b) -> client.client(a));
+        converters.put(HookPoint.CHAT_RECEIVED, (a, b) -> chatText(b));
         client.modsScreen(modsMenu::screen);
         client.policies(network::serverPolicy);
         network.registry(this::registryIds, scheduler.forMod("arbor"));
@@ -208,6 +209,13 @@ final class EventBus implements ArborBridge.Sink {
             @Override public void onClientStopping(Consumer<Client> l) { add(HookPoint.CLIENT_STOPPING, modId, l); }
             @Override public void onHudText(Consumer<HudCanvas> l) { add(HookPoint.HUD_TEXT, modId, l); }
             @Override public void onScreenDraw(Consumer<dev.danielstephenson.arbor.api.UiCanvas> l) { add(HookPoint.SCREEN_DRAW, modId, l); }
+            @Override public void onChatReceived(Consumer<String> l) { add(HookPoint.CHAT_RECEIVED, modId, l); }
+            @Override public void onScreenOpened(Consumer<String> l) { add(SCREEN_OPENED, modId, l); }
+            @Override public void onScreenClosed(Consumer<String> l) { add(SCREEN_CLOSED, modId, l); }
+            @Override public void onDimensionChanged(Consumer<String> l) { add(HookPoint.DIMENSION_CHANGE, modId, l); }
+            @Override public void onPlayerListJoin(Consumer<String> l) { add(HookPoint.PLAYER_LIST_ADD, modId, l); }
+            @Override public void onPlayerListLeave(Consumer<String> l) { add(HookPoint.PLAYER_LIST_REMOVE, modId, l); }
+            @Override public void onWorldDraw(Consumer<dev.danielstephenson.arbor.api.WorldCanvas> l) { add(HookPoint.WORLD_DRAW, modId, l); }
             @Override public void onJoinWorld(Consumer<Client> l) { add(HookPoint.JOIN_WORLD, modId, l); }
             @Override public void onLeaveWorld(Consumer<Client> l) { add(HookPoint.LEAVE_WORLD, modId, l); }
             @Override public void onScreenBuilt(ScreenKind kind, Consumer<ScreenBuildContext> l) {
@@ -268,6 +276,113 @@ final class EventBus implements ArborBridge.Sink {
         return dispatch(event, a, b) instanceof Cancellable c && c.isCancelled();
     }
 
+    // Client-side events derived from the game's own calls (see HookPoint).
+    static final String SCREEN_OPENED = "screen_opened";
+    static final String SCREEN_CLOSED = "screen_closed";
+    /** The most players the name map remembers for the tab-list events. */
+    private static final int MAX_PLAYER_NAMES = 4096;
+    private final java.util.Map<Object, String> playerNames = new java.util.HashMap<>();
+    private final java.util.Map<String, CanvasBudget> worldBudgets = new java.util.HashMap<>();
+    private volatile String lastDimension;
+
+    /** Runs every listener of {@code event} with {@code value}; one that throws is reported and skipped. */
+    private void fanOut(String event, Object value) {
+        for (Listener l : listeners.getOrDefault(event, List.of())) {
+            try {
+                l.callback().accept(value);
+            } catch (Throwable t) {
+                ModFailures.report(l.modId(), event, t);
+            }
+        }
+    }
+
+    private static String chatText(Object component) {
+        if (component == null) {
+            return null;
+        }
+        return GameAccess.unchecked("Component.getString", () -> (String) Reflect.call(component, "getString"));
+    }
+
+    private String currentDimension() {
+        Object mc = gameClient;
+        if (mc == null) {
+            return null;
+        }
+        Object level = Facades.field(mc, "level");
+        return level == null ? null : GameAccess.dimension(level);
+    }
+
+    /** {@code Gui.setScreen(next)}: the old screen is still {@code gui.screen()}. */
+    private void screenChanged(Object gui, Object next) {
+        Object old = GameAccess.unchecked("Gui.screen", () -> Reflect.call(gui, "screen"));
+        if (old == next) {
+            return;
+        }
+        if (old != null) {
+            fanOut(SCREEN_CLOSED, old.getClass().getSimpleName());
+        }
+        if (next != null) {
+            fanOut(SCREEN_OPENED, next.getClass().getSimpleName());
+        }
+    }
+
+    /** The packet's new entries (ADD_PLAYER): remember uuid and name, tell the listeners. */
+    private void playerListAdd(Object packet) {
+        GameAccess.unchecked("ClientboundPlayerInfoUpdatePacket.newEntries", () -> {
+            for (Object entry : (Iterable<?>) Reflect.call(packet, "newEntries")) {
+                String name = (String) Reflect.call(Reflect.call(entry, "profile"), "name");
+                if (playerNames.size() < MAX_PLAYER_NAMES) {
+                    playerNames.put(Reflect.call(entry, "profileId"), name);
+                }
+                fanOut(HookPoint.PLAYER_LIST_ADD, name);
+            }
+            return null;
+        });
+    }
+
+    /** The packet's profile ids: the names come from the map filled by {@link #playerListAdd}. */
+    private void playerListRemove(Object packet) {
+        GameAccess.unchecked("ClientboundPlayerInfoRemovePacket.profileIds", () -> {
+            for (Object id : (Iterable<?>) Reflect.call(packet, "profileIds")) {
+                String name = playerNames.remove(id);
+                fanOut(HookPoint.PLAYER_LIST_REMOVE, name == null ? "" : name);
+            }
+            return null;
+        });
+    }
+
+    /**
+     * {@code world_draw}: opens the world renderer's per-frame gizmo collection, lets each mod draw on its own budget
+     * and closes it. Skipped when no mod listens or the server set the policy {@code worlddraw} to {@code off}.
+     */
+    private void worldDraw(Object levelRenderer) {
+        List<Listener> ls = listeners.get(HookPoint.WORLD_DRAW);
+        if (ls == null || ls.isEmpty() || gameClient == null
+                || network.serverPolicy(dev.danielstephenson.arbor.api.WorldCanvas.POLICY_KEY).filter("off"::equals).isPresent()) {
+            return;
+        }
+        AutoCloseable frame = GameAccess.unchecked("LevelRenderer.collectPerFrameRenderThreadGizmos",
+                () -> (AutoCloseable) Reflect.call(levelRenderer, "collectPerFrameRenderThreadGizmos"));
+        try {
+            for (Listener l : ls) {
+                CanvasBudget budget = worldBudgets.computeIfAbsent(l.modId(), id -> new CanvasBudget(
+                        dev.danielstephenson.arbor.api.WorldCanvas.MAX_SHAPES, "world drawing of " + id, System.err::println));
+                budget.newFrame();
+                try {
+                    l.callback().accept(new GameWorldCanvas(gameClient, budget));
+                } catch (Throwable t) {
+                    ModFailures.report(l.modId(), HookPoint.WORLD_DRAW, t);
+                }
+            }
+        } finally {
+            try {
+                frame.close();
+            } catch (Exception e) {
+                System.err.println("[arbor] closing the world gizmo collection failed: " + e);
+            }
+        }
+    }
+
     /** Runs the listeners; returns the facade they saw, or null if nobody listened. */
     private Object dispatch(String event, Object a, Object b) {
         switch (event) {
@@ -323,12 +438,40 @@ final class EventBus implements ArborBridge.Sink {
                     return null;
                 }
                 inWorld = true;
+                playerNames.clear();
+                lastDimension = currentDimension();
+            }
+            case HookPoint.SCREEN_CHANGED -> {
+                screenChanged(a, b);
+                return null;
+            }
+            case HookPoint.DIMENSION_CHANGE -> {
+                String dimension = currentDimension();
+                if (dimension != null && lastDimension != null && !dimension.equals(lastDimension)) {
+                    fanOut(HookPoint.DIMENSION_CHANGE, dimension);
+                }
+                lastDimension = dimension;
+                return null;
+            }
+            case HookPoint.PLAYER_LIST_ADD -> {
+                playerListAdd(b);
+                return null;
+            }
+            case HookPoint.PLAYER_LIST_REMOVE -> {
+                playerListRemove(b);
+                return null;
+            }
+            case HookPoint.WORLD_DRAW -> {
+                worldDraw(a);
+                return null;
             }
             case HookPoint.LEAVE_WORLD -> {
                 if (!inWorld) {
                     return null; // disconnect() also runs without a world (a cancelled connection attempt)
                 }
                 inWorld = false;
+                playerNames.clear();
+                lastDimension = null;
                 gameClient = a;
                 client.capture(a, false);
                 network.clientDisconnected();
