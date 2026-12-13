@@ -84,7 +84,19 @@ public final class ArborAgent {
 
     /** {@code /arbor}: lists the loaded mods. */
     static void registerBuiltins(CommandRegistry commands, List<String> mods) {
-        commands.forMod("arbor").register("arbor", sender ->
-                sender.reply("arbor: " + mods.size() + " mod(s) loaded: " + String.join(", ", mods)));
+        registerBuiltins(commands, mods, null);
+    }
+
+    /** As above; with a {@link ModSync}, {@code /arbor fingerprint} prints the code of this side's client mod set. */
+    static void registerBuiltins(CommandRegistry commands, List<String> mods, ModSync sync) {
+        dev.danielstephenson.arbor.api.CommandBuilder arbor = commands.forMod("arbor").command("arbor");
+        if (sync != null) {
+            arbor.literal("fingerprint", c -> c.executes(sender -> {
+                List<ModSet.Entry> set = sync.local();
+                sender.reply("arbor: client mod set fingerprint " + ModSet.fingerprint(set) + " (" + set.size() + " mod(s) in "
+                        + sync.setDir().getFileName() + "/, policy " + sync.policy().wire() + ")");
+            }));
+        }
+        arbor.executes(sender -> sender.reply("arbor: " + mods.size() + " mod(s) loaded: " + String.join(", ", mods)));
     }
 }
