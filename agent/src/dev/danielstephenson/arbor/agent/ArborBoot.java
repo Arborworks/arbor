@@ -24,6 +24,7 @@ final class ArborBoot {
         ModSync sync = new ModSync(side, modsDir);
         bus.modSync(sync);
         ArborAgent.registerBuiltins(commands, mods, sync);
+        sync.startHttp();
         List<ModSet.Entry> set = sync.local();
         ModLoader.log("modsync: " + (side == Side.SERVER ? "client set" : "this client's set") + " fp " + ModSet.fingerprint(set)
                 + " (" + set.size() + " mod(s) in " + sync.setDir().getFileName() + "/)"

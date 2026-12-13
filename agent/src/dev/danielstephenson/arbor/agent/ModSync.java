@@ -44,6 +44,11 @@ final class ModSync {
     private final ModSet.Cache cache = new ModSet.Cache();
     private volatile Policy policy = Policy.WARN;
     private volatile long graceTicks = 200;
+    private volatile int httpPort;
+    private volatile String httpBind = "0.0.0.0";
+    private volatile String httpPublic = "";
+    private volatile java.util.Map<String, String> urls = java.util.Map.of();
+    private volatile ModSyncHttp http;
     /** Client: the server's last message (kept after leaving, for the fix screen); the diff against our set. */
     private volatile ModSet.Message lastServer;
     private volatile ModSet.Diff lastDiff;
@@ -89,6 +94,37 @@ final class ModSync {
         if (word != null && Policy.of(word, null) == null) {
             ModLoader.log("modsync: policy \"" + word.trim() + "\" is not allow, warn or require; using warn");
         }
+        String port = p.getProperty("http-port");
+        if (port != null) {
+            try {
+                int n = Integer.parseInt(port.trim());
+                if (n < 0 || n > 65535) {
+                    throw new NumberFormatException();
+                }
+                httpPort = n;
+            } catch (NumberFormatException e) {
+                ModLoader.log("modsync: http-port \"" + port.trim() + "\" is not a port number; the download endpoint stays off");
+            }
+        }
+        httpBind = p.getProperty("http-bind", httpBind).trim();
+        String pub = p.getProperty("http-public", "").trim();
+        if (!pub.isEmpty() && !validUrl(pub) && !pub.matches(":[0-9]{1,5}")) {
+            ModLoader.log("modsync: http-public \"" + pub + "\" is not an http(s) URL or :port; ignored");
+            pub = "";
+        }
+        httpPublic = pub;
+        java.util.Map<String, String> mirrors = new java.util.TreeMap<>();
+        for (String key : p.stringPropertyNames()) {
+            if (key.startsWith("url.")) {
+                String url = p.getProperty(key).trim();
+                if (validUrl(url)) {
+                    mirrors.put(key.substring(4), url);
+                } else {
+                    ModLoader.log("modsync: " + key + " is not an http(s) URL without spaces; ignored");
+                }
+            }
+        }
+        urls = java.util.Map.copyOf(mirrors);
         String grace = p.getProperty("grace-seconds");
         if (grace != null) {
             try {
@@ -96,6 +132,36 @@ final class ModSync {
             } catch (NumberFormatException e) {
                 ModLoader.log("modsync: grace-seconds \"" + grace.trim() + "\" is not a number; using 10");
             }
+        }
+    }
+
+    static boolean validUrl(String u) {
+        return u.length() <= 300 && u.matches("https?://[^\\s]+");
+    }
+
+    /** Server: starts the download endpoint when {@code http-port} is set; returns the port, or -1 when it stays off. */
+    int startHttp() {
+        if (side != Side.SERVER || httpPort == 0 || http != null) {
+            return http == null ? -1 : http.port();
+        }
+        try {
+            ModSyncHttp h = new ModSyncHttp(httpBind, httpPort, setDir, this::local,
+                    this::serverMessage, System::currentTimeMillis);
+            h.start();
+            http = h;
+            ModLoader.log("modsync: serving " + local().size() + " client mod(s) at http://" + httpBind + ":" + h.port() + "/modset.txt");
+            return h.port();
+        } catch (IOException | RuntimeException e) {
+            ModLoader.log("modsync: could not start the download endpoint on " + httpBind + ":" + httpPort + ": " + e);
+            return -1;
+        }
+    }
+
+    void stopHttp() {
+        ModSyncHttp h = http;
+        http = null;
+        if (h != null) {
+            h.stop();
         }
     }
 
@@ -114,7 +180,11 @@ final class ModSync {
 
     /** Server: the message sent to each joining Arbor player. */
     String serverMessage() {
-        return ModSet.encodeServer(local(), policy.wire(), "");
+        ModSyncHttp h = http;
+        String base = !httpPublic.isEmpty() ? httpPublic : h != null ? ":" + h.port() : "";
+        List<ModSet.Entry> withUrls = local().stream().map(e -> urls.containsKey(e.id())
+                ? new ModSet.Entry(e.id(), e.version(), e.sha256(), e.size(), urls.get(e.id())) : e).toList();
+        return ModSet.encodeServer(withUrls, policy.wire(), base);
     }
 
     /** Client: the reply to a server's message. */
