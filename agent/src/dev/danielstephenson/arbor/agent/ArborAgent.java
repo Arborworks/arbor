@@ -82,9 +82,20 @@ public final class ArborAgent {
         return ClassLoader.getSystemResource(CLIENT_MAIN) != null ? Side.CLIENT : Side.SERVER;
     }
 
-    /** {@code /arbor}: lists the loaded mods. */
-    static void registerBuiltins(CommandRegistry commands, List<String> mods) {
-        commands.forMod("arbor").register("arbor", sender ->
+    /** {@code /arbor} lists the loaded mods; {@code /arbor reload <mod>} (operators, level 3) re-reads a mod's config file. */
+    static void registerBuiltins(CommandRegistry commands, List<String> mods, java.util.function.Function<String, String> reload) {
+        dev.danielstephenson.arbor.api.CommandBuilder arbor = commands.forMod("arbor").command("arbor");
+        arbor.literal("reload", sub -> {
+            sub.permission(3);
+            if (mods.isEmpty()) {
+                sub.argument("mod", dev.danielstephenson.arbor.api.ArgType.WORD);
+            } else {
+                sub.argument("mod", dev.danielstephenson.arbor.api.ArgType.choice(mods.toArray(String[]::new)));
+            }
+            sub.executes(sender -> sender.reply(reload.apply(sender.args().string("mod"))));
+        });
+        arbor.executes(sender ->
                 sender.reply("arbor: " + mods.size() + " mod(s) loaded: " + String.join(", ", mods)));
+        arbor.register();
     }
 }

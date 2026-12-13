@@ -16,11 +16,21 @@ import java.util.TreeMap;
 final class PropertiesConfig implements ModConfig {
     private final Path file;
     private final ModLogger log;
-    private final Properties values = new Properties();
+    private volatile Properties values = new Properties();
+    private final java.util.List<java.util.function.Consumer<ModConfig>> reloadListeners =
+            new java.util.concurrent.CopyOnWriteArrayList<>();
+    private final String modId;
+    /** The mod's own onConfigChanged, set by the loader; run after the {@code onReload} callbacks. */
+    private volatile java.util.function.Consumer<ModConfig> changed = c -> { };
     private final Map<String, String> defaults = new TreeMap<>();
     private final boolean existed;
 
     PropertiesConfig(Path file, ModLogger log) {
+        this(file, log, "unknown");
+    }
+
+    PropertiesConfig(Path file, ModLogger log, String modId) {
+        this.modId = modId;
         this.file = file;
         this.log = log;
         this.existed = Files.isRegularFile(file);
@@ -65,6 +75,44 @@ final class PropertiesConfig implements ModConfig {
         return file;
     }
 
+    void changedHook(java.util.function.Consumer<ModConfig> hook) {
+        this.changed = hook;
+    }
+
+    @Override
+    public void onReload(java.util.function.Consumer<ModConfig> callback) {
+        if (callback != null) {
+            reloadListeners.add(callback);
+        }
+    }
+
+    @Override
+    public boolean reload() {
+        Properties next = new Properties();
+        if (Files.isRegularFile(file)) {
+            try (Reader r = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
+                next.load(r);
+            } catch (IOException | IllegalArgumentException e) {
+                log.warn("could not reload " + file + ", keeping the old values: " + e);
+                return false;
+            }
+        }
+        values = next;
+        for (java.util.function.Consumer<ModConfig> l : reloadListeners) {
+            try {
+                l.accept(this);
+            } catch (Throwable t) {
+                ModFailures.report(modId, "config onReload", t);
+            }
+        }
+        try {
+            changed.accept(this);
+        } catch (Throwable t) {
+            ModFailures.report(modId, "onConfigChanged", t);
+        }
+        return true;
+    }
+
     /** The keys the Mods screen shows: those in the file and those the mod asked for, with the current values. */
     Map<String, String> entries() {
         Map<String, String> all = new TreeMap<>(defaults);
@@ -85,7 +133,10 @@ final class PropertiesConfig implements ModConfig {
             next.store(w, "arbor config for " + modId + " (saved from the Mods screen)");
         }
         Files.move(tmp, file, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-        values.putAll(next);
+        Properties merged = new Properties();
+        merged.putAll(values);
+        merged.putAll(next);
+        values = merged;
     }
 
     /** After onLoad: if there was no file and the mod asked for keys, write them with their defaults. */

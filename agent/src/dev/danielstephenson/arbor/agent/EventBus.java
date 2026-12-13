@@ -414,7 +414,21 @@ final class EventBus implements ArborBridge.Sink {
                 }
             }
         }
+        if (value instanceof PlayerDeath death) {
+            dropExtra(death);
+        }
         return value;
+    }
+
+    /** The drops listeners added with {@link PlayerDeath#addDrop}, spawned where the player died. */
+    private static void dropExtra(PlayerDeath death) {
+        for (PlayerDeath.Drop d : death.drops()) {
+            try {
+                death.player().dropItem(d.item(), d.count());
+            } catch (RuntimeException e) {
+                System.err.println("[arbor] could not drop " + d.count() + " x " + d.item().id() + " on death: " + e);
+            }
+        }
     }
 
     /**

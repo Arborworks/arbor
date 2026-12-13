@@ -135,6 +135,22 @@ final class ItemAccess {
         return Reflect.call(Reflect.call(result, "result"), "get");
     }
 
+    /** Drops {@code count} of the item as item entities at the player (one per full stack), not via the inventory. */
+    static void drop(Object serverPlayer, dev.danielstephenson.arbor.api.ItemSpec spec, String arborId, int count) {
+        GameAccess.unchecked("drop item", () -> {
+            Object level = Reflect.call(serverPlayer, "level");
+            int remaining = count;
+            while (remaining > 0) {
+                Object stack = stack(serverPlayer, spec, arborId, 1);
+                int chunk = Math.min(remaining, (Integer) Reflect.call(stack, "getMaxStackSize"));
+                Reflect.call(stack, "setCount", chunk);
+                remaining -= chunk;
+                Reflect.call(serverPlayer, "spawnAtLocation", level, stack);
+            }
+            return null;
+        });
+    }
+
     /** Puts the stack in the player's inventory; what does not fit is dropped (the game's own method). */
     static void give(Object serverPlayer, Object stack) {
         GameAccess.unchecked("Inventory.placeItemBackInInventory", () -> {
