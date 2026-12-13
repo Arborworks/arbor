@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.7.0 (2026-12-12)
+
 - **UI tree (U1c): images, tooltips, enabledIf/visibleIf.** `Ui.image` (PNG from the mod jar via `ModContext.resource`,
   or an existing texture id), `.tooltip`, `.enabledIf`, `.visibleIf`; image limits and texture budgets, a placeholder
   plus one log line on failure, textures released on close (new `screen_removed` hook). `Node` gains compatible fields.
@@ -83,14 +85,6 @@
   `arbor/caps` channel after the hello; vanilla clients, old Arbor clients and old servers ignore it and keep working
   (the hello is unchanged). Proven by `UiWireTest` (round trips, malformed input, fuzz), `ModRobustnessTest` rows and `check.sh`.
 
-- **UI canvas (U2a): custom drawing in a UI screen.** `Ui.canvas(width, height, painter)` reserves a rectangle in the
-  tree; every frame the painter gets a `UiCanvas` (origin at the rectangle's top-left) with `fill`, `fillGradient`,
-  `outline`, `text` (scale, shadow, wrapping), `texture` (vanilla or mod-jar texture ids) and `item`. No game types,
-  GL state or pipelines reach the mod; a screen may draw 2000 primitives per frame, after which draws are ignored with
-  one log line. `ClientEvents.onScreenDraw(Consumer<UiCanvas>)` draws over any Arbor-made screen. Compatibility: both
-  are default methods that throw "needs Arbor 0.7.0 or later" on an older Arbor. Drawing is not clipped to the canvas
-  (scissor comes with U2b). The example client mod gains a `canvas-demo` key (V), its seventh;
-  `check.sh` proves it on a real client (`scripts/client-steps-ui-canvas.sh`). See docs/ui.md.
 - **UI tree (U1a): `Client.openScreen(UiScreen)`.** Screens are described with `Ui.column/row/grid/frame/label/button/
   textField/spacer`; the agent builds real `LinearLayout`/`GridLayout`/`Button`/`EditBox` widgets from the tree, scrolls
   it when it does not fit, and checks limits (depth 12, 2000 nodes, unique ids). `UiState` reads field values;
