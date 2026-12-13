@@ -21,7 +21,13 @@ final class ArborBoot {
         EventBus bus = new EventBus(commands);
         ModLoader loader = new ModLoader(modsDir, side, bus, commands);
         List<String> mods = loader.loadAll();
-        ArborAgent.registerBuiltins(commands, mods);
+        ModSync sync = new ModSync(side, modsDir);
+        bus.modSync(sync);
+        ArborAgent.registerBuiltins(commands, mods, sync);
+        List<ModSet.Entry> set = sync.local();
+        ModLoader.log("modsync: " + (side == Side.SERVER ? "client set" : "this client's set") + " fp " + ModSet.fingerprint(set)
+                + " (" + set.size() + " mod(s) in " + sync.setDir().getFileName() + "/)"
+                + (side == Side.SERVER ? ", policy " + sync.policy().wire() : ""));
         ArborBridge.install(bus);
 
         // The hook table depends on the game version (version.json in the game jar). The system loader

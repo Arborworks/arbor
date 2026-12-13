@@ -126,7 +126,8 @@ hash differs; the dangerous case of a rebuild that kept its version number).
 
 ### Policy
 
-Set by the server owner (`allow`, `warn`, `require`; default `warn`).
+Set by the server owner in `config/arbor-modsync.properties` (`policy=allow|warn|require`, default `warn`;
+`grace-seconds=<0..3600>`, default 10; an unknown word falls back to `warn` with a log line).
 
 - `allow`: the check runs and is logged; the client is not told anything is wrong.
 - `warn`: the client sees the diff and the one-click fix; it may play anyway.
@@ -135,6 +136,8 @@ Set by the server owner (`allow`, `warn`, `require`; default `warn`).
   `arbor/modset` (an older Arbor) is removed under `require` with a message naming the Arbor version it needs.
   Vanilla clients (no Arbor hello at all) are not affected by this policy; whether they may join at all is the
   server's existing business.
+
+![A client whose set differs, removed by policy require, with the diff in the message](media/modsync-require-kick.png)
 
 ## 4. Applying a different set on the client
 
@@ -161,7 +164,12 @@ An optional small HTTP server (`modsync.http-port` > 0) serves exactly the clien
 The pack-file `url` per mod (section 3) is an alternative or mirror; clients try the mirror first when present and
 fall back to the endpoint, verifying the hash either way.
 
-## 6. Commands
+## 6. Commands and log lines
 
-- `/arbor fingerprint` (server and client): prints the fingerprint of the local client set and the count.
-- The server prints the same code at start (`modsync: client set fp <code> (<n> mod(s)), policy <policy>`).
+- `/arbor fingerprint` (server console and operators): prints the fingerprint of the server's client set, the
+  number of jars and the policy. On a client the same code is logged at start and shown on the Mods screen.
+- Start-up line, both sides: `modsync: client set fp <code> (<n> mod(s) in client-mods/), policy <policy>`
+  (a client says `this client's set` and `mods/`).
+- On join, the server logs `modsync: <player>: <diff summary> (fp <theirs>, server <ours>); policy <policy>` and the
+  client logs `modsync: server mod set fp <theirs>, this client fp <ours>, policy <policy>: <diff summary>`. The
+  summary is `same mods` or the non-empty parts of `missing a, b; different c; extra d` (six ids, then `and N more`).

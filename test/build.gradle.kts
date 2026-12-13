@@ -89,6 +89,13 @@ val uiWireTest by tasks.registering(JavaExec::class) {
     mainClass.set("dev.danielstephenson.arbor.agent.UiWireTest")
 }
 
+val modSetTest by tasks.registering(JavaExec::class) {
+    group = "verification"
+    description = "Mod set fingerprint (the spec's test vectors), messages, diff and policy (no game)."
+    classpath = sourceSets.main.get().runtimeClasspath
+    mainClass.set("dev.danielstephenson.arbor.agent.ModSetTest")
+}
+
 val serverScreensTest by tasks.registering(JavaExec::class) {
     group = "verification"
     description = "Server screen sessions and abuse checks with a fake transport (no game)."

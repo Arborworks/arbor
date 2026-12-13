@@ -1,0 +1,223 @@
+package dev.danielstephenson.arbor.agent;
+
+import dev.danielstephenson.arbor.agent.ModSet.Entry;
+import dev.danielstephenson.arbor.api.Side;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.jar.JarEntry;
+import java.util.jar.JarOutputStream;
+
+/** Mod-set fingerprint, messages, diff and the judge (docs/mod-set-sync.md; no game). */
+public final class ModSetTest {
+    private static int checks;
+
+    public static void main(String[] args) throws Exception {
+        vectors();
+        messages();
+        diffs();
+        malformed();
+        folders();
+        System.out.println("ModSetTest: PASS (" + checks + " checks)");
+    }
+
+    private static void eq(Object expected, Object actual, String what) {
+        checks++;
+        if (!expected.equals(actual)) {
+            throw new AssertionError(what + ": expected " + expected + " but got " + actual);
+        }
+    }
+
+    private static void yes(boolean b, String what) {
+        eq(true, b, what);
+    }
+
+    private static String sha(String s) {
+        return ModSet.sha256(s.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static Entry e(String id, String v, String shaOf) {
+        return new Entry(id, v, sha(shaOf));
+    }
+
+    /** The five vectors of the spec's table, byte for byte. */
+    private static void vectors() {
+        Entry a1 = e("alpha", "1.0.0", "alpha 1.0.0");
+        Entry a2 = e("alpha", "1.1.0", "alpha 1.1.0");
+        Entry b = e("beta", "2.0", "beta 2.0");
+        Entry l = e("~loose-jar", "unknown", "loose");
+        eq("0a9273e2489a1b7e0f4ec336d8d1238459a2f6f21f5463ddfba4e181c8e85245", a1.sha256(), "A1 hash");
+        eq("b5e0eee6e28efca6d6ad05d7b8a94631576037ec9e5ff6d305fe89faa0e1032e", l.sha256(), "L hash");
+        eq("90a65eb4909e", ModSet.fingerprint(List.of()), "empty set");
+        eq("a18462c129c7", ModSet.fingerprint(List.of(a1)), "one");
+        eq("0c79a628acde", ModSet.fingerprint(List.of(b, a1)), "two, given unsorted");
+        eq("0c79a628acde", ModSet.fingerprint(List.of(a1, b)), "two, sorted");
+        eq("4875c995b0fa", ModSet.fingerprint(List.of(a2)), "alpha 1.1.0");
+        eq("dca927328f92", ModSet.fingerprint(List.of(b, l, a1)), "with a loose jar");
+    }
+
+    private static void messages() {
+        Entry a = new Entry("alpha", "1.0.0", sha("a"), 123, "https://example.test/a.jar");
+        Entry b = new Entry("beta", "2.0", sha("b"), 9, "");
+        String text = ModSet.encodeServer(List.of(b, a), "require", "http://127.0.0.1:1/");
+        ModSet.Message m = ModSet.parse(text);
+        eq(ModSet.fingerprint(List.of(a, b)), m.fingerprint(), "server message fp");
+        eq("require", m.policy(), "policy");
+        eq("http://127.0.0.1:1/", m.http(), "http");
+        eq(List.of(a, b), m.mods(), "mods with size and url, sorted");
+        ModSet.Message c = ModSet.parse(ModSet.encodeClient(List.of(b, a)));
+        eq(2, c.mods().size(), "client mods");
+        eq(-1L, c.mods().get(0).size(), "client entries carry no size");
+        // too many entries: only the code travels
+        List<Entry> many = new ArrayList<>();
+        for (int i = 0; i < ModSet.MAX_CLIENT_MODS + 1; i++) {
+            many.add(new Entry("m" + i, "1", sha("m" + i)));
+        }
+        ModSet.Message t = ModSet.parse(ModSet.encodeClient(many));
+        yes(t.truncated() && t.mods().isEmpty(), "truncated client reply");
+        eq(ModSet.fingerprint(many), t.fingerprint(), "truncated reply keeps the code");
+        yes(ModSet.encodeClient(many).length() < 200, "truncated reply is tiny");
+        // unknown records and trailing fields are ignored (the extension point)
+        String future = text.replace("policy require\n", "policy require\nflair purple\n") + "mod gamma 1 " + sha("g") + " 5 u extra fields\n";
+        try {
+            ModSet.parse(future);
+            yes(false, "a mod line the fp does not cover is refused");
+        } catch (IllegalArgumentException ok) {
+            checks++;
+        }
+        ModSet.parse(text.replace("policy require\n", "policy require\nflair purple\n"));
+        checks++;
+        // the biggest legal server message fits the 1 MiB limit to a client
+        List<Entry> max = new ArrayList<>();
+        for (int i = 0; i < ModSet.MAX_MODS; i++) {
+            max.add(new Entry("mod-" + "x".repeat(50) + i, "1.2.3-beta+build", sha("m" + i), 99_999_999L, "https://example.test/" + "p".repeat(150) + i));
+        }
+        yes(ModSet.encodeServer(max, "warn", "").length() < Networking.MAX_TO_CLIENT, "512 mods fit one message");
+    }
+
+    private static void diffs() {
+        Entry a = e("alpha", "1.0.0", "a1");
+        Entry b = e("beta", "2.0", "b");
+        Entry g = e("gamma", "1.0", "g");
+        Entry a2 = e("alpha", "1.1.0", "a2");
+        Entry bRebuilt = e("beta", "2.0", "b-rebuilt");
+        ModSet.Diff same = ModSet.diff(List.of(a, b), List.of(b, a));
+        yes(same.matches() && !same.blocks(), "same sets in another order");
+        eq("same mods", same.summary(), "same summary");
+        ModSet.Diff d = ModSet.diff(List.of(a, b, g), List.of(a2, bRebuilt, e("delta", "1", "d")));
+        eq(List.of("gamma"), d.missing().stream().map(Entry::id).toList(), "missing");
+        eq(List.of("delta"), d.extra().stream().map(Entry::id).toList(), "extra");
+        eq(2, d.different().size(), "different");
+        yes(!d.different().get(0).sameVersion(), "alpha: other version");
+        yes(d.different().get(1).sameVersion(), "beta: same version, other file");
+        yes(d.blocks() && !d.matches(), "blocks");
+        eq("missing gamma; different alpha, beta; extra delta", d.summary(), "summary");
+        ModSet.Diff onlyExtra = ModSet.diff(List.of(a), List.of(a, g));
+        yes(!onlyExtra.blocks() && !onlyExtra.matches(), "extra mods never block");
+        eq("missing a, b, c, d, e, f and 2 more", ModSet.diff(
+                List.of(e("a", "1", "1"), e("b", "1", "1"), e("c", "1", "1"), e("d", "1", "1"), e("e", "1", "1"),
+                        e("f", "1", "1"), e("g", "1", "1"), e("h", "1", "1")), List.of()).summary(), "long summary");
+    }
+
+    private static void malformed() {
+        String fp = ModSet.fingerprint(List.of());
+        String[] bad = {
+            "", "arbor-modset 2\nfp " + fp, "arbor-modset 1\n", "arbor-modset 1\nfp zzz\n",
+            "arbor-modset 1\nfp " + fp + "\nmod UPPER 1 " + sha("x") + "\n",
+            "arbor-modset 1\nfp " + fp + "\nmod a 1 notahash\n",
+            "arbor-modset 1\nfp " + fp + "\nmod a 1 " + sha("x") + " big\n",
+            "arbor-modset 1\nfp 000000000000\nmod a 1 " + sha("x") + "\n",
+        };
+        for (String s : bad) {
+            try {
+                ModSet.parse(s);
+                yes(false, "accepted: " + s.replace("\n", "|"));
+            } catch (IllegalArgumentException ok) {
+                checks++;
+            }
+        }
+    }
+
+    private static Path jar(Path dir, String file, String descriptor, String payload) throws IOException {
+        Path p = dir.resolve(file);
+        try (OutputStream out = Files.newOutputStream(p); JarOutputStream j = new JarOutputStream(out)) {
+            if (descriptor != null) {
+                j.putNextEntry(new JarEntry("arbor-mod.properties"));
+                j.write(descriptor.getBytes(StandardCharsets.UTF_8));
+                j.closeEntry();
+            }
+            j.putNextEntry(new JarEntry("payload.txt"));
+            j.write(payload.getBytes(StandardCharsets.UTF_8));
+            j.closeEntry();
+        }
+        return p;
+    }
+
+    /** Real jars in real folders: scanning, duplicate ids, a broken jar, the cache, the server/client folders and the judge. */
+    private static void folders() throws Exception {
+        Path root = Files.createTempDirectory("modset-test");
+        try {
+            Path mods = Files.createDirectories(root.resolve("mods"));
+            Path clientMods = Files.createDirectories(root.resolve("client-mods"));
+            jar(clientMods, "alpha-1.0.jar", "id=alpha\nversion=1.0.0\n", "a");
+            jar(clientMods, "beta.jar", "id=beta\nversion=2.0\n", "b");
+            jar(clientMods, "zz-loose.jar", null, "l");
+            jar(clientMods, "zz-alpha-dup.jar", "id=alpha\nversion=9\n", "dup");
+            Files.writeString(clientMods.resolve("broken.jar"), "not a zip");
+            Files.writeString(clientMods.resolve("notes.txt"), "ignored");
+            List<String> problems = new ArrayList<>();
+            List<Entry> set = ModSet.scan(clientMods, problems::add);
+            eq(List.of("alpha", "beta", "~zz-loose"), set.stream().map(Entry::id).toList(), "scanned ids");
+            eq("1.0.0", set.get(0).version(), "first jar by file name wins a duplicate id");
+            eq("unknown", set.get(2).version(), "no descriptor: unknown");
+            eq(2, problems.size(), "a duplicate and a broken jar are reported");
+            eq(ModSet.fileSha256(clientMods.resolve("beta.jar")), set.get(1).sha256(), "file hash");
+
+            ModSync server = new ModSync(Side.SERVER, mods);
+            eq(clientMods.toRealPath(), server.setDir().toRealPath(), "server set folder is client-mods/");
+            ModSet.Message told = ModSet.parse(server.serverMessage());
+            eq("warn", told.policy(), "default policy");
+            eq(server.fingerprint(), told.fingerprint(), "message fp");
+
+            // a client with the same jars, a rebuilt one and an extra one
+            Path game = Files.createDirectories(root.resolve("game/mods"));
+            jar(game, "alpha.jar", "id=alpha\nversion=1.0.0\n", "a");
+            jar(game, "beta.jar", "id=beta\nversion=2.0\n", "b-rebuilt");
+            jar(game, "extra.jar", "id=extra\nversion=1\n", "x");
+            ModSync client = new ModSync(Side.CLIENT, game);
+            ModSet.Diff diff = client.serverMessage(told);
+            eq("missing ~zz-loose; different beta; extra extra", diff.summary(), "client diff");
+            yes(client.lastServer() == told && client.lastDiff() == diff, "client keeps the server's message");
+            ModSync.Verdict v = server.judge(ModSet.parse(client.clientReply()));
+            yes(!v.same() && v.blocks(), "server judges the client: " + v.text());
+            yes(v.text().startsWith("missing ~zz-loose; different beta; extra extra (fp "), "verdict text: " + v.text());
+
+            // match the server: same code, no diff
+            Files.delete(game.resolve("beta.jar"));
+            Files.delete(game.resolve("extra.jar"));
+            jar(game, "beta.jar", "id=beta\nversion=2.0\n", "b");
+            jar(game, "zz-loose.jar", null, "l");
+            ModSet.Message sameReply = ModSet.parse(client.clientReply());
+            eq(server.fingerprint(), sameReply.fingerprint(), "matching client has the server's code");
+            yes(server.judge(sameReply).same(), "judged same");
+
+            // policy file
+            Files.createDirectories(root.resolve("config"));
+            Files.writeString(root.resolve("config/arbor-modsync.properties"), "policy=require\ngrace-seconds=5\n");
+            ModSync strict = new ModSync(Side.SERVER, mods);
+            eq(ModSync.Policy.REQUIRE, strict.policy(), "policy from file");
+            eq(100L, strict.graceTicks(), "grace seconds in ticks");
+            Files.writeString(root.resolve("config/arbor-modsync.properties"), "policy=banana\n");
+            eq(ModSync.Policy.WARN, new ModSync(Side.SERVER, mods).policy(), "unknown policy falls back to warn");
+            yes(new ModSync(Side.SERVER, root.resolve("nowhere/mods")).local().isEmpty(), "no client-mods folder: empty set");
+        } finally {
+            try (var walk = Files.walk(root)) {
+                walk.sorted(java.util.Comparator.reverseOrder()).forEach(p -> p.toFile().delete());
+            }
+        }
+    }
+}

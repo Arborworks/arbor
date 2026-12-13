@@ -17,6 +17,8 @@
 # ARBOR_CLIENT_MODS (extra client mod jars, space separated), ARBOR_SERVER_MODS (extra server mod jars),
 # ARBOR_HELLO (default 1; 0 leaves out the hello-arbor example mods, so screenshots show only your mods and
 # the checks wait for Arbor's own join and network lines instead of the example mods' proofs),
+# ARBOR_SERVER_CLIENT_MODS (jars for the server's client-mods/ folder: the set a client is expected to run, see
+# docs/mod-set-sync.md), ARBOR_MODSYNC_POLICY (allow|warn|require, written to the server's config/arbor-modsync.properties),
 # ARBOR_CLIENT_STEPS (a script sourced once the player is in the world; it can use the helpers below,
 # e.g. `client_key F8`, `client_shot name`, `wait_client 'pattern' 30`, `wait_for 'pattern' 30` (server)).
 set -euo pipefail
@@ -56,6 +58,14 @@ rm -f "$SERVER_DIR"/mods/*.jar
 HELLO="${ARBOR_HELLO:-1}"
 [ "$HELLO" = 0 ] || cp build/jars/hello-arbor.jar "$SERVER_DIR/mods/"
 for j in ${ARBOR_SERVER_MODS:-}; do cp "$j" "$SERVER_DIR/mods/"; done
+if [ -n "${ARBOR_SERVER_CLIENT_MODS:-}" ]; then
+  mkdir -p "$SERVER_DIR/client-mods"
+  for j in $ARBOR_SERVER_CLIENT_MODS; do cp "$j" "$SERVER_DIR/client-mods/"; done
+fi
+if [ -n "${ARBOR_MODSYNC_POLICY:-}" ]; then
+  mkdir -p "$SERVER_DIR/config"
+  printf 'policy=%s\n' "$ARBOR_MODSYNC_POLICY" >> "$SERVER_DIR/config/arbor-modsync.properties"
+fi
 [ "$HELLO" = 0 ] || printf 'greeting=Hi there\nreport-every-seconds=30\nprotect-at-or-below-y=-62\ndeny-place-at-or-above-y=-60\n' > "$SERVER_DIR/config/hello-arbor.properties"
 # The test resource pack (scripts/test-resource-pack.py: the virtual ruby's model), served on loopback and
 # pushed by the server; the client's servers.dat entry accepts it, so no prompt (ARBOR_CLIENT_PACK=0: none).
