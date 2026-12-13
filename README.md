@@ -246,6 +246,9 @@ Screens and text from the other mods (each repo's README has more):
 ![The title "Rivermark, Your nation" shown on entering claimed land](docs/media/gallery-nations-title.png)
 *nations: a title shows the owner of the chunk the player walks into.*
 
+![/pets list in the chat with two tamed pets, Bessie the cow and Truffle the pig, and the pig in front of the player](docs/media/gallery-pets-list.png)
+*pets: `/pets list` shows the tamed mobs, their mode and which one is selected.*
+
 ![The minimap in the top-left corner at its default size](docs/media/gallery-minimap-corner.png)
 *minimap: a client mod that draws a corner map from the loaded chunks.*
 
