@@ -20,6 +20,8 @@ final class UiTrees {
             case BUTTON -> UiWire.Kind.BUTTON;
             case TEXT_FIELD -> UiWire.Kind.TEXT_FIELD;
             case SPACER -> UiWire.Kind.SPACER;
+            // sliders, toggles, images, canvases and the rest are client-only for now: a server screen is refused
+            default -> throw new UiWire.WireException("a server screen cannot carry a " + n.kind() + " node yet");
         };
         List<UiWire.Node> kids = new ArrayList<>();
         for (Node c : n.children()) {

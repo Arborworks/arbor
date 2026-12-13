@@ -90,6 +90,10 @@ public final class ServerScreensTest {
         refused(() -> s.open(p, screen(), null), "null events");
         ScreenSession big = s.open(p, UiScreen.builder("x".repeat(5000)).root(Ui.label("a")).build(), EVENTS);
         check(big.status() == ScreenSession.Status.REFUSED, "a screen the wire refuses gives REFUSED");
+        int before = sent.size();
+        ScreenSession slider = s.open(p, UiScreen.builder("s").root(Ui.slider("v", "Volume", 0, 10, 1, 5)).build(), EVENTS);
+        check(slider.status() == ScreenSession.Status.REFUSED && sent.size() == before,
+                "a client-only widget (slider) is refused, not sent, and does not throw");
     }
 
     private static void events() {
@@ -105,6 +109,8 @@ public final class ServerScreensTest {
         refused(() -> a.setText("go", "x"), "setText on a button");
         refused(() -> a.setText("nope", "x"), "setText on an unknown id");
         UiScreen two = UiScreen.builder("two").root(Ui.column(Ui.button("other", "Other"))).build();
+        check(!a.replace(UiScreen.builder("s").root(Ui.slider("v", "Volume", 0, 10, 1, 5)).build()) && a.isOpen(),
+                "a replacement with a client-only widget is refused and the screen stays open");
         check(a.replace(two), "replace sends the new tree");
         s.fromClient(p, ev(1, 4, EventKind.CLICK, "go", null, Map.of()));
         s.fromClient(p, ev(1, 5, EventKind.CLICK, "other", null, Map.of()));

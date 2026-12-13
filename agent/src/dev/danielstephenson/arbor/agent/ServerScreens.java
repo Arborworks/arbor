@@ -155,7 +155,13 @@ final class ServerScreens {
             if (status != Status.OPEN) {
                 return false;
             }
-            UiWire.Node wire = UiTrees.toWire(screen.root());
+            UiWire.Node wire;
+            try {
+                wire = UiTrees.toWire(screen.root());
+            } catch (UiWire.WireException e) {
+                ModLoader.log("ui-server: replacement for screen " + id + " cannot be sent: " + e.getMessage());
+                return false;
+            }
             if (!sendLimited(this, new UiWire.Replace(id, ++serverSeq, wire))) {
                 return false;
             }

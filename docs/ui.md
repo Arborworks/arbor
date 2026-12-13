@@ -171,7 +171,9 @@ The policy is advice enforced by the mod, not by the game: it works because the 
 
 A server mod can open a screen on one player's client with `Player.openScreen(UiScreen, ScreenEvents)`. The tree is the
 same `UiScreen` a client mod builds; the agent sends it on the `arbor/ui` channel and the client shows it with the U1
-builder. The player's actions come back as events on `arbor/uievent`.
+builder. The player's actions come back as events on `arbor/uievent`. A server screen can use columns, rows, grids, frames, labels,
+buttons, text fields and spacers; a tree with a client-only widget (slider, toggle, cycle, list, tabs, item icon,
+image, canvas) is not sent: `openScreen` gives `REFUSED` and `replace` returns false, and the agent logs why.
 
 ```java
 ScreenSession screen = player.openScreen(
@@ -190,7 +192,7 @@ if (!screen.isOpen()) {
 ```
 
 `ScreenSession.status()` is `OPEN`, `CLOSED`, or why the screen did not open: `NO_ARBOR` (vanilla client, or no hello
-yet), `NO_UI_SUPPORT` (Arbor client without server screens), `REFUSED`, `RATE_LIMITED`. Nothing is shown and nothing
+yet), `NO_UI_SUPPORT` (Arbor client without server screens), `REFUSED` (too big, or a client-only widget), `RATE_LIMITED`. Nothing is shown and nothing
 crashes in those cases; a chat fallback is a later step (U3c).
 
 - **Events.** `ScreenEvents` has `onClick(session, buttonId)`, `onSubmit(session, buttonId, fields)` (a button press on
