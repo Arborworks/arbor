@@ -119,6 +119,7 @@ final class ModsMenu {
     /** Flips the theme, saves it, shows this screen again with the new label and reloads the resources. */
     private void toggleTheme(Client c) {
         theme.setEnabled(!theme.enabled());
+        c.closeScreen(); // back to the parent first, so Done does not return to this screen's stale label
         c.openScreen(screen());
         theme.reload(client.minecraft());
     }

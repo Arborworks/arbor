@@ -11,6 +11,11 @@ import java.util.function.IntSupplier;
  * one blit; the time spent is measured and logged now and then ({@code title decor: ...}).
  */
 final class TitleDecor {
+    static final String WORDMARK = "arbor:textures/gui/theme/wordmark.png";
+    private static final int WORDMARK_TOP = 76;      // just under the 44 px logo that starts at y=30
+    private static final int WORDMARK_MAX_H = 28;
+    private static final int WORDMARK_W = 148;       // the pack's wordmark.png (2x of the largest size drawn)
+    private static final int WORDMARK_H = 56;
     static final String SHEET = "arbor:textures/gui/theme/leaves_sheet.png";
     private static final int LEAVES = 36;
     private static final int SPRITES = 4;
@@ -28,7 +33,7 @@ final class TitleDecor {
     private final Leaf[] leaves = new Leaf[LEAVES];
     private long last;
     private int lastW, lastH;
-    private Object identifier, pipeline;
+    private Object identifier, wordmark, pipeline;
     private long spentNanos;
     private int frames;
 
@@ -99,12 +104,31 @@ final class TitleDecor {
         try {
             int h = (Integer) Facades.field(screen, "height");
             Object font = Facades.field(screen, "font");
+            drawWordmark(screen, extractor, h);
             int n = modCount.getAsInt();
             String line = "Arbor " + Versions.ARBOR + " · " + n + (n == 1 ? " mod" : " mods");
             Reflect.call(extractor, "text", font, line, 2, h - 20, VERSION_COLOR);
         } catch (ReflectiveOperationException | RuntimeException e) {
             once("version", e);
         }
+    }
+
+    /**
+     * The "ARBOR" wordmark under the logo, where the game's "Java Edition" subtitle was (edition.png is blank
+     * while the theme is on). It is as tall as the gap down to the first button allows (the buttons start at
+     * height/4+48), at most 28 px, and skipped when the gap is under 12 px.
+     */
+    private void drawWordmark(Object screen, Object extractor, int h) throws ReflectiveOperationException {
+        int w = (Integer) Facades.field(screen, "width");
+        int gap = h / 4 + 48 - WORDMARK_TOP - 4;
+        int dh = Math.min(WORDMARK_MAX_H, gap);
+        if (dh < 12) {
+            return;
+        }
+        resolve(extractor);
+        int dw = Math.round(dh * (float) WORDMARK_W / WORDMARK_H);
+        Reflect.call(extractor, "blit", pipeline, wordmark, (w - dw) / 2, WORDMARK_TOP, 0f, 0f, dw, dh, WORDMARK_W,
+                WORDMARK_H, WORDMARK_W, WORDMARK_H);
     }
 
     private Leaf spawn(int w, int h, boolean anywhere) {
@@ -128,6 +152,7 @@ final class TitleDecor {
         }
         ClassLoader game = extractor.getClass().getClassLoader();
         identifier = Reflect.call(Class.forName("net.minecraft.resources.Identifier", false, game), "parse", SHEET);
+        wordmark = Reflect.call(Class.forName("net.minecraft.resources.Identifier", false, game), "parse", WORDMARK);
         pipeline = Class.forName("net.minecraft.client.renderer.RenderPipelines", false, game).getField("GUI_TEXTURED")
                 .get(null);
     }
