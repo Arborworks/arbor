@@ -47,7 +47,7 @@ else
   fi
   if [ "$MODE" = feed ]; then
     unset ARBOR_SERVER_PACK_DIR ARBOR_MODSYNC_HTTP_PORT
-    python3 -I -m http.server "$FEED_PORT" --bind 127.0.0.1 --directory "$SITE" > "$WORK/feed.log" 2>&1 &
+    python3 -I -u -m http.server "$FEED_PORT" --bind 127.0.0.1 --directory "$SITE" > "$WORK/feed.log" 2>&1 &
     FEED_PID=$!
     export ARBOR_MODSYNC_PACK_FEED="http://127.0.0.1:$FEED_PORT/latest.json" MODSYNC_FEED_LOG="$WORK/feed.log"
     sleep 1

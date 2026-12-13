@@ -27,7 +27,7 @@ client_shot 34-staged
 if [ -n "${MODSYNC_FEED_LOG:-}" ]; then
   # the server's set came from a published feed: the jars were fetched from the feed's own (mirror) urls, not the game server
   for _ in $(seq 1 10); do grep -q 'GET /mods/.*\.jar' "$MODSYNC_FEED_LOG" && break; sleep 1; done
-  grep 'GET /mods/' "$MODSYNC_FEED_LOG" | sed 's/^/feed host: /'
+  { grep 'GET /mods/' "$MODSYNC_FEED_LOG" || true; } | sed 's/^/feed host: /'
   [ "$(grep -c 'GET /mods/.*\.jar HTTP/1.[01]" 200' "$MODSYNC_FEED_LOG")" -ge 2 ] || { echo "the feed host did not serve both jars" >&2; exit 1; }
 else
   wait_for 'modsync: served config-demo' 10
