@@ -385,7 +385,7 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   echo "arborgive ArborBot 3 minecraft:diamond" >&3
   wait_for 'gave ArborBot 3 minecraft:diamond' 60
   echo "arborhand ArborBot" >&3
-  wait_for 'hand of ArborBot: ItemView\[id=minecraft:diamond, count=3, arborId=Optional.empty\]' 60
+  wait_for 'hand of ArborBot: ItemView\[id=minecraft:diamond, count=3, arborId=Optional.empty, slot=-1\]' 60
   echo "arbortake ArborBot 2 minecraft:diamond" >&3
   wait_for 'took 2 of minecraft:diamond from ArborBot' 60
   echo "arbortake ArborBot 5 minecraft:diamond" >&3
@@ -397,7 +397,7 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   echo 'give ArborBot minecraft:stick[custom_data={arbor_id:"demo:wand"}] 1' >&3
   sleep 1
   echo "arborhand ArborBot" >&3
-  wait_for 'hand of ArborBot: ItemView\[id=minecraft:stick, count=1, arborId=Optional\[demo:wand\]\]' 60
+  wait_for 'hand of ArborBot: ItemView\[id=minecraft:stick, count=1, arborId=Optional\[demo:wand\], slot=-1\]' 60
   cue use
   wait_for 'ArborBot uses minecraft:stick x1 (MAIN_HAND), arbor id demo:wand' 60
   # Arbor-id items: take/count by arbor_id never touch plain stand-ins; shrinkHeld; offline name lookup
