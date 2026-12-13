@@ -302,6 +302,14 @@ a vanilla stand-in block state in the world and keeps its own identity record (t
   lines, corners and side-loads, inserters moving items between chests, furnaces and belts with the item counts conserved, and the plain game
   loading the world afterwards.
 
+What the API makes possible, as seen in the real 26.3 client: the [Conveyors mod](https://github.com/Arborworks/conveyors) moves dropped items by velocity along virtual-block belts (`setVelocity`), places its blocks with `setBlockState`, and moves items between chests, belts and furnaces with `takeItem` / `insertItem`.
+
+![Items gliding along a belt](media/conveyors/belt.gif)
+
+![Chest, inserter, belt, inserter, chest](media/conveyors/inserters.png)
+
+![Three belt tiers carrying items](media/conveyors/three-tiers.png)
+
 ### Virtual items (no hook; design A0)
 
 `context.content()` adds no hook and no registry entry. `ItemAccess` (agent) builds a vanilla stack by
