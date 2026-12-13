@@ -62,4 +62,20 @@ public interface Client {
     default java.util.Optional<String> serverPolicy(String key) {
         throw new UnsupportedOperationException("Client.serverPolicy(String) needs Arbor 0.7.0 or later");
     }
+
+    /**
+     * Creates a {@link LiveImage} of {@code width} by {@code height} pixels (see {@link LiveImageLimits}); {@code name}
+     * must be unique among the open live images. Draw it with {@link UiCanvas#liveImage}.
+     */
+    default LiveImage liveImage(String name, int width, int height) {
+        throw new UnsupportedOperationException("Client.liveImage needs Arbor 0.8.0 or later");
+    }
+
+    /**
+     * Whether the key with GLFW key code {@code glfwKey} (e.g. 87 for W, 262 for the right arrow) is held down right
+     * now. Works while a mod screen is open; this is how a screen forwards raw key state to a game it shows.
+     */
+    default boolean isKeyDown(int glfwKey) {
+        throw new UnsupportedOperationException("Client.isKeyDown needs Arbor 0.8.0 or later");
+    }
 }

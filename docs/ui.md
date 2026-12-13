@@ -215,3 +215,22 @@ crashes in those cases; a chat fallback is a later step (U3c).
 
 The example server mod has `/hello-ui`; `scripts/client-steps-server-screen.sh` runs it on a real client (type, press,
 replace, close) and `scripts/join_bot.py --forge-ui` sends forged events that the server must drop.
+
+## Live images and key polling (Arbor 0.8.0)
+
+`Client.liveImage(name, width, height)` makes a texture whose pixels a mod replaces while it runs: a chart, a map, or a
+game rendered off screen. `LiveImage.update(rgba)` takes `width * height * 4` bytes (R, G, B, A, rows from the top) from
+any thread; the loader copies them and uploads on the render thread. Draw it in a canvas with
+`UiCanvas.liveImage(image, x, y, width, height)`. Limits (`LiveImageLimits`): at most 512 pixels a side, 8 open images,
+30 updates a second (extra updates return false and are dropped). `close()` releases the texture.
+
+`Client.isKeyDown(glfwKey)` says whether a key is held right now, also while a mod screen is open, so a screen can
+pass raw key state to a game it shows. Both are default methods that throw "needs Arbor 0.8.0 or later" on an older
+Arbor.
+
+The example `examples/strata-arcade` uses both: it runs a [Strata](https://github.com/Preponderous-Software/strata)
+game headless on its own thread (through the Java FFM API and a `libstrata` the player provides with
+`-Dstrata.lib=` or `STRATA_LIB`), copies each frame into a live image, and steers it with the arrow keys or WASD. Press
+K in a world to open it. Proof on a real client: `scripts/client-steps-strata-arcade.sh`.
+
+![A Strata game in a mod screen, drawn into a live image](media/ui-strata-arcade.png)

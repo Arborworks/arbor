@@ -80,6 +80,16 @@ final class ClientAccess {
                 FeaturePolicies.checkKey(key);
                 return policies.apply(key);
             }
+            @Override public dev.danielstephenson.arbor.api.LiveImage liveImage(String name, int width, int height) {
+                LiveImages.minecraft(minecraft());
+                return LiveImages.create(name, width, height);
+            }
+            @Override public boolean isKeyDown(int glfwKey) {
+                return GameAccess.unchecked("InputConstants.isKeyDown", () -> {
+                    Class<?> input = Reflect.gameClass(minecraft(), "com.mojang.blaze3d.platform.InputConstants");
+                    return (Boolean) Reflect.call(input, "isKeyDown", glfwKey);
+                });
+            }
             @Override public void openModsScreen() { openScreen(modsScreen.get()); }
             @Override public void closeScreen() { onClientThread(() -> screens.close(minecraft())); }
         };
