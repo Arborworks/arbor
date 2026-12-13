@@ -48,6 +48,10 @@ final class ModLoader {
     /** Mod id -> the experimental features its descriptor opts into. */
     private final java.util.Map<String, java.util.Set<String>> experimental = new java.util.concurrent.ConcurrentHashMap<>();
 
+    /** Loaded mods and their configs, for the shared settings (server: what to send; client: what to apply). */
+    private final java.util.Map<String, PropertiesConfig> configs = new java.util.concurrent.ConcurrentHashMap<>();
+    private final java.util.Map<String, ArborMod> modsById = new java.util.concurrent.ConcurrentHashMap<>();
+
     /** Config files go in {@code config/} next to the mods folder. */
     ModLoader(Path modsDir, Side side, EventBus bus, CommandRegistry commands) {
         this.modsDir = modsDir;
@@ -61,6 +65,67 @@ final class ModLoader {
         bus.recipePacks().configure(modsDir.toAbsolutePath().normalize().resolveSibling("arbor-packs"),
                 id -> java.util.Optional.ofNullable(items.byId(id)));
         bus.modRegistry().modsDir(modsDir);
+        bus.networking().sharedSettings(this::sharedSettingsWire, this::serverSettings);
+        bus.modRegistry().serverSettingNotes(this::serverSettingNotes);
+    }
+
+    /** Server side: every loaded mod's shared values, in the wire form (empty when no mod declared one). */
+    private byte[] sharedSettingsWire() {
+        java.util.List<SharedSettings.Entry> all = new java.util.ArrayList<>();
+        new java.util.TreeMap<>(configs).forEach((id, c) -> all.addAll(c.sharedEntries(id)));
+        return all.isEmpty() ? new byte[0] : SharedSettings.encode(all).getBytes(java.nio.charset.StandardCharsets.UTF_8);
+    }
+
+    /**
+     * Client side: the server's shared values arrived ({@code data}), or the server was left ({@code null}).
+     * Values are held in memory only; a mod whose value changed gets {@code onConfigChanged}.
+     */
+    private void serverSettings(byte[] data) {
+        java.util.List<SharedSettings.Entry> told = data == null ? java.util.List.of()
+                : SharedSettings.decode(new String(data, java.nio.charset.StandardCharsets.UTF_8));
+        int applied = 0;
+        int restart = 0;
+        for (var e : new java.util.TreeMap<>(configs).entrySet()) {
+            String id = e.getKey();
+            PropertiesConfig config = e.getValue();
+            boolean changed = data == null ? config.revertServer()
+                    : config.applyServer(told.stream().filter(t -> t.mod().equals(id)).toList());
+            if (changed) {
+                applied++;
+                ArborMod mod = modsById.get(id);
+                try {
+                    mod.onConfigChanged(config);
+                } catch (Throwable t) {
+                    ModFailures.report(id, "onConfigChanged", t);
+                }
+            }
+        }
+        if (data == null) {
+            if (applied > 0) {
+                log("shared settings: left the server, " + applied + " mod(s) back to their own values");
+            }
+            return;
+        }
+        for (String note : serverSettingNotes()) {
+            log("shared settings: " + note);
+            restart += note.contains("needs a restart") ? 1 : 0;
+        }
+        log("shared settings: the server's values reached " + applied + " mod(s), " + restart + " setting(s) need a restart");
+    }
+
+    /** What the joined server's shared settings did here, one line each, for the Mods screen. */
+    private java.util.List<String> serverSettingNotes() {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        new java.util.TreeMap<>(configs).forEach((id, c) -> c.entries().keySet().forEach(key -> {
+            String served = c.serverValue(key);
+            String later = c.restartServerValue(key);
+            if (served != null) {
+                out.add(id + "." + key + " = " + served + " (yours: " + c.ownValue(key) + ")");
+            } else if (later != null) {
+                out.add(id + "." + key + " = " + later + " needs a restart (yours: " + c.ownValue(key) + ")");
+            }
+        }));
+        return out;
     }
 
     private static final Pattern NOT_LOADED = Pattern.compile("mod (\\S+)(?: \\([^)]*\\))? not loaded: (.*)");
@@ -151,6 +216,8 @@ final class ModLoader {
             ModLogger logger = logger(id);
             PropertiesConfig config = new PropertiesConfig(configDir.resolve(id + ".properties"), logger);
             loaded.add(id);
+            configs.put(id, config);
+            modsById.put(id, mod);
             infos.add(info);
             bus.modRegistry().add(info(mod, info, mod.getClass()));
             modJars.put(id, jarOf(mod.getClass()));
@@ -161,6 +228,8 @@ final class ModLoader {
                 log("loaded mod " + id + (info.version().equals("unknown") ? "" : " " + info.version()) + " (" + type + ")");
             } catch (Throwable t) {
                 loaded.remove(id);
+                configs.remove(id);
+                modsById.remove(id);
                 infos.remove(info);
                 bus.modRegistry().remove(id);
                 services.removeAll(id);

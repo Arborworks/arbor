@@ -523,6 +523,10 @@ final class EventBus implements ArborBridge.Sink {
     }
 
     /** Where the network handshake gets this side's mod list from. */
+    Networking networking() {
+        return network;
+    }
+
     ModRegistry modRegistry() {
         return modRegistry;
     }

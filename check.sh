@@ -107,6 +107,8 @@ if [ "${ARBOR_SKIP_CLIENT:-}" != 1 ] && ls "$DL"/client/libs/*natives-linux*.jar
     ARBOR_CLIENT_MODS="build/client-test-mods/config-demo.jar build/client-test-mods/filler-mods.jar" \
       ARBOR_CLIENT_STEPS=scripts/client-steps-mods-scroll.sh scripts/run-test-client.sh
   fi
+  step "real client and server with shared config settings (config-demo on both sides, different values)"
+  scripts/run-test-shared-settings.sh
 else
   step "real client skipped (ARBOR_SKIP_CLIENT=1, or no natives/assets: python3 -I scripts/fetch-client-files.py)"
 fi

@@ -14,6 +14,28 @@ public interface ModConfig {
 
     boolean getBoolean(String key, boolean defaultValue);
 
+    /**
+     * Declares whose value {@code key} is (see {@link ConfigScope}); call it in {@code onLoad}, before or after the
+     * first {@code get}. A key never declared is {@link ConfigScope#PERSONAL}. A shared key must be declared shared
+     * on the server's copy of the mod and on the client's copy, so a server cannot change a setting the client's mod
+     * did not offer to share.
+     *
+     * @since 0.8.0
+     */
+    default void declare(String key, ConfigScope scope) {
+        declare(key, scope, false);
+    }
+
+    /**
+     * As {@link #declare(String, ConfigScope)}; with {@code needsRestart} the value is only read at start, so the
+     * server's value is not applied while joined. The generated config screen lists the difference instead.
+     *
+     * @since 0.8.0
+     */
+    default void declare(String key, ConfigScope scope, boolean needsRestart) {
+        throw new UnsupportedOperationException("ModConfig.declare needs Arbor 0.8.0 or later");
+    }
+
     /** Where the file is (or will be written). */
     Path file();
 }

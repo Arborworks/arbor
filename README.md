@@ -173,7 +173,8 @@ binding is saved in options.txt. `showMessage` writes to the chat window, `showA
 
 `context.config()` reads `config/<mod id>.properties` (written with the defaults the mod asked for
 when missing). `context.gameVersion()` is the detected game version. Built in: `/arbor` lists the
-loaded mods. `/reload` re-adds mod commands; nothing else reloads (docs/hooks.md).
+loaded mods. `/reload` re-adds mod commands; nothing else reloads (docs/hooks.md). Keys that must match the
+server can be declared shared (`config.declare(key, ConfigScope.SHARED)`): docs/config-scopes.md.
 
 What a check run proves (excerpt of `./check.sh`, real 26.3 server, scripted client):
 ```

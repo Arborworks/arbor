@@ -1,6 +1,7 @@
 package dev.danielstephenson.arbor.testmods.configdemo;
 
 import dev.danielstephenson.arbor.api.ArborMod;
+import dev.danielstephenson.arbor.api.ConfigScope;
 import dev.danielstephenson.arbor.api.ModConfig;
 import dev.danielstephenson.arbor.api.ModContext;
 import dev.danielstephenson.arbor.api.ModLogger;
@@ -13,6 +14,9 @@ public final class ConfigDemoMod implements ArborMod {
 
     @Override public void onLoad(ModContext context) {
         log = context.logger();
+        // volume: the server's value applies while joined; greeting: shared but read at start only; loud stays personal
+        context.config().declare("volume", ConfigScope.SHARED);
+        context.config().declare("greeting", ConfigScope.SHARED, true);
         report(context.config(), "loaded");
     }
 

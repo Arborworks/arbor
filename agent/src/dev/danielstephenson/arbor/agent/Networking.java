@@ -49,6 +49,8 @@ final class Networking {
     static final String CAPS = "arbor/caps";
     /** Server to client: the feature policies ({@code p.minimap=off,...}), sent after every caps answer and on change. */
     static final String POLICY = "arbor/policy";
+    /** Server to client: the values of config keys the server's mods declared shared ({@link SharedSettings}). */
+    static final String SETTINGS = "arbor/settings";
     /** Server-driven screens (U3b): screen messages to the client, and the client's events back. */
     static final String UI = "arbor/ui";
     static final String UI_EVENT = "arbor/uievent";
@@ -312,7 +314,22 @@ final class Networking {
     }
 
     /** Back on the title screen: no server any more. */
+    private volatile Supplier<byte[]> settingsSource = () -> new byte[0];
+    private volatile Consumer<byte[]> settingsSink = d -> {};
+
+    /** Where the server's shared settings come from, and who gets the server's (null: left the server). */
+    void sharedSettings(Supplier<byte[]> source, Consumer<byte[]> sink) {
+        this.settingsSource = source;
+        this.settingsSink = sink;
+    }
+
+    /** Server side: the shared settings changed; every Arbor player gets the set again. */
+    void sharedSettingsChanged() {
+        policiesChanged();
+    }
+
     void clientDisconnected() {
+        settingsSink.accept(null);
         serverHasArbor = false;
         serverUiVersion = 0;
         serverPolicies = Map.of();
@@ -407,6 +424,10 @@ final class Networking {
     private void sendCaps(Object player, int ui) {
         send(player, CAPS, FeaturePolicies.encodeCaps(ui).getBytes(StandardCharsets.UTF_8), false);
         send(player, POLICY, FeaturePolicies.encodePolicies(policies.snapshot()).getBytes(StandardCharsets.UTF_8), false);
+        byte[] settings = settingsSource.get();
+        if (settings.length > 0) {
+            send(player, SETTINGS, settings, false);
+        }
     }
 
     /** {@code config/arbor-policies.properties} in the server folder, read once, before the first policy is used. */
@@ -512,6 +533,12 @@ final class Networking {
                     ModLoader.log("network: server feature policies: " + (told.isEmpty() ? "none" : told));
                 }
                 serverPolicies = Map.copyOf(told);
+            }
+            return;
+        }
+        if (channel.equals(SETTINGS)) {
+            if (serverHasArbor && data.length <= SharedSettings.MAX_BYTES) {
+                safely(channel, () -> settingsSink.accept(data.clone()));
             }
             return;
         }
