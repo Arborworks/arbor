@@ -51,7 +51,9 @@ final class LiveImages {
                 image.flush(mc);
             } catch (Throwable e) {
                 ModLoader.log("live image " + image.name + " failed: " + e);
+                image.closed = true;
                 OPEN.remove(image);
+                image.release(mc);
             }
         }
     }
