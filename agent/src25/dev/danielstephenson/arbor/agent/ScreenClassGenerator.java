@@ -1,6 +1,8 @@
 package dev.danielstephenson.arbor.agent;
 
 import static java.lang.constant.ConstantDescs.CD_Object;
+import static java.lang.constant.ConstantDescs.CD_float;
+import static java.lang.constant.ConstantDescs.CD_int;
 import static java.lang.constant.ConstantDescs.CD_String;
 import static java.lang.constant.ConstantDescs.CD_void;
 
@@ -21,6 +23,10 @@ import java.lang.reflect.AccessFlag;
  *     public ArborModScreen(Component title) { super(title); }       // Screen(Component) is protected
  *     protected void init() { ArborBridge.fire("screen_init", this); } // Screen.init() is protected, empty
  *     public void removed() { ArborBridge.fire("screen_removed", this); super.removed(); } // closed or replaced
+ *     public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partial) {
+ *         super.extractRenderState(g, mouseX, mouseY, partial);          // the widgets
+ *         ArborBridge.fire("screen_draw", this, g);                       // canvases, onScreenDraw
+ *     }
  * }
  * </pre>
  *
@@ -42,6 +48,7 @@ public final class ScreenClassGenerator {
         ClassDesc self = ClassDesc.of(NAME);
         ClassDesc screen = ClassDesc.of(SCREEN);
         ClassDesc component = ClassDesc.of(COMPONENT);
+        ClassDesc extractor = ClassDesc.of("net.minecraft.client.gui.GuiGraphicsExtractor");
         return ClassFile.of().build(self, (ClassBuilder cb) -> {
             cb.withFlags(AccessFlag.PUBLIC, AccessFlag.FINAL, AccessFlag.SUPER);
             cb.withSuperclass(screen);
@@ -61,6 +68,19 @@ public final class ScreenClassGenerator {
                     .invokestatic(BRIDGE, "fire", MethodTypeDesc.of(CD_void, CD_String, CD_Object))
                     .aload(0)
                     .invokespecial(screen, "removed", MethodTypeDesc.of(CD_void))
+                    .return_());
+            cb.withMethodBody("extractRenderState", MethodTypeDesc.of(CD_void, extractor, CD_int, CD_int, CD_float),
+                    ClassFile.ACC_PUBLIC, b -> b
+                    .aload(0)
+                    .aload(1)
+                    .iload(2)
+                    .iload(3)
+                    .fload(4)
+                    .invokespecial(screen, "extractRenderState", MethodTypeDesc.of(CD_void, extractor, CD_int, CD_int, CD_float))
+                    .ldc("screen_draw")
+                    .aload(0)
+                    .aload(1)
+                    .invokestatic(BRIDGE, "fire", MethodTypeDesc.of(CD_void, CD_String, CD_Object, CD_Object))
                     .return_());
         });
     }

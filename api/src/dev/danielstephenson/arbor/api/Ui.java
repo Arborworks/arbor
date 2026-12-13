@@ -1,6 +1,7 @@
 package dev.danielstephenson.arbor.api;
 
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * Factory for the nodes of a declarative UI tree, shown with {@link Client#openScreen(UiScreen)}. The tree is
@@ -204,6 +205,21 @@ public final class Ui {
     /** Empty space of the given size in GUI pixels. */
     public static Node spacer(int width, int height) {
         return new Node(Node.Kind.SPACER, null, "", "", 0, 0, 0, List.of()).width(width).height(height);
+    }
+
+    /**
+     * A drawing area of {@code width} by {@code height} GUI pixels (1 to {@link UiLimits#MAX_CANVAS}). Each frame
+     * {@code painter} draws into it through a {@link UiCanvas} whose (0, 0) is the area's top-left corner.
+     * Drawing is not clipped to the area. Not clickable.
+     */
+    public static Node canvas(int width, int height, Consumer<UiCanvas> painter) {
+        if (painter == null) {
+            throw new IllegalArgumentException("painter is null");
+        }
+        if (width < 1 || width > UiLimits.MAX_CANVAS || height < 1 || height > UiLimits.MAX_CANVAS) {
+            throw new IllegalArgumentException("canvas size must be 1.." + UiLimits.MAX_CANVAS + ": " + width + "x" + height);
+        }
+        return new Node(Node.Kind.CANVAS, null, "", "", 0, width, height, List.of(), painter);
     }
 
     private static Node container(Node.Kind kind, int columns, Node... children) {

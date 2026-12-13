@@ -180,6 +180,25 @@ public final class ModRobustnessTest {
         try { state.index("a"); } catch (UnsupportedOperationException e) { threw[1] = true; }
         try { state.setNumber("a", 1); } catch (UnsupportedOperationException e) { threw[2] = true; }
         check(threw[0] && threw[1] && threw[2], "UiState widget methods default to a clear UnsupportedOperationException");
+        var canvas = new dev.danielstephenson.arbor.api.UiCanvas() {
+            public int width() { return 1; }
+            public int height() { return 1; }
+            public int textWidth(String t) { return 0; }
+            public int lineHeight() { return 9; }
+            public void fill(int x, int y, int w, int h, int c) { }
+            public void fillGradient(int x, int y, int w, int h, int t, int b) { }
+            public void outline(int x, int y, int w, int h, int c) { }
+            public void text(String t, int x, int y, int c, boolean sh, float sc) { }
+            public void texture(String id, int x, int y, int w, int h, float u, float v, int rw, int rh, int tw, int th) { }
+            public void item(String id, int x, int y) { }
+        };
+        Runnable[] ops = {canvas::push, canvas::pop, () -> canvas.translate(1, 1), () -> canvas.scale(1, 1), () -> canvas.rotate(1),
+                () -> canvas.pushClip(0, 0, 1, 1), canvas::popClip, () -> canvas.player(0, 0, 1, 1, 1, 0, 0)};
+        boolean poseThrows = true;
+        for (Runnable op : ops) {
+            try { op.run(); poseThrows = false; } catch (UnsupportedOperationException e) { poseThrows &= e.getMessage().contains("needs Arbor 0.7.0 or later"); }
+        }
+        check(poseThrows, "UiCanvas pose, clip and player methods default to a clear UnsupportedOperationException");
         uiImages();
     }
 

@@ -28,6 +28,17 @@ public interface ClientEvents {
     void onHudText(Consumer<HudCanvas> listener);
 
     /**
+     * Every frame an Arbor UI screen ({@link Client#openScreen(UiScreen)}) is drawn, after its widgets and canvases,
+     * with a canvas covering the whole screen. Vanilla screens are not reported. Each frame shares the
+     * {@link UiCanvas#MAX_PRIMITIVES} draw budget. Keep it cheap: it runs on the render thread.
+     *
+     * @throws UnsupportedOperationException on a loader older than Arbor 0.7.0
+     */
+    default void onScreenDraw(Consumer<UiCanvas> listener) {
+        throw new UnsupportedOperationException("ClientEvents.onScreenDraw needs Arbor 0.7.0 or later");
+    }
+
+    /**
      * The client joined a world or server: its level exists and the player is about to appear (also fires
      * when a single-player world opens). Use it to reset per-session state. Not fired for dimension changes; fires again if the server restarts the session
      * (a configuration phase), which has no leave event in between.

@@ -348,7 +348,7 @@ public final class DispatchSmokeTest {
         check(configScreen != null && configScreen.get().title().equals("Hello Arbor settings")
                 && configScreen.get().buttons().size() == 2, "example config screen registered");
         check(Files.readString(clientConfig).contains("report-every-ticks=200"), "default config written");
-        check(options.keyMappings.length == 8, "six mod keys added to the game's key array: " + options.keyMappings.length);
+        check(options.keyMappings.length == 9, "seven mod keys added to the game's key array: " + options.keyMappings.length);
         check(sayHello().keyValue() == 106, "say-hello defaults to J (game key key.keyboard.j)");
         check(sayHello().category().id().toLanguageKey("key.category").equals("key.category.arbor.hello-arbor-client.hello_arbor"),
                 "mod key category registered with the game");
@@ -363,6 +363,8 @@ public final class DispatchSmokeTest {
         screenModelChecks(root);
         ReachChecks.run();
         HudStackChecks.run();
+        CanvasBudgetChecks.run();
+        CanvasPoseChecks.run();
         System.out.println("DispatchSmokeTest: PASS");
     }
 

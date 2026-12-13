@@ -347,6 +347,16 @@ server.screens().open(player, shop);   // an Arbor client gets the screen; a van
 
 The client-side `UiEvents` and server-side use the same type, parameterised by who runs the handler.
 
+### U2b entity spike report
+
+`GuiGraphicsExtractor.entity(EntityRenderState, float, Vector3fc, Quaternionfc, Quaternionfc, int, int, int, int)` needs a render state, which
+only the entity's renderer can build. The public static `InventoryScreen.extractEntityInInventoryFollowsMouse(extractor, x0, y0, x1, y1, scale,
+yOffset, mouseX, mouseY, LivingEntity)` does that for any `LivingEntity` (it asks `Minecraft.getEntityRenderDispatcher().getRenderer(entity)` for
+`createRenderState(entity, 1.0f)`, clears the shadow, calls `entity(...)`), so calling it by reflection is small and safe. **Shipped:** `UiCanvas.player`,
+the local player only, a no-op outside a world. **Deferred:** other entities (needs a client-side entity or a server-sent description; a spawn
+in the mod's hands is a safety question), and custom rotation (the game helper derives the angle from the mouse offset, so `lookX`/`lookY`
+stand in for the mouse). The helper draws inside its own box, clipped by the same scissor as everything else.
+
 ## 4. U2, U4, U5 (sketches)
 
 ### U2: custom drawing
@@ -359,7 +369,7 @@ class in 26.3 is `net.minecraft.client.gui.GuiGraphicsExtractor` (not the old `G
 `blitSprite`, `item(ItemStack, x, y)`, `fakeItem`, `entity(EntityRenderState, ..)`, `enableScissor/disableScissor`,
 `pose()` (a `Matrix3x2fStack`, 2D). Notes: `blit` and `fill(RenderPipeline, ...)` take a `RenderPipeline` from
 `com.mojang.renderpearl.api.pipeline`, so the agent needs to pick vanilla's GUI textured pipeline by reflection
-**(which constant: unverified; a spike reads `RenderPipelines`)**. Entities: `entity(...)` needs an `EntityRenderState`, which
+(verified in U2a: `RenderPipelines.GUI_TEXTURED`, used with the 12-argument `blit`). Entities: `entity(...)` needs an `EntityRenderState`, which
 is built by the entity renderer from a live entity **(a preview of a given entity type: unverified, likely only
 the local player or a spawned client-side entity)**. Hooks needed: `HudCanvas`' `hud_text` point already exists
 for the HUD; a new internal hook at `Screen.extractRenderState` end for screens (the screen subclass already calls into the agent, so for
@@ -446,7 +456,7 @@ Arbor):
 | **U3d** | Chest fallback (server menu API spike first: how a mod opens a `ChestMenu` and intercepts clicks; then the mapper) | bot container test; pickup refused |
 | **U3e** (optional) | Images in server screens: pack/vanilla ids first; bounded upload only after the owner agrees | `-abuse.sh` image cases |
 | **U2a** | `UiCanvas` + `canvas` node + `onScreenDraw`: fill/outline/text/texture/item | `client-steps-ui-canvas.sh` screenshots; budget test |
-| **U2b** | `entity` drawing (spike) and scissor/pose | spike report, then script |
+| **U2b** | `entity` drawing (spike) and scissor/pose | **done (scissor, pose, nested clips, item scale, local player):** `client-steps-ui-canvas.sh` pixel-checks clipping; `CanvasPoseChecks`; spike report below |
 | **U4a** (done) | `onScreenBuilt(kind, ...)` generalizing the Mods button hooks; add widget to TITLE/PAUSE/OPTIONS | script per screen; hook rows verified by `TransformCheck` |
 | **U4b** | Hide/move vanilla widgets by message key; HUD element hooks (single-call-site ones only) | scripts; `TransformCheck` |
 | **U5a** | Theme file + panel/label/button sprites for U1 widgets; a Mods screen picker | screenshots of two themes; unit tests of the parser |

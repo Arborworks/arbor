@@ -77,6 +77,16 @@ final class ClientScreens {
         ui.removed(screen);
     }
 
+    /** Hook {@code screen_draw}: paints the canvases of a UI screen. */
+    void draw(Object screen, Object extractor) {
+        ui.draw(screen, extractor);
+    }
+
+    /** The whole-screen canvas for {@code onScreenDraw} listeners, or null when {@code screen} is not a UI screen. */
+    dev.danielstephenson.arbor.api.UiCanvas screenCanvas(Object screen, Object extractor) {
+        return ui.screenCanvas(screen, extractor);
+    }
+
     /** Hook {@code screen_init}: fills a mod screen with its widgets. */
     void init(Object screen) {
         if (ui.init(screen)) {
