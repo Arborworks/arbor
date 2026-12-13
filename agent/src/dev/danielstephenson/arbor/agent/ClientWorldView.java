@@ -94,6 +94,21 @@ final class ClientWorldView implements ClientWorld {
         });
     }
 
+    @Override public int topHeight(int x, int z) {
+        if (Math.abs(x - Math.floor(x())) > MAX_RANGE || Math.abs(z - Math.floor(z())) > MAX_RANGE) {
+            return Integer.MIN_VALUE;
+        }
+        Object level = level();
+        if (level == null) {
+            return Integer.MIN_VALUE;
+        }
+        return GameAccess.unchecked("ClientWorld.topHeight", () -> {
+            Object chunk = chunk(level, x >> 4, z >> 4);
+            return chunk == null ? Integer.MIN_VALUE
+                    : ((Number) Reflect.call(chunk, "getHeight", surface, x & 15, z & 15)).intValue() - 1;
+        });
+    }
+
     /** The loaded chunk, or null. Only a chunk that exists is remembered, so one that loads later is seen. */
     private Object chunk(Object level, int cx, int cz) throws ReflectiveOperationException {
         if (level == cachedLevel && cx == cachedX && cz == cachedZ && cachedChunk != null) {

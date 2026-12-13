@@ -30,8 +30,9 @@ enable-query=false
 enable-rcon=false
 online-mode=$([ "$bot" = 1 ] && echo false || echo true)
 white-list=$([ "$bot" = 1 ] && echo false || echo true)
-level-type=minecraft\:flat
-generate-structures=false
+level-type=${ARBOR_LEVEL_TYPE:-minecraft\:flat}
+${ARBOR_LEVEL_SEED:+level-seed=$ARBOR_LEVEL_SEED}
+generate-structures=${ARBOR_STRUCTURES:-false}
 spawn-protection=0
 max-players=2
 gamemode=$([ "$bot" = 1 ] && echo creative || echo survival)

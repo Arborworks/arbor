@@ -36,6 +36,10 @@
   with a readable `file: $.json.path: message` line while the rest load. The agent gained a small strict JSON reader
   (no dependency). Format: [docs/data-mods.md](docs/data-mods.md); example `examples/data-mod-hello`, proven on the
   real server by `scripts/run-test-server.sh`.
+- **`ClientWorld.topHeight(x, z)`.** The y of the top block of a loaded column (water surface over a lake), within the
+  same 256-block range as `topColor`, for shading a map by slope; `Integer.MIN_VALUE` when unknown (and the default on
+  an older loader). `scripts/test-server-lib.sh` reads `ARBOR_LEVEL_TYPE`, `ARBOR_LEVEL_SEED` and `ARBOR_STRUCTURES`
+  so a test server can use a normal world.
 - **Minimap core: `Client.world()`, `HudCanvas.image`, server feature policies.** Everything a client minimap mod
   needs, with no new bytecode hook. `Client.world()` is a read-only view (position, yaw, dimension and
   `topColor(x, z)`, the surface map colour of loaded chunks within 256 blocks; no caves, underground or entities, so no
