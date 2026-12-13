@@ -92,6 +92,25 @@ change, close the launcher and run
                               mods\my-mod.jar            (a copy; the original stays)
 ```
 
+**Check a fresh install without touching your own setup.** `arbor-app.ps1 -FreshMachineTest` runs the install and
+uninstall as a stranger's first run would, inside a temporary sandbox folder (never your launcher, your Arbor folder or
+your desktop), and prints one line per check. It covers a clean machine, a launcher with many other installations, a mods
+folder with hundreds of files, and a launcher that was never opened (that case must give the plain "open the Minecraft
+Launcher once" message). Exit code 0 means every check passed, 5 means something failed.
+
+```
+== state: clean
+PASS  install finished without an error
+PASS  every recorded file matches its sha256
+PASS  launcher has the Arbor installation for 26.3
+PASS  its JVM arguments carry the agent, quoted because the path has spaces
+PASS  a second install changes nothing it should not (no error, still one Arbor installation)
+PASS  uninstall kept the Arbor folder and the mods
+== state: no-launcher
+PASS  install says to open the launcher first (plain words)
+FRESH MACHINE TEST: all checks passed
+```
+
 **Remove it:** close the launcher, then run
 `powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Arbor\arbor-app.ps1" -Uninstall`. It deletes the
 launcher installation and the shortcuts and keeps the `%LOCALAPPDATA%\Arbor` folder (worlds and mod data

@@ -253,6 +253,33 @@ class ProfileCopy(unittest.TestCase):
         finally:
             shutil.rmtree(work, ignore_errors=True)
 
+    def test_fresh_machine_mode_passes_and_catches_a_broken_kit(self):
+        scratch = os.environ.get("ARBOR_TEST_SCRATCH", "/root/scratch")
+        work = tempfile.mkdtemp(prefix="arbor-app-test-", dir=scratch)
+        try:
+            app, profiles = self.make_app(work)
+            box = os.path.join(work, "sandbox")
+            os.makedirs(box)
+            os.makedirs(box + "2")
+            r = self.run_app(app, profiles, "-FreshMachineTest -SandboxDir '%s'" % self.winpath(box))
+            out = r.stdout
+            self.assertIn("FRESH MACHINE TEST: all checks passed", out)
+            self.assertNotIn("FAIL ", out)
+            for state in ("clean", "existing-launcher", "many-mods", "no-launcher"):
+                self.assertIn("== state: " + state, out)
+            self.assertGreaterEqual(out.count("PASS "), 40)
+            self.assertTrue(os.path.isdir(box))
+            # a kit missing its bridge jar: every state that installs reports it and the exit code is 5
+            os.remove(os.path.join(app, "arbor-bridge.jar"))
+            r = self.run_app(app, profiles, "-FreshMachineTest -SandboxDir '%s'" % self.winpath(box + "2"), expect=5)
+            self.assertIn("FAIL  install finished without an error", r.stdout)
+            self.assertIn("arbor-bridge.jar is missing", r.stdout)
+            # the real profiles file was never touched by the test mode
+            with open(profiles, encoding="utf-8") as f:
+                self.assertEqual(set(json.load(f)["profiles"]), {"abc"})
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
+
 
 if __name__ == "__main__":
     unittest.main()
