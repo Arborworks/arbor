@@ -82,6 +82,21 @@ final class SupportReport {
         r.path(gameDir.toAbsolutePath().normalize().toString(), "<game-dir>");
         r.path(System.getProperty("user.home"), "<home>");
         r.path(System.getProperty("java.home"), "<java>");
+        // Known player names (the game's own lists) are used only as words to remove; the files are not included.
+        for (String list : new String[] {"usercache.json", "ops.json", "whitelist.json", "banned-players.json"}) {
+            Path f = gameDir.resolve(list);
+            try {
+                if (Files.isRegularFile(f) && Files.size(f) < 4L * 1024 * 1024) {
+                    java.util.regex.Matcher m = java.util.regex.Pattern.compile("\"name\"\\s*:\\s*\"([^\"]{3,32})\"")
+                            .matcher(Files.readString(f, StandardCharsets.UTF_8));
+                    while (m.find()) {
+                        r.player(m.group(1));
+                    }
+                }
+            } catch (IOException | RuntimeException e) {
+                // an unreadable list only means fewer known names
+            }
+        }
         return r;
     }
 

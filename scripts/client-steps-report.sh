@@ -14,9 +14,9 @@ client_shot 40-mods-screen-with-report-button
 if [ -n "${ARBOR_REPORT_BUTTON_Y:-}" ]; then
   client_click 510 "$ARBOR_REPORT_BUTTON_Y"
   wait_client 'mods screen: saved the report arbor-reports/arbor-report-' 20
-  client_key Escape        # back to the game, so the chat line is visible
-  sleep 1
-  client_key Escape
+  client_key Escape        # the Mods screen closes to the pause menu it was opened from
+  sleep 2
+  client_click 510 235     # Back to Game
   sleep 2
   client_key t             # open the chat so the line stays on screen
   sleep 2

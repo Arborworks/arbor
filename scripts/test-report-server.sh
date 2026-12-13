@@ -24,6 +24,7 @@ if grep -qs '^eula=true' "$EULA_FILE"; then cp "$EULA_FILE" "$DIR/eula.txt"; fi
 arbor_prepare_dir "$DIR" "$PORT" 1
 cp build/jars/hello-arbor.jar "$DIR/mods/"
 printf 'contact=owner@example.com\napi_key=SECRETXYZ123\nnote=fine\n' > "$DIR/config/planted.properties"
+printf '[{"uuid":"123e4567-e89b-12d3-a456-426614174000","name":"Steve77","level":4,"bypassesPlayerLimit":false}]' > "$DIR/ops.json"
 printf 'Steve77.fly=true\n' > "$DIR/config/arbor-permissions.properties"
 cd "$DIR"
 start_server "$DIR/console.log"

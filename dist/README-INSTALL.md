@@ -120,6 +120,10 @@ anything they cannot handle. Client mods that talk to a server mod need Arbor on
 Click **Save a report** on the Mods screen (or, on a server, run `arbor report` in the console or as an operator). It writes
 `arbor-reports/arbor-report-<time>.zip` in the game folder. Attach that file to your bug report.
 
+![The Mods screen with the Save a report button](../docs/media/mods-screen-save-report.png)
+
+![The chat line after saving](../docs/media/report-saved-chat.png)
+
 - Inside: the end of the game log, up to three crash reports, the mod list (versions, jar hashes, a short mod-set code), the
   mods' config files and `manifest.txt`, which lists what is in the report and what was left out.
 - Removed before anything is written: your Windows/Linux user name (in paths and on its own), player names (shown as

@@ -100,13 +100,15 @@ final class RedactorChecks {
         String home = System.getProperty("user.name");
         Files.writeString(game.resolve("logs/latest.log"), "[10:00:00] Setting user: Steve77\n[10:00:01] Steve77 joined the game\n"
                 + "[10:00:02] connected from 198.51.100.9\n[10:00:03] opened " + game.toAbsolutePath() + "/mods\n"
-                + "[10:00:04] home is " + System.getProperty("user.home") + "/x\n" + "x\n".repeat(0));
+                + "[10:00:03] QuietKid5 said hi\n[10:00:04] home is " + System.getProperty("user.home") + "/x\n" + "x\n".repeat(0));
         Files.createDirectories(game.resolve("crash-reports"));
         for (int i = 1; i <= 5; i++) {
             Path c = game.resolve("crash-reports/crash-" + i + ".txt");
             Files.writeString(c, "crash " + i + " user " + home);
             c.toFile().setLastModified(1_700_000_000_000L + i * 1000L);
         }
+        Files.writeString(game.resolve("usercache.json"), "[{\"name\":\"QuietKid5\",\"uuid\":\"123e4567-e89b-12d3-a456-426614174000\"}]");
+        Files.writeString(game.resolve("logs/other.log"), "x");
         Files.createDirectories(game.resolve("config"));
         Files.writeString(game.resolve("config/hello.properties"), "greeting=hi\napi_key=abc123secret\n");
         Files.writeString(game.resolve("config/arbor-permissions.properties"), "Steve77.fly=true\n");
@@ -145,7 +147,7 @@ final class RedactorChecks {
         check(names.contains("crash-reports/crash-5.txt") && !names.contains("crash-reports/crash-1.txt"), "the newest ones: " + names);
         check(!names.contains("config/arbor-permissions.properties"), "the permissions file is skipped");
         String text = all.toString();
-        for (String leak : new String[] {"Steve77", "198.51.100.9", "abc123secret", "SECRET WORLD", "SECRET DATA", game.toAbsolutePath().toString(),
+        for (String leak : new String[] {"Steve77", "QuietKid5", "198.51.100.9", "abc123secret", "SECRET WORLD", "SECRET DATA", game.toAbsolutePath().toString(),
                 System.getProperty("user.home")}) {
             check(!text.contains(leak), "the report must not contain " + leak);
         }
