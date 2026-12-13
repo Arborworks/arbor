@@ -95,7 +95,6 @@ public final class ArborAgent {
             sub.executes(sender -> sender.reply(reload.apply(sender.args().string("mod"))));
         });
         arbor.executes(sender ->
-                sender.reply("arbor: " + mods.size() + " mod(s) loaded: " + String.join(", ", mods)));
-        arbor.register();
+                sender.reply("arbor: " + mods.size() + " mod(s) loaded: " + String.join(", ", mods))); // also registers the tree
     }
 }
