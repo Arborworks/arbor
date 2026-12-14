@@ -49,7 +49,7 @@ An **Arbor** icon on your desktop and in the Start menu. Clicking it opens the o
 Launcher with the installation **Arbor (Minecraft 26.3)** already selected; press **Play**. It uses your
 normal launcher and Microsoft login, and your other installations and worlds are left alone.
 
-![The Arbor window](../docs/media/arbor-window.png)
+![The Arbor window](https://raw.githubusercontent.com/Arborworks/arbor/main/docs/media/arbor-window.png)
 
 1. Unzip this distribution anywhere. In PowerShell, in that folder, run once:
 
