@@ -17,7 +17,7 @@ PORT="${ARBOR_PORT:-25591}"
 source scripts/test-server-lib.sh
 arbor_port_free "$PORT" || { echo "port $PORT is in use; set ARBOR_PORT" >&2; exit 1; }
 [ -f build/jars/arbor-agent.jar ] || ./gradlew -q jars
-arbor_prepare_dir "$DIR" "$PORT" 0
+arbor_prepare_dir "$DIR" "$PORT" 1   # offline mode: one join bot keeps the level ticking (a level with no player stops ticking entities after 15 s)
 rm -rf "$DIR/world" "$DIR/arbor-data" "$DIR"/mods/*.jar "$DIR"/mods/data-hello
 cp build/jars/hello-arbor.jar "$DIR/mods/"
 sed -i "/^pause-when-empty-seconds=/d" "$DIR/server.properties"; echo "pause-when-empty-seconds=-1" >> "$DIR/server.properties"
@@ -26,13 +26,23 @@ REPO="$PWD"
 OWNER=00000000-0000-4000-8000-0000000a1b2c
 cd "$DIR"
 trap arbor_cleanup EXIT
+TAGGED='{Tags:["aitest"]}'
 in_overworld() { echo "execute in minecraft:overworld positioned $1 -60 $2 run $3" >&3; }
 
 start_server console.log
 wait_for 'server started; hello from arbor' 240
+BOT_PID=""
+trap '[ -z "$BOT_PID" ] || kill "$BOT_PID" 2>/dev/null; arbor_cleanup' EXIT
+python3 -I "$REPO/scripts/join_bot.py" "$PORT" AiBot 900 > bot.log 2>&1 &
+BOT_PID=$!
+wait_for 'AiBot joined the game' 60
+# no player is online and a chunk nobody loads has no tracked entities: force-load the spawn chunk first
+echo "forceload add 0 0" >&3
+wait_for 'Marked chunk' 30
+sleep 3
 # ---- a pig and a wolf at spawn; data in the side file ----
-in_overworld 0 0 'summon minecraft:pig ~ ~ ~ {Tags:["aitest"]}'
-in_overworld 3 0 'summon minecraft:wolf ~ ~ ~ {Tags:["aitest"]}'
+in_overworld 0 0 "summon minecraft:pig ~ ~ ~ $TAGGED"
+in_overworld 3 0 "summon minecraft:wolf ~ ~ ~ $TAGGED"
 sleep 3
 echo arboraidata >&3
 wait_for 'ai data set minecraft:wolf' 30
@@ -46,14 +56,15 @@ echo "proof: per-entity data is a side file per uuid: $(ls $FILE | tr '\n' ' ')"
 echo arboraipos >&3
 wait_for 'ai pos minecraft:pig x=' 30
 X0=$(grep 'ai pos minecraft:pig' console.log | tail -1 | sed -E 's/.*x=(-?[0-9]+).*/\1/')
-echo "arboraigo 8" >&3
+echo "arboraigo -8" >&3
 wait_for 'ai moveTo true' 30
 for _ in $(seq 1 60); do
+  echo "arboraigo -8" >&3; sleep 1   # re-issued each second, as a mod's upkeep does: the pig's own goals may replace a path
   echo arboraipos >&3; sleep 1
   X1=$(grep 'ai pos minecraft:pig' console.log | tail -1 | sed -E 's/.*x=(-?[0-9]+).*/\1/')
-  [ "$((X1 - X0))" -ge 6 ] && break
+  [ "$((X0 - X1))" -ge 6 ] && break
 done
-[ "$((X1 - X0))" -ge 6 ] || { echo "FAIL: the pig did not walk (x $X0 -> $X1)" >&2; exit 1; }
+[ "$((X0 - X1))" -ge 6 ] || { echo "FAIL: the pig did not walk (x $X0 -> $X1)" >&2; exit 1; }
 echo "proof: moveTo walked the pig by the game's own navigation: x $X0 -> $X1 (a wolf is not a pig; moveTo(non-mob) false is in the unit checks)"
 echo arboraistop >&3
 wait_for 'ai stopMoving minecraft:pig true' 30
@@ -75,7 +86,7 @@ echo "proof: the pig's live NBT carries no Arbor key and no mod data"
 echo "forceload add 1000 1000" >&3
 wait_for 'Marked chunk' 30
 sleep 2
-in_overworld 1000 1000 'summon minecraft:pig ~ ~ ~ {Tags:["aitest"]}'
+in_overworld 1000 1000 "summon minecraft:pig ~ ~ ~ $TAGGED"
 sleep 2
 echo arboraidata >&3
 wait_for 'ai known 3' 30
@@ -95,9 +106,10 @@ sleep 1
 echo "proof: the removed pig's record was deleted after the remove event; the others stayed"
 echo "save-all flush" >&3
 wait_for 'Saved the game' 60
-python3 -I "$REPO/scripts/check-world-clean.py" "$DIR/world" arbor hello-minecraft \
+python3 -I "$REPO/scripts/check-world-clean.py" "$DIR/world" --chunks-only arbor hello-minecraft \
   || { echo "FAIL: the saved world holds an Arbor key or mod data" >&2; exit 1; }
-echo "proof: the saved world holds no 'arbor' and no mod data string anywhere"
+echo "proof: no region or entity file of the saved world holds an 'arbor' or mod data string (level.dat only names the enabled data pack)"
+kill "$BOT_PID" 2>/dev/null || true; wait "$BOT_PID" 2>/dev/null || true; BOT_PID=""
 stop_server 'server stopping after'
 # ---- restart: the records survived, load fires for the chunk-loaded entities ----
 start_server console2.log
@@ -117,7 +129,7 @@ stop_server
 ! grep -q '\[arbor' console3.log || { echo "the plain game ran the agent" >&2; exit 1; }
 ! grep -E '/WARN\]|/ERROR\]|Exception|Failed to|Missing|Unknown entity' console3.log \
   | grep -vE 'OFFLINE/INSECURE|no attempt to authenticate|While this makes the game|"online-mode"' \
-  | grep -vE 'Minecraft Services Discovery|minecraftservices\.com|MinecraftClientException: Services are unavailable' \
+  | grep -vE 'Minecraft Services Discovery|minecraftservices\.com|MinecraftClientException: Services are unavailable|Missing data pack arbor/hello-arbor' \
   | grep . || { echo "FAIL: the plain game warned about the world" >&2; exit 1; }
 echo "proof: without Arbor the world loads with no warning; the wolf still has its owner and sits (vanilla data); the pigs are ordinary pigs"
 trap - EXIT

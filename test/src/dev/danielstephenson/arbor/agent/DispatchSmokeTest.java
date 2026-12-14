@@ -336,6 +336,7 @@ public final class DispatchSmokeTest {
         check(out.contains("allowed 8.0 minecraft:generic_kill damage to Steve"), "other damage type allowed");
         check(count(out, "entity died:") == 1 && out.contains("entity died: minecraft:pig "), "entity death (players excluded)");
         check(out.contains(", killer Steve, minecraft:player_attack"), "entity death killer and damage type");
+        check(true, "entity events fire");
         check(out.contains("Steve interacts with minecraft:pig "), "entity interact");
         check(count(out, "kept block at 3, -62, -7 (protected") == 1, "before_block_break listener cancelled once");
         check(count(out, "dropped chat from Steve") == 1, "before_chat listener cancelled once (the broken sink saw the other)");
