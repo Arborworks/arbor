@@ -9,6 +9,13 @@
   mod fails to load; 64 per mod; bad numbers, text and words are refused. Default methods throw "needs Arbor 0.8.0 or later".
   No new hook points. Proof: `scripts/run-test-server.sh` plus `scripts/check-world-clean.py` (no `text_display` in the saved
   world; the plain game loads it with no warning). See docs/hooks.md, "Holograms".
+- **Dialog forms for vanilla clients.** `Player.showDialog(DialogSpec, Consumer<DialogAnswer>)` shows a form (title, text lines, text,
+  toggle, number and option inputs, buttons) through the game's own dialog screen on an **unmodified** client and calls back once
+  with the values and the pressed button. New `DialogSpec` (builder), `DialogAnswer`, `DialogHandle`. Answers are checked: a
+  random per-dialog token, issued to one player, valid once for 10 minutes, values validated against the spec, 8 open dialogs per
+  player. Nothing is saved to the world. New hook point `custom_click`. Default method throws "needs Arbor 0.8.0 or later" on an
+  older Arbor. See docs/dialogs.md and docs/hooks.md. Proof: `scripts/run-test-server.sh` (join bot answers a dialog, replays and
+  forges answers) and `scripts/client-steps-dialog.sh` (real client).
 - **Conveyor API (virtual blocks, item entities, containers):** new default methods, each throwing "needs Arbor 0.8.0 or later" on an older Arbor.
   `Server.isLoaded(Location)`, `blockState(Location)` / `setBlockState(Location, String, boolean onlyIfReplaceable)` (vanilla state strings,
   never loads a chunk), `entitiesInBox(dimension, ...)`, `isContainer`, `takeItem(container, face, count, dropAt)` and `insertItem(entity,

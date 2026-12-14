@@ -267,6 +267,9 @@ final class EventBus implements ArborBridge.Sink {
         if (event.equals(HookPoint.BEFORE_CONFIG_FINISH)) {
             return network.refuseAtLogin(a);
         }
+        if (event.equals(HookPoint.CUSTOM_CLICK)) {
+            return GameDialogs.clicked(a, b);
+        }
         return dispatch(event, a, b) instanceof Cancellable c && c.isCancelled();
     }
 
@@ -349,6 +352,7 @@ final class EventBus implements ArborBridge.Sink {
             }
             case HookPoint.PLAYER_LEFT -> {
                 network.playerLeft(a);
+                GameDialogs.playerLeft(GameAccess.uuid(a));
                 playerGone(a);
                 checkEmpty();
             }

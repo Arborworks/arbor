@@ -126,6 +126,19 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   expect 'bot: forged server-screen events sent' forge.log "the forged events sent"
   wait_for 'ui-server: dropped from ForgeBot' 30
   echo "proof: forged server-screen events dropped, the server carried on"
+  # Dialog forms (Player.showDialog): /hello-dialog shows a form to a vanilla-protocol bot, which reads the game's own dialog
+  # packet, sends forged answers (never issued token, bad button, bad values, wrong payload) that must be dropped, then the
+  # real answer (accepted once) and the same answer again (dropped).
+  python3 -I "$BOT" "$PORT" DialogBot 14 --dialog --forge-dialog '--run=hello-dialog' \
+    '--answer-dialog=0:name=Wren;loud=true;times=3;mood=happy' > dialog.log 2>&1 || { cat dialog.log >&2; exit 1; }
+  expect 'bot: dialog title=Hello dialog .*inputs=name:[a-z:_]*text,loud:[a-z:_]*boolean,times:[a-z:_]*number_range,mood:[a-z:_]*single_option buttons=Say hello,Cancel' dialog.log "the dialog the game received"
+  expect 'bot: replayed the dialog answer' dialog.log "the forged and replayed answers sent"
+  wait_for 'dialog-demo: DialogBot pressed hello name=Wren loud=true times=3.0 mood=happy' 30
+  sleep 1
+  [ "$(grep -c 'dialog-demo: DialogBot pressed' "$LOG")" = 1 ] || { echo "the dialog answer was delivered more than once" >&2; exit 1; }
+  [ "$(grep -c 'dialog: dropped an answer' "$LOG")" = 7 ] || { echo "expected 7 dropped dialog answers" >&2; grep 'dialog: dropped' "$LOG" >&2; exit 1; }
+  grep -q 'dialog: dropped an answer (unknown or expired dialog)' "$LOG" || { echo "the replay was not dropped as unknown" >&2; exit 1; }
+  echo "proof: a vanilla client answered a dialog once; 7 forged or repeated answers were dropped: $(grep 'dialog: dropped' "$LOG" | sed 's/^.*(\(.*\)).*$/\1/' | tr '\n' ';')"
   wait_for '40 ticks after join: sent message, action bar and title to ArborBot (online: 1)' 30
   echo "poke ArborBot 3" >&3   # operator-only command from the console (permission level 4)
   wait_for '/poke run by Server: poked ArborBot 3 time(s) (sender is not a player, level 4: true)' 30
@@ -877,6 +890,8 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
     | grep -vE 'Missing data pack arbor/|Tried to load unrecognized recipe: ResourceKey\[minecraft:recipe / [a-z0-9_.-]+:[a-z0-9_./-]+\] removed now\.|Test failed' \
     | grep . || { echo "FAIL: the plain game warned about the world after a hologram run" >&2; exit 1; }
   echo "proof: world run with holograms holds no text_display and no new entity; the plain game (no Arbor) loaded it with no warning"
+  # Dialogs are never saved: nothing of them (or of Arbor) is in the level, player data or any chunk.
+  python3 -I "$(dirname "$BOT")/check-world-clean.py" world arbor:dialog arbor_dialog
 fi
 stop_pack
 trap - EXIT

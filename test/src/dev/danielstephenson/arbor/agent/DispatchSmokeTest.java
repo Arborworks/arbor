@@ -1,5 +1,6 @@
 package dev.danielstephenson.arbor.agent;
 
+import dev.danielstephenson.arbor.api.DialogSpec;
 import dev.danielstephenson.arbor.api.Side;
 import dev.danielstephenson.arbor.bridge.ArborBridge;
 import java.io.ByteArrayOutputStream;
@@ -508,6 +509,42 @@ public final class DispatchSmokeTest {
         }
         check(!gem.give(Facades.player(new FakePlayer()), 1) && itemLog.get(itemLog.size() - 1).startsWith("could not give mymod:gem"),
                 "a give the game cannot do returns false and logs");
+        // dialog answers: values are checked against the spec's inputs (what a client sends is not trusted)
+        DialogSpec dlg = DialogSpec.builder("t").text("name", "Name", "", 5).textArea("note", "Note", "", 20, 3)
+                .toggle("on", "On", false).number("n", "N", 1, 5, 1, 2)
+                .options("mood", "Mood", null, new DialogSpec.Option("calm", "Calm"), new DialogSpec.Option("happy", "Happy"))
+                .button("ok", "OK").build();
+        check("abc".equals(GameDialogs.check(dlg.inputs().get(0), "abc")), "dialog text within length accepted");
+        check(GameDialogs.check(dlg.inputs().get(0), "abcdef") == null, "dialog text over maxLength refused");
+        check(GameDialogs.check(dlg.inputs().get(0), "a\nb") == null, "dialog newline in a one-line input refused");
+        check("a\nb".equals(GameDialogs.check(dlg.inputs().get(1), "a\nb")), "dialog newline in a text area accepted");
+        check(GameDialogs.check(dlg.inputs().get(2), "maybe") == null && "true".equals(GameDialogs.check(dlg.inputs().get(2), "true")),
+                "dialog toggle takes only true or false");
+        check("true".equals(GameDialogs.check(dlg.inputs().get(2), "1.0")) && "false".equals(GameDialogs.check(dlg.inputs().get(2), "0.0"))
+                && GameDialogs.check(dlg.inputs().get(2), "2.0") == null,
+                "dialog toggle sent as a byte tag (what the game's client sends) reads as true or false");
+        check("3.0".equals(GameDialogs.check(dlg.inputs().get(3), "3")), "dialog number in range accepted");
+        check(GameDialogs.check(dlg.inputs().get(3), "9") == null && GameDialogs.check(dlg.inputs().get(3), "NaN") == null
+                && GameDialogs.check(dlg.inputs().get(3), "x") == null, "dialog number out of range or not a number refused");
+        check("happy".equals(GameDialogs.check(dlg.inputs().get(4), "happy")) && GameDialogs.check(dlg.inputs().get(4), "sad") == null,
+                "dialog option must be one of the declared ids");
+        for (java.util.function.Supplier<DialogSpec.Builder> bad : List.<java.util.function.Supplier<DialogSpec.Builder>>of(
+                () -> DialogSpec.builder("t").text("Bad Key", "x", "", 5), () -> DialogSpec.builder("t").text("a", "x", "", 0),
+                () -> DialogSpec.builder("t").text("a", "x", "", 5).toggle("a", "x", true),
+                () -> DialogSpec.builder("t").number("a", "x", 5, 1, 1, 2), () -> DialogSpec.builder("t").button("a", "x").button("a", "y"))) {
+            try {
+                bad.get();
+                check(false, "a bad dialog spec was accepted");
+            } catch (IllegalArgumentException expected) {
+                check(true, "bad dialog spec refused");
+            }
+        }
+        try {
+            DialogSpec.builder("t").build();
+            check(false, "dialog without a button accepted");
+        } catch (IllegalArgumentException expected) {
+            check(true, "dialog needs a button");
+        }
         check(GameVersion.parse("{\n \"id\": \"26.3\",\n \"name\": \"26.3\"}").orElse("").equals("26.3"), "version id parsed");
         check(GameVersion.parse("{}").isEmpty(), "no id, no version");
         check(HookTables.forVersion("26.3", Side.SERVER).orElseThrow().hooks() == HookPoint.SERVER_26_3, "26.3 server table");

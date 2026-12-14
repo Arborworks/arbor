@@ -7,6 +7,7 @@ import dev.danielstephenson.arbor.api.Box;
 import dev.danielstephenson.arbor.api.Commands;
 import dev.danielstephenson.arbor.api.EntityHandle;
 import dev.danielstephenson.arbor.api.DataStore;
+import dev.danielstephenson.arbor.api.DialogSpec;
 import dev.danielstephenson.arbor.api.Events;
 import dev.danielstephenson.arbor.api.ItemHandle;
 import dev.danielstephenson.arbor.api.ItemSpec;
@@ -194,6 +195,27 @@ public final class HelloArbor implements ArborMod {
             if (!screen.isOpen()) {
                 sender.reply("Server screens need Arbor on your client (" + screen.status() + ").");
             }
+        });
+        // /hello-dialog: a form on an unmodified client (the game's own dialog screen); the answer comes back here
+        commands.command("hello-dialog").executes(sender -> {
+            Player player = sender.player().orElse(null);
+            if (player == null) {
+                sender.reply("Only a player can open a dialog.");
+                return;
+            }
+            DialogSpec spec = DialogSpec.builder("Hello dialog")
+                    .body("A form shown with the game's own dialog screen. No client mod needed.")
+                    .text("name", "Your name", "", 16)
+                    .toggle("loud", "Shout it", false)
+                    .number("times", "Times", 1, 5, 1, 1)
+                    .options("mood", "Mood", "calm", new DialogSpec.Option("calm", "Calm"), new DialogSpec.Option("happy", "Happy"))
+                    .button("hello", "Say hello")
+                    .button("cancel", "Cancel")
+                    .build();
+            player.showDialog(spec, answer -> log.info("dialog-demo: " + answer.player().name() + " pressed " + answer.button()
+                    + " name=" + answer.text("name") + " loud=" + answer.flag("loud") + " times=" + answer.number("times")
+                    + " mood=" + answer.text("mood")));
+            log.info("dialog-demo: /hello-dialog for " + player.name() + ": shown");
         });
         // /permtest (node hello-arbor.permtest, op level 2 by default) and /richtest (rich text with a click and a hover)
         commands.command("permtest").permission("hello-arbor.permtest", 2).executes(sender ->
