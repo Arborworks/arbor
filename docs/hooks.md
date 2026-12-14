@@ -46,6 +46,7 @@ A release candidate may be dry-run but is never listed as supported.
 | `entity_interact` | `net.minecraft.world.entity.player.Player` | `interactOn(Entity, InteractionHand, Vec3)InteractionResult` | method entry (`ServerGamePacketListenerImpl.handleInteract` calls it for the right-click packet; attacks are another packet) | `this` and local 1 (the target `Entity`) |
 | `before_entity_interact` (cancellable) | `net.minecraft.world.entity.player.Player` | `interactOn(Entity, InteractionHand, Vec3)InteractionResult` (the method `entity_interact` hooks; `ServerPlayer` does not override it) | method entry: `if (ArborBridge.cancel(...)) return InteractionResult.FAIL;`, after `entity_interact` | `this` (the player) and `Object[] {local 1 Entity, local 2 InteractionHand}`; the held stack is `getItemInHand(hand)`. `FAIL` is returned before `Entity.interact` and `ItemStack.interactLivingEntity`, so nothing is milked, sheared, named, saddled or traded |
 | `before_block_interact` (cancellable) | `net.minecraft.server.level.ServerPlayerGameMode` | `useItemOn(ServerPlayer, Level, ItemStack, InteractionHand, BlockHitResult)InteractionResult` (the method `block_use` hooks) | method entry: `if (ArborBridge.cancel(...)) return InteractionResult.FAIL;`, before `block_use` | local 1 (`ServerPlayer`) and `Object[] {local 2 Level, local 4 InteractionHand, local 5 BlockHitResult}` |
+| `custom_click` (cancellable) | `net.minecraft.server.network.ServerCommonPacketListenerImpl` | `handleCustomClickAction(ServerboundCustomClickActionPacket)V` (the game's own body only writes a debug log line and calls `MinecraftServer.handleCustomClickAction(Identifier, Optional<Tag>)`, which logs the same) | method entry: `if (ArborBridge.cancel(...)) return;`, **before** the game moves the packet to the server thread (so on the network thread) | `this` and local 1 (`ServerboundCustomClickActionPacket`: `id()` the `Identifier`, `payload()` the `Optional<Tag>`). Only ids starting `arbor:dialog/` are taken (and cancelled); the answer callback is moved to the server thread with `MinecraftServer.execute(Runnable)` |
 | `before_container_open` (cancellable) | `net.minecraft.server.level.ServerPlayer` | `openMenu(MenuProvider)OptionalInt` | method entry: `if (ArborBridge.cancel(...)) return OptionalInt.empty();` | `this` and local 1 (`MenuProvider`; `getDisplayName().getString()` is the title, `getBlockPos()` exists when it is a `BlockEntity`) |
 | `container_open` | `net.minecraft.server.level.ServerPlayer` | `openMenu(MenuProvider)OptionalInt` | before its call to `initMenu(AbstractContainerMenu)`, after `ClientboundOpenScreenPacket` was sent | `this` and local 2 (the menu; `getType()` looked up in `BuiltInRegistries.MENU`); the provider is the one seen by `before_container_open` |
 | `before_explosion` (cancellable in effect) | `net.minecraft.world.level.ServerExplosion` | `explode()I` | before its call to `hurtEntities()`: `fire(event, this, local 1)` | `this` and local 1 (the `List<BlockPos>` the game then destroys and, for a fiery blast, sets alight). The facade edits that list in place: a removed element is spared, `cancel()` clears it. Entity damage is not affected |
@@ -248,6 +249,35 @@ from the 26.3 server jar.
 | `Server.sidebar` | `MinecraftServer.getScoreboard()`, `Scoreboard`, `Objective.setDisplayName`, `ScoreAccess.set(int)`, `DisplaySlot.SIDEBAR` as above |
 | `Player.sidebar` | the four `Clientbound*Objective/Score` packets, `Objective` constructor, `Level.getScoreboard()` as above |
 | `Server.blockAt` | `new BlockPos(int, int, int)`, `Level.getBlockState(BlockPos)`, `BlockState.getBlock()`, `BuiltInRegistries.BLOCK.getKey(Block)` |
+
+### Dialog forms for vanilla clients (`Player.showDialog`, needs Arbor 0.8.0)
+
+A form on an unmodified client through the game's own dialog screen. The server builds the dialog object by reflection and
+sends it; nothing is registered (no registry entry, no datapack). 26.3 names, all read with `javap -p` on the server jar:
+
+| Use | Game |
+|-----|------|
+| Show | `ClientboundShowDialogPacket(Holder<Dialog>)` with `Holder.direct(T)`; `ServerPlayer.connection.send(Packet)` |
+| Clear | `ClientboundClearDialogPacket.INSTANCE` |
+| Dialog | `net.minecraft.server.dialog.MultiActionDialog(CommonDialogData, List<ActionButton>, Optional<ActionButton> exitAction, int columns)`; `CommonDialogData(Component title, Optional<Component> externalTitle, boolean canCloseWithEscape, boolean pause, DialogAction, List<DialogBody>, List<Input>)`; `DialogAction.CLOSE` |
+| Body | `dialog.body.PlainMessage(Component, int width)` |
+| Inputs | `dialog.Input(String key, InputControl)`; `dialog.input.TextInput(int, Component, boolean labelVisible, String initial, int maxLength, Optional<TextInput$MultilineOptions(Optional<Integer> maxLines, Optional<Integer> height)>)`; `BooleanInput(Component, boolean initial, String onTrue, String onFalse)`; `NumberRangeInput(int, Component, String labelFormat, NumberRangeInput$RangeInfo(float start, float end, Optional<Float> initial, Optional<Float> step))` with the format `options.generic_value` (the string the game's own codec defaults to); `SingleOptionInput(int, List<SingleOptionInput$Entry(String id, Optional<Component> display, boolean initial)>, Component, boolean labelVisible)` |
+| Buttons | `dialog.ActionButton(CommonButtonData(Component label, int width), Optional<Action>)`; `dialog.action.CustomAll(Identifier, Optional<CompoundTag>)` (the click sends every input value) |
+| Check before sending | `Dialog.DIRECT_CODEC.encodeStart(NbtOps.INSTANCE, dialog)` (an error becomes an `IllegalArgumentException`; the game would otherwise fail to encode on the connection and kick the player) |
+| Answer | `ServerboundCustomClickActionPacket(Identifier, Optional<Tag>)`; payload read with `CompoundTag.size()/get(String)`, `Tag.asString()/asNumber()` |
+
+**Answer security.** Each dialog gets a random id `arbor:dialog/<token>/<button number>` (128 random bits from `SecureRandom`). An
+answer is used only if: the token exists, belongs to the sending player (the listener's `player` field), has not expired (10
+minutes) and has not been answered (the session is removed atomically, so a replay or a double click is dropped); the button
+number is one of the spec's; the payload is a compound of at most 64 keys whose values for the spec's inputs are strings or
+numbers that pass the same check as the builder (text within `maxLength` and without control characters, toggles `true`/`false`,
+numbers finite and inside the range, options one of the declared ids). Everything else is dropped with a log line (the first 8,
+then one per 5 seconds). At most 8 dialogs are open per player (the oldest is forgotten), and all go when the player leaves.
+
+**Nothing is saved.** A dialog exists only in the server's memory and the client's open screen. It is not part of the level, the
+player data, a scoreboard or a datapack, so a world that has had dialogs shown loads and plays the same without Arbor.
+Proof: `scripts/run-test-server.sh` shows a dialog, answers it from the join bot, then stops the server and checks the saved
+level for the word `arbor:dialog` and for any `arbor` entry in the dialog-related data (none).
 
 ### Entity handles: `Server.entity`, `entitiesNear`, `spawn` and `EntityHandle`
 

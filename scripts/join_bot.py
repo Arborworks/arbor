@@ -31,6 +31,12 @@ With --events the bot only joins and then does what the console tells it, by sys
 from the bot's feet, top face), `break <dx> <dy> <dz> [seconds]` (break the block at that offset; the seconds hold the dig for a survival break). With --events the bot also prints boss bar, scoreboard objective, display
 slot and score packets (title, progress, lines) and open-screen packets (menu type, title).
 
+With --dialog the bot reads the game's own dialog packet (ClientboundShowDialogPacket) the server sends and prints a summary
+("bot: dialog title=... inputs=... buttons=..."); --answer-dialog=<button>:<key=value;key=value> (several dialogs in a row: answers joined by |) then answers it as the
+vanilla client would (ServerboundCustomClickActionPacket: the button's custom action id and a compound of the input values),
+and --forge-dialog first sends answers the server must drop (an unknown token, a value the dialog does not allow, a wrong
+payload type, a button number out of range) and afterwards replays the real answer once more (a second answer).
+
 Usage: python3 -I join_bot.py <port> [name] [seconds] [--act] [--place] [--mark] [--back] [--events]
                               [--set-cmd=NAME] [--back-cmd=NAME]
 """
@@ -65,6 +71,8 @@ ITEMS = {1060: "minecraft:stick", 1013: "minecraft:emerald", 1145: "minecraft:pa
 # clientbound add_entity 1 (entity id varint first). Layouts: javap of each STREAM_CODEC / constructor.
 SB_CLIENT_COMMAND, SB_INTERACT, SB_USE_ITEM = 12, 26, 67
 CB_ADD_ENTITY = 1
+# dialogs (packets.json, play): clientbound show_dialog 143; serverbound custom_click_action 68 (Identifier, Optional<Tag>)
+CB_SHOW_DIALOG, SB_CUSTOM_CLICK = 143, 68
 CB_COMMAND_SUGGESTIONS, CB_COMMANDS, SB_COMMAND_SUGGESTION = 15, 16, 15  # --events cues `cmd`, `suggest`, `tree`
 # entity_type registry id of minecraft:pig (registries.json from the data-generator report)
 ENTITY_TYPE_PIG = 101
@@ -234,6 +242,85 @@ def forge_ui(c):
     for seq in range(2, 80):                                    # a flood: the rate limit drops the rest
         custom(c, "uievent", event(999999, seq))
     print("bot: forged server-screen events sent", flush=True)
+
+
+def nbt_string(s):
+    b = s.encode()
+    return struct.pack(">H", len(b)) + b
+
+
+def nbt_compound(entries):
+    """A nameless network NBT compound; entries: key -> str (string tag), float (float tag) or ('list',) (an empty list tag)."""
+    out = b"\x0a"
+    for k, v in entries.items():
+        if isinstance(v, float):
+            out += b"\x05" + nbt_string(k) + struct.pack(">f", v)
+        elif isinstance(v, tuple):
+            out += b"\x09" + nbt_string(k) + b"\x00" + struct.pack(">i", 0)
+        else:
+            out += b"\x08" + nbt_string(k) + nbt_string(v)
+    return out + b"\x00"
+
+
+def click(c, dialog_id, values=None):
+    """ServerboundCustomClickActionPacket: the action id, then Optional<Tag> as the game writes it (javap -c on the packet's
+    codec: optionalTagCodec wrapped in lengthPrefixed): a varint byte length, then a nameless NBT root, or a lone END byte (0)
+    for no payload."""
+    body = b"\x00" if values is None else nbt_compound(values)
+    c.send(SB_CUSTOM_CLICK, string(dialog_id) + varint(len(body)) + body)
+
+
+dialog_answers = {"left": [], "used": False}
+
+
+def show_dialog(c, data, answer, forge):
+    """--dialog: print what the dialog holds, then answer (and with --forge-dialog, abuse) it."""
+    import re
+    _, p = _varint_at(data, 0)        # Holder: 0 = a direct value follows
+    try:
+        d = nbt_nameless(data, p)[0]
+    except Exception as e:
+        print("bot: dialog unreadable (%s)" % e, flush=True)
+        return
+    print("bot: dialog nbt %s" % json.dumps(d, sort_keys=True, default=str)[:1500], flush=True)
+    def aslist(v):   # the game writes a one-element list as the element itself
+        return v if isinstance(v, list) else ([] if v is None else [v])
+    inputs = aslist(d.get("inputs"))
+    buttons = aslist(d.get("actions"))
+    ids = [b.get("action", {}).get("id", "") for b in buttons]
+    print("bot: dialog title=%s body=%s inputs=%s buttons=%s ids=%d" % (
+        text_of(d.get("title")), [text_of(b.get("contents")) for b in aslist(d.get("body"))],
+        ",".join("%s:%s" % (i.get("key"), i.get("type")) for i in inputs),
+        ",".join(text_of(b.get("label")) for b in buttons), len(ids)), flush=True)
+    queue = dialog_answers["left"]
+    if answer is not None and not queue and not dialog_answers["used"]:
+        queue.extend(answer.split("|"))   # several dialogs in a row: one answer for each
+    dialog_answers["used"] = True
+    if not queue or not ids:
+        return
+    button, _, rest = queue.pop(0).partition(":")
+    values = {}
+    for kv in filter(None, rest.split(";")):
+        k, v = kv.split("=", 1)
+        kind = next((i.get("type") for i in inputs if i.get("key") == k), "")
+        values[k] = float(v) if kind.endswith("number_range") else v
+    token = re.match(r"arbor:dialog/([0-9a-f]+)/", ids[0]).group(1)
+    if forge:
+        click(c, "arbor:dialog/%s/0" % ("0" * len(token)), values)           # a token that was never issued
+        click(c, ids[0].rsplit("/", 1)[0] + "/99", values)                    # a button number out of range
+        click(c, ids[0].rsplit("/", 1)[0] + "/x", values)                     # not a number
+        bad = dict(values)
+        for k in bad:
+            bad[k] = "forged-value-not-allowed" if isinstance(bad[k], str) else 1e9
+        click(c, ids[int(button)], bad)                                       # values the inputs do not allow
+        click(c, ids[int(button)], {"__": ("list",)})                          # a payload without the expected keys
+        click(c, ids[int(button)], None)                                      # no payload at all
+        print("bot: forged dialog answers sent", flush=True)
+    click(c, ids[int(button)], values)
+    print("bot: answered dialog button %s with %s" % (button, values), flush=True)
+    if forge:
+        click(c, ids[int(button)], values)                                    # the same answer again
+        print("bot: replayed the dialog answer", flush=True)
 
 
 def act2(c, pos):
@@ -647,6 +734,8 @@ def main():
                     end = 0
                 else:
                     run_cue(c, cue, entities, text.split("arbor-cue ", 1)[1].split()[1:], pos)
+        elif pid == CB_SHOW_DIALOG and "--dialog" in flags:
+            show_dialog(c, data, options.get("answer-dialog"), "--forge-dialog" in flags)
         elif pid == CB_COMMANDS:
             commands_tree["data"] = data
         elif pid == CB_COMMAND_SUGGESTIONS:

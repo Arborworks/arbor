@@ -118,6 +118,8 @@ public record HookPoint(String owner, String method, String descriptor, At at, S
     public static final String ENTITY_INTERACT = "entity_interact";
     /** Cancellable: a player right-clicks an entity ({@code Player.interactOn}), before the entity or the item reacts. */
     public static final String BEFORE_ENTITY_INTERACT = "before_entity_interact";
+    /** Cancellable: a client answers a dialog ({@code handleCustomClickAction}, on the network thread), before the game logs it. */
+    public static final String CUSTOM_CLICK = "custom_click";
     /** Cancellable: a player right-clicks a block ({@code useItemOn}), before anything is used or placed. */
     public static final String BEFORE_BLOCK_INTERACT = "before_block_interact";
     /** Cancellable: an explosion is about to destroy blocks ({@code ServerExplosion.explode}, before the blocks go). */
@@ -330,6 +332,13 @@ public record HookPoint(String owner, String method, String descriptor, At at, S
                             + "Lnet/minecraft/world/InteractionResult;",
                     At.CANCEL_ENTRY_SLOTS, BEFORE_ENTITY_INTERACT, 0, NONE,
                     "1,2;net/minecraft/world/InteractionResult.FAIL:Lnet/minecraft/world/InteractionResult$Fail;"),
+            // ServerCommonPacketListenerImpl.handleCustomClickAction(ServerboundCustomClickActionPacket=1): the answer to a
+            // dialog button with a custom action. Hooked at entry, so it runs on the network thread (before the game moves the
+            // packet to the server thread); the game's own handler only writes a debug log line, so cancelling it for our ids
+            // (arbor:dialog/...) loses nothing. this = the packet listener.
+            new HookPoint("net/minecraft/server/network/ServerCommonPacketListenerImpl", "handleCustomClickAction",
+                    "(Lnet/minecraft/network/protocol/common/ServerboundCustomClickActionPacket;)V",
+                    At.CANCEL_ENTRY, CUSTOM_CLICK, 0, 1),
             // useItemOn(ServerPlayer=1, Level=2, ItemStack=3, InteractionHand=4, BlockHitResult=5): the same
             // method as block_use. Cancel = FAIL at entry, the value the game itself returns first when the
             // block's feature is disabled (before the block, the item or any other check ran).

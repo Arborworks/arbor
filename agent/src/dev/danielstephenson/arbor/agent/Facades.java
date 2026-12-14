@@ -93,6 +93,10 @@ final class Facades {
                                                                                     dev.danielstephenson.arbor.api.ScreenEvents events) {
                 return ServerScreens.active().open(this, screen, events);
             }
+            @Override public dev.danielstephenson.arbor.api.DialogHandle showDialog(dev.danielstephenson.arbor.api.DialogSpec spec,
+                                                                                     java.util.function.Consumer<dev.danielstephenson.arbor.api.DialogAnswer> onAnswer) {
+                return GameDialogs.show(handle, spec, onAnswer);
+            }
             @Override public Object handle() { return handle; }
             @Override public boolean equals(Object o) { return o instanceof Player p && p.handle() == handle; }
             @Override public int hashCode() { return System.identityHashCode(handle); }

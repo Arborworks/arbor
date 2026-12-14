@@ -142,6 +142,20 @@ public interface Player {
         throw new UnsupportedOperationException("Player.openScreen needs Arbor 0.7.0 or later");
     }
 
+    /**
+     * Shows a form on this player's <b>unmodified</b> client, using the game's own dialog screen, and calls
+     * {@code onAnswer} once with what the player entered and which button was pressed. Works for every client
+     * of the game version (no Arbor client needed). Escape (when {@link DialogSpec#canClose}) or leaving answers
+     * nothing; the callback then never runs. A client cannot answer a dialog it was not shown, answer twice, or send
+     * values the spec does not allow: such answers are dropped. Unanswered dialogs expire after 10 minutes, at most 8
+     * are open per player (the oldest is forgotten). Nothing is saved to the world. Server thread only.
+     *
+     * @since 0.8.0
+     */
+    default DialogHandle showDialog(DialogSpec spec, java.util.function.Consumer<DialogAnswer> onAnswer) {
+        throw new UnsupportedOperationException("Player.showDialog needs Arbor 0.8.0 or later");
+    }
+
     /** The game object, for mods that accept a dependency on one game version. */
     Object handle();
 

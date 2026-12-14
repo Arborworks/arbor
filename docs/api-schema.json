@@ -232,6 +232,26 @@
       {"name": "set", "params": [{"name": "key", "type": "String"}, {"name": "value", "type": "String"}], "returns": "void", "default": false, "static": false},
       {"name": "setAll", "params": [{"name": "changes", "type": "Map<String, String>"}], "returns": "void", "default": true, "static": false}
     ]},
+    {"name": "DialogAnswer", "kind": "interface", "methods": [
+      {"name": "button", "params": [], "returns": "String", "default": false, "static": false},
+      {"name": "flag", "params": [{"name": "key", "type": "String"}], "returns": "boolean", "default": true, "static": false},
+      {"name": "number", "params": [{"name": "key", "type": "String"}], "returns": "double", "default": true, "static": false},
+      {"name": "player", "params": [], "returns": "Player", "default": false, "static": false},
+      {"name": "text", "params": [{"name": "key", "type": "String"}], "returns": "String", "default": true, "static": false},
+      {"name": "values", "params": [], "returns": "Map<String, String>", "default": false, "static": false}
+    ]},
+    {"name": "DialogHandle", "kind": "interface", "methods": [
+      {"name": "close", "params": [], "returns": "void", "default": false, "static": false},
+      {"name": "isOpen", "params": [], "returns": "boolean", "default": false, "static": false}
+    ]},
+    {"name": "DialogSpec", "kind": "class", "methods": [
+      {"name": "body", "params": [], "returns": "List<String>", "default": false, "static": false},
+      {"name": "builder", "params": [{"name": "title", "type": "String"}], "returns": "Builder", "default": false, "static": true},
+      {"name": "buttons", "params": [], "returns": "List<Button>", "default": false, "static": false},
+      {"name": "canClose", "params": [], "returns": "boolean", "default": false, "static": false},
+      {"name": "inputs", "params": [], "returns": "List<Input>", "default": false, "static": false},
+      {"name": "title", "params": [], "returns": "String", "default": false, "static": false}
+    ]},
     {"name": "EntityDeath", "kind": "record", "components": [{"name": "entity", "type": "EntityRef"}, {"name": "killer", "type": "Optional<Player>"}, {"name": "damageType", "type": "String"}], "methods": [
       {"name": "equals", "params": [{"name": "o", "type": "Object"}], "returns": "boolean", "default": false, "static": false},
       {"name": "hashCode", "params": [], "returns": "int", "default": false, "static": false},
@@ -541,6 +561,7 @@
       {"name": "sendMessage", "params": [{"name": "message", "type": "String"}], "returns": "void", "default": false, "static": false},
       {"name": "sendMessage", "params": [{"name": "message", "type": "Text"}], "returns": "void", "default": true, "static": false},
       {"name": "sendTitle", "params": [{"name": "title", "type": "String"}, {"name": "subtitle", "type": "String"}], "returns": "void", "default": false, "static": false},
+      {"name": "showDialog", "params": [{"name": "spec", "type": "DialogSpec"}, {"name": "onAnswer", "type": "Consumer<DialogAnswer>"}], "returns": "DialogHandle", "default": true, "static": false},
       {"name": "shrinkHeld", "params": [{"name": "count", "type": "int"}], "returns": "int", "default": false, "static": false},
       {"name": "shrinkSlot", "params": [{"name": "slot", "type": "int"}, {"name": "count", "type": "int"}], "returns": "int", "default": true, "static": false},
       {"name": "sidebar", "params": [], "returns": "Sidebar", "default": false, "static": false},
