@@ -8,7 +8,8 @@ import java.util.Optional;
  * the server's scoreboard is never touched and nothing is saved with the world, so a world loads the same with
  * Arbor removed. Tags live in memory: set them again after a restart (a join listener is the usual place).
  * A player who is also on a real team of the server's own scoreboard may see that team win on some clients.
- * Server thread only.
+ * Call every method on the game (server) thread. A tag set for a player who is offline is remembered and sent
+ * when they join; nothing is sent to other players meanwhile.
  *
  * @since 0.8.0
  */

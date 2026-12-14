@@ -98,6 +98,7 @@ final class Facades {
             }
             @Override public void playSound(dev.danielstephenson.arbor.api.Location at, String soundId, float volume, float pitch) {
                 GameEffects.checkSoundArgs(volume, pitch);
+                volume = GameEffects.clampVolume(volume);
                 if (at == null) {
                     throw new IllegalArgumentException("a location is required");
                 }
@@ -481,7 +482,8 @@ final class Facades {
         @Override public String original() { return original; }
         @Override public Text content() { return content; }
         @Override public void setContent(Text c) {
-            content = java.util.Objects.requireNonNull(c, "content");
+            if (c == null) return;
+            content = c;
             changed = true;
         }
         boolean changed() { return changed; }

@@ -84,10 +84,17 @@ final class GameEffects {
         }
     }
 
+    /** Volumes above this are lowered to it: the audible range is 16 * volume, so it cannot cover a whole dimension. */
+    static final float MAX_VOLUME = 10f;
+
     static void checkSoundArgs(float volume, float pitch) {
         if (!(volume >= 0) || !(pitch >= 0) || Float.isInfinite(volume) || Float.isInfinite(pitch)) {
             throw new IllegalArgumentException("volume and pitch must be finite and not negative");
         }
+    }
+
+    static float clampVolume(float volume) {
+        return Math.min(volume, MAX_VOLUME);
     }
 
     /** Players in the location's dimension within {@code range} blocks. */

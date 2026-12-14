@@ -31,7 +31,8 @@ public interface ChatFormatEvent {
     /**
      * Replaces the displayed text, for example {@code Text.literal("[Red] ").color("red").append(event.content())}.
      * Keep the original wording in it: clients mark the line as modified, and a moderator reading chat expects to
-     * recognise the message. A null argument is ignored.
+     * recognise the message. A null argument is ignored. Changing the content replaces the game's decorated
+     * styling of the message with plain text.
      */
     void setContent(Text content);
 }

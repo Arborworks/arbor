@@ -54,6 +54,9 @@ final class GameNameTags implements NameTags {
         }
         Tag tag = new Tag(prefix, suffix, c);
         Tag old = tags.put(player.uuid(), tag);
+        if (!online(player.uuid())) {
+            return this; // kept for their return; viewers never got a team for them, so send nothing
+        }
         boolean existed = old != null;
         for (Object viewer : players()) {
             send(viewer, sp, tag, existed);
@@ -63,7 +66,7 @@ final class GameNameTags implements NameTags {
 
     @Override public void clear(Player player) {
         Tag old = tags.remove(player.uuid());
-        if (old != null) {
+        if (old != null && online(player.uuid())) {
             Object sp = player.handle();
             for (Object viewer : players()) {
                 remove(viewer, sp);
@@ -106,6 +109,15 @@ final class GameNameTags implements NameTags {
                 }
             }
         }
+    }
+
+    private boolean online(UUID id) {
+        for (Object p : players()) {
+            if (GameAccess.uuid(p).equals(id)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     int size() {
