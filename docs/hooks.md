@@ -41,6 +41,9 @@ A release candidate may be dry-run but is never listed as supported.
 | `player_respawn` | `net.minecraft.server.players.PlayerList` | `respawn(ServerPlayer, boolean, Entity$RemovalReason)ServerPlayer` | before its `areturn`, returned (new) player stays on the stack | the returned `ServerPlayer` and local 3 (the reason); only `KILLED` (the respawn after death) gives an event, `CHANGED_DIMENSION` (End exit) does not |
 | `before_entity_damage` (cancellable) | `net.minecraft.world.entity.LivingEntity` | `hurtServer(ServerLevel, DamageSource, float)Z` | method entry: `if (ArborBridge.cancelWithAmount(...)) return false;` | `this`, local 2 (`DamageSource`), local 3 (the float amount) |
 | `entity_death` | `net.minecraft.world.entity.LivingEntity` | `die(DamageSource)V` | before its call to `handleKillingBlow()`, i.e. after the `isRemoved() \|\| dead` guard | `this` and local 1; players never get here (`ServerPlayer.die` has its own body) |
+| `entity_load` | `net.minecraft.server.level.ServerLevel$EntityCallbacks` | `onTrackingStart(Entity)V` (the level's `LevelCallback<Entity>`; the bridge method `onTrackingStart(Object)` calls it) | method entry: the entity's chunk section became accessible, or it was added (spawn, arrival from another dimension) | local 1 (`Entity`); `ServerPlayer`s give no event (they have `player_joined`) |
+| `entity_unload` | `net.minecraft.server.level.ServerLevel$EntityCallbacks` | `onTrackingEnd(Entity)V` | method entry: the section stopped being accessible (chunk unload), or the entity was removed or left the dimension | local 1; players give no event |
+| `entity_remove` | `net.minecraft.server.level.ServerLevel$EntityCallbacks` | `onDestroyed(Entity)V` | method entry: `PersistentEntitySectionManager$Callback.onRemove` calls it only when `Entity$RemovalReason.shouldDestroy()` (KILLED, DISCARDED; not UNLOADED_TO_CHUNK, UNLOADED_WITH_PLAYER, CHANGED_DIMENSION), after `onTrackingEnd` | local 1; after the mods' listeners ran, Arbor deletes every mod's `entities/<uuid>.properties` |
 | `before_item_use` (cancellable) | `net.minecraft.server.level.ServerPlayerGameMode` | `useItem(ServerPlayer, Level, ItemStack, InteractionHand)InteractionResult` | method entry: `if (ArborBridge.cancel(...)) return InteractionResult.FAIL;` | local 1 (`ServerPlayer`) and local 4 (`InteractionHand`); the stack is `getItemInHand(hand)` |
 | `packs_discovered` | `net.minecraft.server.packs.repository.PackRepository` | `discoverAvailable()Map` | before its call to `ImmutableMap.copyOf(Map)` | local 1 (the `TreeMap` of pack id -> `Pack` being built) and `this`; Arbor puts `arbor/<mod>` into the map, so `/reload` rediscovers it and `/datapack` lists it |
 | `entity_interact` | `net.minecraft.world.entity.player.Player` | `interactOn(Entity, InteractionHand, Vec3)InteractionResult` | method entry (`ServerGamePacketListenerImpl.handleInteract` calls it for the right-click packet; attacks are another packet) | `this` and local 1 (the target `Entity`) |
@@ -314,6 +317,23 @@ packets, so nothing is added to a level and nothing is saved.
 
 Proof: `scripts/run-test-server.sh` (the join bots decode the add, data and remove packets; the server's level holds no `text_display`;
 `scripts/check-world-clean.py` finds none in the saved region and entity files; the plain game loads that world with no warning).
+
+### Pets AI pack: entity events, per-entity data, pathfinding, tameable mobs (needs Arbor 0.8.0)
+
+Hooks: the three `entity_*` rows above (all in `ServerLevel$EntityCallbacks`, found with `javap -p -c`). Other names read with `javap -p` on the 26.3 server jar.
+
+| API | Game |
+|-----|------|
+| `Events.onEntityLoad` / `onEntityUnload` / `onEntityRemove` | the three hook rows; the facade is `EntityHandle` over the `Entity` (`Entity.getUUID()`, `getType()`) |
+| `ModContext.entityData(uuid)` / `knownEntities()` | none: a side file `arbor-data/<mod>/entities/<uuid>.properties` (the same `DataStore` as `playerData`). **Never entity NBT**: removing the mod leaves ordinary vanilla mobs. Deleted by Arbor on `entity_remove`; a stale file (removal while the mod was off) is harmless and listed by `knownEntities()` |
+| `EntityHandle.moveTo(Location, speed)` / `stopMoving()` / `moving()` | `Mob.getNavigation()`, `PathNavigation.moveTo(double, double, double, double)` (boolean: a path was made), `stop()`, `isInProgress()`; refused for a non-`Mob` and for another dimension |
+| `EntityHandle.tameable()` / `ownerId()` / `setOwner(uuid)` | `TamableAnimal` (wolf, cat, parrot): `getOwnerReference()`, `setOwnerReference(EntityReference)`, `EntityReference.of(UUID)` / `getUUID()`, `setTame(boolean, boolean)`. **The game saves these itself** (`Owner`, tame flag): vanilla data, valid and working without Arbor |
+| `EntityHandle.sitting()` / `setSitting(boolean)` | `TamableAnimal.isOrderedToSit()`, `setOrderedToSit(boolean)`, `setInSittingPose(boolean)`; the game saves `Sitting` itself |
+| `Hand` / `handSide()` | none (parses the existing `hand()` text, `InteractionHand.name()`) |
+
+Proof: `scripts/run-pets-ai-test.sh` (run by `check.sh`): load/unload on a force-loaded chunk, load after a restart, the record deleted after a kill,
+a pig walked 8 blocks by `moveTo`, a wolf's own NBT showing `Owner` and `Sitting: 1b`, no `arbor` or mod string anywhere in the saved world
+(`scripts/check-world-clean.py`), and the plain game loading the world with no warning with the wolf still owned and sitting.
 
 ### Block states, containers, item entities and velocity (conveyor API, needs Arbor 0.8.0)
 

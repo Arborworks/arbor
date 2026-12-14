@@ -18,6 +18,7 @@ import dev.danielstephenson.arbor.api.ClientEvents;
 import dev.danielstephenson.arbor.api.Events;
 import dev.danielstephenson.arbor.api.DamageEvent;
 import dev.danielstephenson.arbor.api.EntityDeath;
+import dev.danielstephenson.arbor.api.EntityHandle;
 import dev.danielstephenson.arbor.api.EntityInteract;
 import dev.danielstephenson.arbor.api.EntityInteractEvent;
 import dev.danielstephenson.arbor.api.ExplosionEvent;
@@ -35,6 +36,7 @@ import dev.danielstephenson.arbor.api.WorldSaved;
 import dev.danielstephenson.arbor.bridge.ArborBridge;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BiFunction;
@@ -103,6 +105,9 @@ final class EventBus implements ArborBridge.Sink {
         converters.put(HookPoint.PLAYER_RESPAWN, Facades::respawn);
         converters.put(HookPoint.BEFORE_ENTITY_DAMAGE, Facades::beforeEntityDamage);
         converters.put(HookPoint.ENTITY_DEATH, Facades::entityDeath);
+        converters.put(HookPoint.ENTITY_LOAD, Facades::entityLifecycle);
+        converters.put(HookPoint.ENTITY_UNLOAD, Facades::entityLifecycle);
+        converters.put(HookPoint.ENTITY_REMOVE, Facades::entityLifecycle);
         converters.put(HookPoint.BEFORE_ITEM_USE, Facades::beforeItemUse);
         converters.put(HookPoint.ENTITY_INTERACT, Facades::entityInteract);
         converters.put(HookPoint.BEFORE_ENTITY_INTERACT, Facades::beforeEntityInteract);
@@ -176,6 +181,9 @@ final class EventBus implements ArborBridge.Sink {
                 add(HookPoint.BEFORE_ENTITY_DAMAGE, modId, l);
             }
             @Override public void onEntityDeath(Consumer<EntityDeath> l) { add(HookPoint.ENTITY_DEATH, modId, l); }
+            @Override public void onEntityLoad(Consumer<EntityHandle> l) { add(HookPoint.ENTITY_LOAD, modId, l); }
+            @Override public void onEntityUnload(Consumer<EntityHandle> l) { add(HookPoint.ENTITY_UNLOAD, modId, l); }
+            @Override public void onEntityRemove(Consumer<EntityHandle> l) { add(HookPoint.ENTITY_REMOVE, modId, l); }
             @Override public void onBeforeItemUse(Consumer<ItemUseEvent> l) { add(HookPoint.BEFORE_ITEM_USE, modId, l); }
             @Override public void onEntityInteract(Consumer<EntityInteract> l) { add(HookPoint.ENTITY_INTERACT, modId, l); }
             @Override public void onBeforeEntityInteract(Consumer<EntityInteractEvent> l) {
@@ -273,8 +281,32 @@ final class EventBus implements ArborBridge.Sink {
         return dispatch(event, a, b) instanceof Cancellable c && c.isCancelled();
     }
 
+    /** Called with the uuid of every non-player entity removed for good, after the mods' listeners ran. */
+    private volatile java.util.function.Consumer<UUID> entityRemoved = id -> { };
+
+    void onEntityRemoved(java.util.function.Consumer<UUID> cleanup) {
+        entityRemoved = cleanup;
+    }
+
     /** Runs the listeners; returns the facade they saw, or null if nobody listened. */
     private Object dispatch(String event, Object a, Object b) {
+        if (!event.equals(HookPoint.ENTITY_REMOVE)) {
+            return dispatchEvent(event, a, b);
+        }
+        try {
+            return dispatchEvent(event, a, b);
+        } finally {
+            if (!GameAccess.isServerPlayer(a)) {
+                try {
+                    entityRemoved.accept(GameAccess.uuid(a));
+                } catch (RuntimeException e) {
+                    System.err.println("[arbor] entity data cleanup failed: " + e);
+                }
+            }
+        }
+    }
+
+    private Object dispatchEvent(String event, Object a, Object b) {
         switch (event) {
             case HookPoint.SERVER_STARTED -> {
                 gameServer = WorldAccess.server = a;

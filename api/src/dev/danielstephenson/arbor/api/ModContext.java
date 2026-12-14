@@ -45,6 +45,22 @@ public interface ModContext {
     DataStore playerData(java.util.UUID player);
 
     /**
+     * This mod's data for one entity, by uuid: a side file ({@code arbor-data/<mod id>/entities/<uuid>.properties}),
+     * never the entity's own saved data, so removing the mod leaves ordinary vanilla mobs. It survives restarts and
+     * chunk unloads, works for an entity that is not loaded, and is deleted by Arbor when the entity is removed
+     * for good ({@link Events#onEntityRemove}); a record left behind by a removal Arbor did not see (the mod was
+     * off) is harmless and can be found with {@link #knownEntities()}. Needs Arbor 0.8.0 or later.
+     */
+    default DataStore entityData(java.util.UUID entity) {
+        throw new UnsupportedOperationException("entityData needs Arbor 0.8.0 or later");
+    }
+
+    /** The entities this mod keeps {@link #entityData} for: one uuid per entity whose data is not empty. Needs Arbor 0.8.0 or later. */
+    default java.util.Set<java.util.UUID> knownEntities() {
+        throw new UnsupportedOperationException("knownEntities needs Arbor 0.8.0 or later");
+    }
+
+    /**
      * One more data file for this mod, by name ({@code arbor-data/<mod id>/<name>.properties}): split large
      * data (claims, records) from {@link #serverData()} so each save writes only its own file. A name is
      * 1 to 64 of {@code a-z 0-9 _ -}; {@code "server"} is the same store as {@link #serverData()}.

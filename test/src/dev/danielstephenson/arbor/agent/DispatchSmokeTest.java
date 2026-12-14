@@ -233,6 +233,24 @@ public final class DispatchSmokeTest {
             check(handle.invulnerable(), "entity handle invulnerable");
             check(!handle.setPersistent(true) && !handle.setAiEnabled(false) && handle.aiEnabled() && handle.customName().isEmpty(),
                     "entity handle mob-only switches refuse a non-mob");
+            // Pets AI pack: non-mobs refuse navigation and tameable calls; a bad speed is an argument error
+            check(!handle.tameable() && handle.ownerId().isEmpty() && !handle.setOwner(java.util.UUID.randomUUID())
+                    && !handle.sitting() && !handle.setSitting(true), "entity handle tameable calls refuse a non-tameable");
+            check(!handle.moveTo(new dev.danielstephenson.arbor.api.Location("minecraft:overworld", 1, 2, 3, 0f, 0f), 1.0)
+                    && !handle.stopMoving() && !handle.moving(), "entity handle navigation refuses a non-mob");
+            boolean badSpeed = false;
+            try {
+                handle.moveTo(new dev.danielstephenson.arbor.api.Location("minecraft:overworld", 1, 2, 3, 0f, 0f), 0);
+            } catch (IllegalArgumentException expected) {
+                badSpeed = true;
+            }
+            check(badSpeed, "moveTo with speed 0 is refused");
+            check(dev.danielstephenson.arbor.api.Hand.parse("OFF_HAND") == dev.danielstephenson.arbor.api.Hand.OFF_HAND
+                    && dev.danielstephenson.arbor.api.Hand.parse("MAIN_HAND") == dev.danielstephenson.arbor.api.Hand.MAIN_HAND, "Hand.parse");
+            ArborBridge.fire(HookPoint.ENTITY_LOAD, new FakeMob());
+            ArborBridge.fire(HookPoint.ENTITY_UNLOAD, new FakeMob());
+            ArborBridge.fire(HookPoint.ENTITY_LOAD, new FakePlayer());   // players: no event
+            ArborBridge.fire(HookPoint.ENTITY_REMOVE, new FakeMob());    // also runs the data cleanup callback
             // ChunkPos: floor division by 16, also for negative coordinates
             check(new dev.danielstephenson.arbor.api.BlockPos(-1, 64, -16).chunk("minecraft:overworld")
                     .equals(new dev.danielstephenson.arbor.api.ChunkPos("minecraft:overworld", -1, -1)), "block -1,-16 is chunk -1,-1");

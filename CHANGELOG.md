@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **Pets AI pack (entity events, per-entity data, pathfinding, owner and sitting).** `Events.onEntityLoad` /
+  `onEntityUnload` / `onEntityRemove` (`EntityHandle`; not for players; hook rows in `ServerLevel$EntityCallbacks`);
+  `ModContext.entityData(uuid)` / `knownEntities()`: per-entity data in the mod's own side file
+  (`arbor-data/<mod>/entities/<uuid>.properties`), **never in the entity's saved data**, deleted when the entity is removed for
+  good; `EntityHandle.moveTo(Location, speed)` / `stopMoving()` / `moving()` (the mob's own navigation); `tameable()`,
+  `ownerId()`, `setOwner(uuid)`, `sitting()`, `setSitting(boolean)` for wolves, cats and parrots (these write the game's own
+  saved owner and sitting fields: vanilla data that works without Arbor); `Hand` and `handSide()` on the interaction events.
+  Default methods throw "needs Arbor 0.8.0 or later". Proof: `scripts/run-pets-ai-test.sh` (in `check.sh`): events,
+  record cleanup, a walking pig, the wolf's own NBT, no Arbor key in the saved world, the plain game loads it with no
+  warning. See docs/hooks.md, "Pets AI pack".
 - **Holograms (floating text for vanilla clients).** `Server.holograms()` -> `Holograms.create(Location, Text)` -> `Hologram`
   (`setText`, `moveTo`, `billboard`, `background`, `scale`, `shadow`, `remove`; `Holograms.list()`). Packet-only text display
   entities: nothing is added to the level or saved, so a world loads the same without Arbor. Shown to players of the dimension

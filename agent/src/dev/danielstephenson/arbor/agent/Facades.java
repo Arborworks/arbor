@@ -192,6 +192,14 @@ final class Facades {
             @Override public Optional<dev.danielstephenson.arbor.api.ItemView> itemStack() { return WorldAccess.itemStack(handle); }
             @Override public boolean extendItemLifetime() { return WorldAccess.extendItemLifetime(handle); }
             @Override public void remove() { WorldAccess.remove(handle); }
+            @Override public boolean moveTo(dev.danielstephenson.arbor.api.Location to, double speed) { return EntityAi.moveTo(handle, to, speed); }
+            @Override public boolean stopMoving() { return EntityAi.stopMoving(handle); }
+            @Override public boolean moving() { return EntityAi.moving(handle); }
+            @Override public boolean tameable() { return EntityAi.tameable(handle); }
+            @Override public Optional<UUID> ownerId() { return EntityAi.ownerId(handle); }
+            @Override public boolean setOwner(UUID owner) { return EntityAi.setOwner(handle, owner); }
+            @Override public boolean sitting() { return EntityAi.sitting(handle); }
+            @Override public boolean setSitting(boolean sitting) { return EntityAi.setSitting(handle, sitting); }
             private boolean isMob() {
                 for (Class<?> c = handle.getClass(); c != null; c = c.getSuperclass()) {
                     if (c.getName().equals("net.minecraft.world.entity.Mob")) {
@@ -252,6 +260,11 @@ final class Facades {
             @Override public void cancel() { cancelled = true; }
             @Override public boolean isCancelled() { return cancelled; }
         };
+    }
+
+    /** Entity load, unload and removal: subject is the Entity; null for a player (they have join and quit). */
+    static EntityHandle entityLifecycle(Object entity, Object unused) {
+        return GameAccess.isServerPlayer(entity) ? null : entityHandle(entity);
     }
 
     /** Non-player death: subjects are the LivingEntity and the DamageSource. Null for players. */

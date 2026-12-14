@@ -57,6 +57,7 @@ final class ModLoader {
         Permissions.init(configDir, null);
         this.side = side;
         this.bus = bus;
+        bus.onEntityRemoved(this::entityRemoved);
         this.commands = commands;
         bus.modList(this::loadedMods);
         bus.recipePacks().configure(modsDir.toAbsolutePath().normalize().resolveSibling("arbor-packs"),
@@ -362,6 +363,15 @@ final class ModLoader {
                 }
                 return store(modData.resolve(name + ".properties"));
             }
+            @Override public dev.danielstephenson.arbor.api.DataStore entityData(java.util.UUID entity) {
+                if (entity == null) {
+                    throw new IllegalArgumentException("entity UUID is null");
+                }
+                return store(modData.resolve("entities").resolve(entity + ".properties"));
+            }
+            @Override public java.util.Set<java.util.UUID> knownEntities() {
+                return ModLoader.this.knownPlayers(modData.resolve("entities"));
+            }
             @Override public java.util.Set<java.util.UUID> knownPlayers() {
                 return ModLoader.this.knownPlayers(modData.resolve("players"));
             }
@@ -378,6 +388,26 @@ final class ModLoader {
             @Override public List<ModInfo> modInfos() { return Collections.unmodifiableList(infos); }
             @Override public dev.danielstephenson.arbor.api.Services services() { return modServices; }
         };
+    }
+
+    /**
+     * An entity was removed for good: drops every mod's side data for it ({@code entities/<uuid>.properties}).
+     * Nothing is ever stored in the entity itself, so this is the whole cleanup.
+     */
+    private void entityRemoved(java.util.UUID id) {
+        for (String mod : loadedMods()) {
+            Path file = dataDir.resolve(mod).resolve("entities").resolve(id + ".properties");
+            FileDataStore open = stores.remove(file);
+            try {
+                if (open != null) {
+                    open.removeAll(new java.util.ArrayList<>(open.keys()));
+                } else {
+                    Files.deleteIfExists(file);
+                }
+            } catch (java.io.IOException | java.io.UncheckedIOException e) {
+                log("could not delete " + file + ": " + e);
+            }
+        }
     }
 
     private static final java.util.regex.Pattern DATA_NAME = java.util.regex.Pattern.compile("[a-z0-9_-]{1,64}");

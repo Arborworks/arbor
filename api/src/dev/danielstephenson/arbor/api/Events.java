@@ -97,6 +97,34 @@ public interface Events {
     void onEntityInteract(Consumer<EntityInteract> listener);
 
     /**
+     * An entity came into a loaded chunk and is tracked by the world: a chunk loaded with it, it was spawned, or it
+     * arrived from another dimension. Not for players (see {@link #onPlayerJoin}). The handle is live; read what
+     * you stored for its uuid ({@link ModContext#entityData}) to re-attach behaviour. Fires on the server thread,
+     * in the middle of chunk loading, so keep the work short. Needs Arbor 0.8.0 or later.
+     */
+    default void onEntityLoad(Consumer<EntityHandle> listener) {
+        throw new UnsupportedOperationException("onEntityLoad needs Arbor 0.8.0 or later");
+    }
+
+    /**
+     * An entity left the tracked world: its chunk unloaded (it is saved with the chunk), it died, it was removed or it
+     * left for another dimension. Not for players. The entity is still readable inside the callback, and its mod
+     * data stays. Needs Arbor 0.8.0 or later.
+     */
+    default void onEntityUnload(Consumer<EntityHandle> listener) {
+        throw new UnsupportedOperationException("onEntityUnload needs Arbor 0.8.0 or later");
+    }
+
+    /**
+     * An entity is gone for good: it died or was discarded (not an unload and not a dimension change). It fires
+     * after {@link #onEntityUnload}; right after all listeners ran, Arbor deletes every mod's
+     * {@link ModContext#entityData} for that uuid. Not for players. Needs Arbor 0.8.0 or later.
+     */
+    default void onEntityRemove(Consumer<EntityHandle> listener) {
+        throw new UnsupportedOperationException("onEntityRemove needs Arbor 0.8.0 or later");
+    }
+
+    /**
      * A player right-clicks an entity, before the entity or the held item reacts (see {@link EntityInteractEvent}).
      * {@code event.cancel()} makes the game answer "nothing happened": no milking, shearing, saddling, trading or
      * item-frame rotation. {@link #onEntityInteract} still fires first and also sees a cancelled click. The default
