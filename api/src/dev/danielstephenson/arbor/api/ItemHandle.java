@@ -25,4 +25,13 @@ public interface ItemHandle {
     default boolean matches(ItemView stack) {
         return stack != null && !stack.isEmpty() && stack.arborId().filter(id()::equals).isPresent();
     }
+
+    /**
+     * Drops {@code count} of the item as an item entity at the location (a stack of the stand-in with the same
+     * components {@link #give} uses), with the game's usual small random toss. Empty if the dimension is unknown
+     * or the game refused. Server thread only. Needs Arbor 0.8.0 or later.
+     */
+    default java.util.Optional<EntityHandle> drop(Location at, int count) {
+        throw new UnsupportedOperationException("dropping items needs Arbor 0.8.0 or later");
+    }
 }

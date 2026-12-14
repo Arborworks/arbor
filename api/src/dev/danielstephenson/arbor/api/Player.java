@@ -144,4 +144,14 @@ public interface Player {
 
     /** The game object, for mods that accept a dependency on one game version. */
     Object handle();
+
+    /** True when the player is in creative mode ({@code Player.isCreative}). Needs Arbor 0.8.0 or later. */
+    default boolean creative() {
+        throw new UnsupportedOperationException("creative() needs Arbor 0.8.0 or later");
+    }
+
+    /** True while the player holds sneak ({@code Entity.isShiftKeyDown}). Needs Arbor 0.8.0 or later. */
+    default boolean sneaking() {
+        throw new UnsupportedOperationException("sneaking() needs Arbor 0.8.0 or later");
+    }
 }
