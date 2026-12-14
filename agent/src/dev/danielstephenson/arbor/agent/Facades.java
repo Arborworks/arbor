@@ -77,6 +77,14 @@ final class Facades {
             @Override public int takeArbor(String arborId, int count) { return GameAccess.takeArbor(handle, arborId, count); }
             @Override public int countArbor(String arborId) { return GameAccess.countArbor(handle, arborId); }
             @Override public int shrinkHeld(int count) { return GameAccess.shrinkHeld(handle, count); }
+            @Override public java.util.List<dev.danielstephenson.arbor.api.ItemView> inventory() { return GameAccess.inventory(handle); }
+            @Override public int shrinkSlot(int slot, int count) { return GameAccess.shrinkSlot(handle, slot, count); }
+            @Override public void dropItem(dev.danielstephenson.arbor.api.ItemHandle item, int count) {
+                if (item == null || count < 1) {
+                    throw new IllegalArgumentException("dropItem needs an item and a count of at least 1");
+                }
+                ItemAccess.drop(handle, item.spec(), item.id(), count);
+            }
             @Override public boolean creative() { return Boolean.TRUE.equals(call(handle, "isCreative")); }
             @Override public boolean sneaking() { return Boolean.TRUE.equals(call(handle, "isShiftKeyDown")); }
             @Override public dev.danielstephenson.arbor.api.Sidebar sidebar() { return SIDEBARS.of(handle); }

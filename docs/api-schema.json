@@ -347,6 +347,7 @@
       {"name": "drop", "params": [{"name": "at", "type": "Location"}, {"name": "count", "type": "int"}], "returns": "Optional<EntityHandle>", "default": true, "static": false},
       {"name": "give", "params": [{"name": "player", "type": "Player"}, {"name": "count", "type": "int"}], "returns": "boolean", "default": false, "static": false},
       {"name": "id", "params": [], "returns": "String", "default": false, "static": false},
+      {"name": "matches", "params": [{"name": "stack", "type": "ItemView"}], "returns": "boolean", "default": true, "static": false},
       {"name": "spec", "params": [], "returns": "ItemSpec", "default": false, "static": false}
     ]},
     {"name": "ItemSpec", "kind": "record", "components": [{"name": "standIn", "type": "String"}, {"name": "name", "type": "String"}, {"name": "customName", "type": "String"}, {"name": "model", "type": "String"}, {"name": "lore", "type": "List<String>"}, {"name": "maxStack", "type": "int"}, {"name": "food", "type": "Food"}, {"name": "profileTexture", "type": "String"}], "methods": [
@@ -373,7 +374,7 @@
       {"name": "item", "params": [], "returns": "ItemView", "default": false, "static": false},
       {"name": "player", "params": [], "returns": "Player", "default": false, "static": false}
     ]},
-    {"name": "ItemView", "kind": "record", "components": [{"name": "id", "type": "String"}, {"name": "count", "type": "int"}, {"name": "arborId", "type": "Optional<String>"}], "methods": [
+    {"name": "ItemView", "kind": "record", "components": [{"name": "id", "type": "String"}, {"name": "count", "type": "int"}, {"name": "arborId", "type": "Optional<String>"}, {"name": "slot", "type": "int"}], "methods": [
       {"name": "equals", "params": [{"name": "o", "type": "Object"}], "returns": "boolean", "default": false, "static": false},
       {"name": "hashCode", "params": [], "returns": "int", "default": false, "static": false},
       {"name": "isEmpty", "params": [], "returns": "boolean", "default": false, "static": false},
@@ -416,7 +417,9 @@
       {"name": "file", "params": [], "returns": "Path", "default": false, "static": false},
       {"name": "get", "params": [{"name": "key", "type": "String"}, {"name": "defaultValue", "type": "String"}], "returns": "String", "default": false, "static": false},
       {"name": "getBoolean", "params": [{"name": "key", "type": "String"}, {"name": "defaultValue", "type": "boolean"}], "returns": "boolean", "default": false, "static": false},
-      {"name": "getInt", "params": [{"name": "key", "type": "String"}, {"name": "defaultValue", "type": "int"}], "returns": "int", "default": false, "static": false}
+      {"name": "getInt", "params": [{"name": "key", "type": "String"}, {"name": "defaultValue", "type": "int"}], "returns": "int", "default": false, "static": false},
+      {"name": "onReload", "params": [{"name": "callback", "type": "Consumer<ModConfig>"}], "returns": "void", "default": true, "static": false},
+      {"name": "reload", "params": [], "returns": "boolean", "default": true, "static": false}
     ]},
     {"name": "ModContext", "kind": "interface", "methods": [
       {"name": "arborVersion", "params": [], "returns": "String", "default": true, "static": false},
@@ -504,12 +507,14 @@
       {"name": "awardRecipes", "params": [{"name": "recipeIds", "type": "String[]"}], "returns": "int", "default": true, "static": false},
       {"name": "countArbor", "params": [{"name": "arborId", "type": "String"}], "returns": "int", "default": false, "static": false},
       {"name": "creative", "params": [], "returns": "boolean", "default": true, "static": false},
+      {"name": "dropItem", "params": [{"name": "item", "type": "ItemHandle"}, {"name": "count", "type": "int"}], "returns": "void", "default": true, "static": false},
       {"name": "give", "params": [{"name": "itemId", "type": "String"}, {"name": "count", "type": "int"}], "returns": "void", "default": false, "static": false},
       {"name": "handle", "params": [], "returns": "Object", "default": false, "static": false},
       {"name": "hasPermission", "params": [{"name": "node", "type": "String"}], "returns": "boolean", "default": true, "static": false},
       {"name": "hasPermission", "params": [{"name": "node", "type": "String"}, {"name": "defaultLevel", "type": "int"}], "returns": "boolean", "default": true, "static": false},
       {"name": "hasPermission", "params": [{"name": "level", "type": "int"}], "returns": "boolean", "default": true, "static": false},
       {"name": "heldItem", "params": [], "returns": "ItemView", "default": false, "static": false},
+      {"name": "inventory", "params": [], "returns": "List<ItemView>", "default": true, "static": false},
       {"name": "location", "params": [], "returns": "Location", "default": false, "static": false},
       {"name": "name", "params": [], "returns": "String", "default": false, "static": false},
       {"name": "openScreen", "params": [{"name": "screen", "type": "UiScreen"}, {"name": "events", "type": "ScreenEvents"}], "returns": "ScreenSession", "default": true, "static": false},
@@ -519,6 +524,7 @@
       {"name": "sendMessage", "params": [{"name": "message", "type": "Text"}], "returns": "void", "default": true, "static": false},
       {"name": "sendTitle", "params": [{"name": "title", "type": "String"}, {"name": "subtitle", "type": "String"}], "returns": "void", "default": false, "static": false},
       {"name": "shrinkHeld", "params": [{"name": "count", "type": "int"}], "returns": "int", "default": false, "static": false},
+      {"name": "shrinkSlot", "params": [{"name": "slot", "type": "int"}, {"name": "count", "type": "int"}], "returns": "int", "default": true, "static": false},
       {"name": "sidebar", "params": [], "returns": "Sidebar", "default": false, "static": false},
       {"name": "sneaking", "params": [], "returns": "boolean", "default": true, "static": false},
       {"name": "take", "params": [{"name": "itemId", "type": "String"}, {"name": "count", "type": "int"}], "returns": "int", "default": false, "static": false},
@@ -526,7 +532,8 @@
       {"name": "teleport", "params": [{"name": "to", "type": "Location"}], "returns": "boolean", "default": false, "static": false},
       {"name": "uuid", "params": [], "returns": "UUID", "default": false, "static": false}
     ]},
-    {"name": "PlayerDeath", "kind": "record", "components": [{"name": "player", "type": "Player"}, {"name": "message", "type": "String"}, {"name": "damageType", "type": "String"}, {"name": "killer", "type": "Optional<Player>"}], "methods": [
+    {"name": "PlayerDeath", "kind": "record", "components": [{"name": "player", "type": "Player"}, {"name": "message", "type": "String"}, {"name": "damageType", "type": "String"}, {"name": "killer", "type": "Optional<Player>"}, {"name": "drops", "type": "List<Drop>"}], "methods": [
+      {"name": "addDrop", "params": [{"name": "item", "type": "ItemHandle"}, {"name": "count", "type": "int"}], "returns": "void", "default": false, "static": false},
       {"name": "equals", "params": [{"name": "o", "type": "Object"}], "returns": "boolean", "default": false, "static": false},
       {"name": "hashCode", "params": [], "returns": "int", "default": false, "static": false},
       {"name": "toString", "params": [], "returns": "String", "default": false, "static": false}
