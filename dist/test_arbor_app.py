@@ -281,5 +281,62 @@ class ProfileCopy(unittest.TestCase):
             shutil.rmtree(work, ignore_errors=True)
 
 
+    def test_rotation_restore_and_uninstall_keep_user_data(self):
+        """The profiles backup outlives mod-only sets; restores never overwrite an undo copy; uninstall deletes only .lnk."""
+        scratch = os.environ.get("ARBOR_TEST_SCRATCH", "/root/scratch")
+        work = tempfile.mkdtemp(prefix="arbor-app-test-", dir=scratch)
+        try:
+            app, profiles = self.make_app(work)
+            dest = os.path.join(work, "installed")
+            links = os.path.join(work, "links")
+            os.makedirs(os.path.join(dest, "client-game", "mods"))
+            os.makedirs(links)
+            with open(os.path.join(dest, "client-game", "mods", "mine.jar"), "wb") as f:
+                f.write(b"a mod")
+            extra = "-Install -InstallTo '%s' -ShortcutDirs '%s'" % (self.winpath(dest), self.winpath(links))
+            self.run_app(app, profiles, extra)
+            sets = self.backup_sets(dest)
+            self.assertEqual(len(sets), 1, sets)
+            first = sets[0]
+            self.assertTrue(os.path.exists(os.path.join(dest, "backups", first, "launcher_profiles.json")))
+            # six newer sets with mods only (names sort after the first set, before any new one)
+            for i in range(6):
+                d = os.path.join(dest, "backups", "%s-m%d" % (first, i), "mods")
+                os.makedirs(d)
+                with open(os.path.join(d, "mine.jar"), "wb") as f:
+                    f.write(b"a mod")
+            self.run_app(app, profiles, extra)   # the profile is current: a mod-only set, then rotation
+            sets = self.backup_sets(dest)
+            self.assertIn(first, sets)            # the only set with the launcher list is kept
+            self.assertEqual(len(sets), 6, sets)  # the newest five, plus that one
+            # two restores: the first undo copy is not overwritten by the second
+            self.run_app(app, profiles, "-RestoreBackup -InstallTo '%s'" % self.winpath(dest))
+            with open(profiles + ".before-restore", "rb") as f:
+                undo = f.read()
+            self.run_app(app, profiles, "-RestoreBackup -InstallTo '%s'" % self.winpath(dest))
+            with open(profiles + ".before-restore", "rb") as f:
+                self.assertEqual(f.read(), undo)
+            self.assertTrue([n for n in os.listdir(os.path.dirname(profiles)) if ".before-restore-" in n])
+            newest = [n for n in sorted(self.backup_sets(dest), reverse=True)
+                      if os.path.exists(os.path.join(dest, "backups", n, "launcher_profiles.json"))][0]
+            with open(os.path.join(dest, "backups", newest, "launcher_profiles.json"), "rb") as f, open(profiles, "rb") as g:
+                self.assertEqual(g.read(), f.read())   # the restore is the newest backup of the list, byte for byte
+            # a damaged record that names a non-shortcut file: the uninstall leaves that file alone
+            victim = os.path.join(work, "precious.txt")
+            with open(victim, "w") as f:
+                f.write("keep me")
+            rec_path = os.path.join(dest, "install-record.json")
+            with open(rec_path, encoding="utf-8-sig") as f:
+                rec = json.load(f)
+            rec["shortcuts"] = [self.winpath(victim), self.winpath(os.path.join(links, "Arbor.lnk"))]
+            with open(rec_path, "w", encoding="utf-8") as f:
+                json.dump(rec, f)
+            self.run_app(app, profiles, "-Uninstall -InstallTo '%s' -ShortcutDirs '%s'" % (self.winpath(dest), self.winpath(links)))
+            self.assertTrue(os.path.exists(victim))
+            self.assertFalse(os.path.exists(os.path.join(links, "Arbor.lnk")))
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
+
+
 if __name__ == "__main__":
     unittest.main()
