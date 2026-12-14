@@ -141,15 +141,46 @@ Set by the server owner in `config/arbor-modsync.properties` (`policy=allow|warn
 
 ## 4. Applying a different set on the client
 
-A client that accepts the fix never changes mods while the game runs.
+One mechanism serves the in-game fix and the pack tool's update (Arborworks/pack `docs/pack-format.md`): both stage
+into the game directory (next to `mods/`) and write the same plan; whoever applies it follows the same rules. A
+client never changes `mods/` while the game runs.
 
-1. Download each missing or different jar into `mods-staged/<fingerprint>/`, verify its sha256 (and size) against
-   the server's message **before** it is kept; a mismatch deletes the temp file and stops.
-2. Write `mods-staged/<fingerprint>/plan.json` (what to add, what to move aside).
-3. On the next launch, before any mod loads (the agent's premain), apply the plan: the current `mods/` is copied to
-   `mods-backup/<timestamp>/`, replaced jars and (when the player chose "match exactly") extra jars are moved to
-   `mods-disabled/`, never deleted, and staged jars are moved in.
-4. If the new set fails to start, the previous set is restored from the backup (section 6).
+**Staging.** `mods-staged/<fingerprint>/` holds the downloaded jars, named `<id>-<version>.jar`, and `plan.json`.
+Each jar is downloaded to a temp file in that folder, its sha256 (and size, when known) is checked against the
+server's message **before** it is kept (a mismatch deletes the temp file and stops), then renamed into place. A jar
+already staged with the right hash is skipped (resumable). `<fingerprint>` is the code of the **target** set.
+
+**`plan.json`** (format `arbor-plan/1`), written atomically (temp file and rename) after every jar is staged:
+
+```json
+{"format": "arbor-plan/1", "pack": "", "version": "", "fingerprint": "0c79a628acde", "match_exactly": false,
+ "add": [{"id": "alpha", "version": "1.0.0", "sha256": "0a92...5245", "file": "alpha-1.0.0.jar"}],
+ "move_aside": ["alpha-0.9.jar"]}
+```
+
+`add`: jars to copy from the stage into `mods/`. `move_aside`: file names in `mods/` to move out of the way: the old
+build of every id in `add`, and (only when `match_exactly` is true, the player's choice) every extra jar.
+`pack` and `version` are the pack's, empty when the plan comes from a server's message.
+
+**Pending slot.** `mods-staged/pending.json`, `{"format": "arbor-pending/1", "fingerprint": "<code>"}`, names the stage
+to apply at the next launch. One slot, newest wins. A tool that applies a stage itself (the pack tool, with the game
+closed) does not need it.
+
+**Applying** (Arbor does it in the agent's premain, before any mod loads; the pack tool follows the same steps):
+
+1. Re-hash every file named in `add`; any mismatch or missing file stops with nothing changed.
+2. Copy the whole `mods/` folder to `mods-backup/<yyyyMMdd-HHmmss>/` (the newest five sets are kept).
+3. Move the `move_aside` files to `mods-disabled/<same stamp>/`. Nothing is ever deleted.
+4. Copy the `add` files into `mods/`, then check every one is in place (and, with `match_exactly`, that the set's
+   fingerprint equals the plan's).
+5. Any failure in steps 3 or 4 restores `mods/` from the backup and reports the reason.
+6. Arbor then writes `mods-staged/applied.json`: `{"fingerprint", "stamp", "backup", "status": "probation"}`, and
+   removes `pending.json`.
+
+**Rollback.** The status becomes `confirmed` when the client reaches its title screen with the new set. If the next
+launch finds `probation` (the game never got that far: a crash, or the player killed it), premain restores the
+backup (the current `mods/` jars are moved to `mods-disabled/<stamp>-failed/`, the backup's jars copied back) and
+sets the status to `rolled-back`; the Mods screen says so.
 
 Mods are code. The screen says so: only match servers you trust.
 
@@ -174,12 +205,15 @@ After the next launch the client matches (`same mods`), and the Mods screen says
 
 An optional small HTTP server (`modsync.http-port` > 0) serves exactly the client set:
 
-- `GET /modset.txt`: the server's message of section 3.
+- `GET /modset.txt`: the server's message of section 3. Its `http` line is `:<port>` (the host the player joined,
+  that port) or an absolute `http(s)://` base.
 - `GET /mods/<sha256>.jar`: a jar of the set by hash. Any other path, or a hash not in the current set, is 404.
   No directory listing, no path is ever built from request text.
 
 The pack-file `url` per mod (section 3) is an alternative or mirror; clients try the mirror first when present and
-fall back to the endpoint, verifying the hash either way.
+fall back to the endpoint, verifying the hash either way. Configuration, in `config/arbor-modsync.properties`:
+`http-port` (0 or absent: off), `http-bind` (default `0.0.0.0`), `http-public` (the `http` line to send: a URL or
+`:port`), and `url.<id>=<https url>` per mod. Each client address gets 60 requests a minute (then `429`).
 
 ## 6. Commands and log lines
 
