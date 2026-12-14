@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Fixed: a crash no longer leaves Arbor's sidebar in the world.** A server killed while a mod showed a sidebar kept the
+  `arbor_sidebar` objective in `scoreboard.dat`; the next start removes it before any mod runs (one log line), and the plain
+  game no longer lists it. Proved by `scripts/run-test-sidebar-crash.sh` (SIGKILL, restart, clean stop), part of `check.sh`.
+
 - **Display models (multi-part models for vanilla clients).** `Server.models()` -> `Models.create(Location, ModelSpec)` -> `Model`
   (`moveTo`, `rotate(yaw)`, `interpolation(ticks)`, `setPart`, `removePart`, `part`, `partNames`, `remove`; `Models.list()`).
   A `ModelSpec` is named `ModelPart`s: a block state, a vanilla item or an Arbor virtual item, each with an offset, scale and

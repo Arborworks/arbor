@@ -93,6 +93,26 @@ final class GameSidebar implements Sidebar {
         holders.clear();
     }
 
+    /**
+     * At server start: removes an {@value #OBJECTIVE} objective left in {@code scoreboard.dat} by a run that did not
+     * stop cleanly (a crash, or an autosave while a sidebar showed and then a kill), so no mod's old lines come back
+     * and a world never keeps Arbor's objective. True when one was removed.
+     */
+    synchronized boolean removeStale() {
+        Object scoreboard = scoreboard();
+        boolean removed = GameAccess.unchecked("sidebar stale check", () -> {
+            Object objective = Reflect.call(scoreboard, "getObjective", OBJECTIVE);
+            if (objective == null) {
+                return false;
+            }
+            Reflect.call(scoreboard, "setDisplayObjective", slot(objective), null);
+            Reflect.call(scoreboard, "removeObjective", objective);
+            return true;
+        });
+        holders.clear();
+        return removed;
+    }
+
     /** Equal lines get trailing spaces so each is its own score holder; at most 15 are shown by the game. */
     static List<String> unique(List<String> lines) {
         List<String> names = new ArrayList<>();

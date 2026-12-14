@@ -99,9 +99,15 @@ trap 'rm -rf "$WORK" "$AI" "$REG"' EXIT
 if grep -qs '^eula=true' "$EULA_FILE"; then cp "$EULA_FILE" "$REG/eula.txt"; fi
 ARBOR_SERVER_DIR="$REG" scripts/run-test-registry.sh
 
+step "sidebar objective after a crash (SIGKILL): removed at the next start, clean world for the plain game"
+SBC="$(mktemp -d "${TMPDIR:-/tmp}/arbor-sidebar.XXXXXX")"
+trap 'rm -rf "$WORK" "$AI" "$REG" "$SBC"' EXIT
+if grep -qs '^eula=true' "$EULA_FILE"; then cp "$EULA_FILE" "$SBC/eula.txt"; fi
+ARBOR_SERVER_DIR="$SBC" scripts/run-test-sidebar-crash.sh
+
 step "WebAssembly host (polyglot P1): AssemblyScript demo answers a command and cancels TNT in its protected box"
 WASM="$(mktemp -d "${TMPDIR:-/tmp}/arbor-wasm.XXXXXX")"
-trap 'rm -rf "$WORK" "$AI" "$REG" "$WASM"' EXIT
+trap 'rm -rf "$WORK" "$AI" "$REG" "$SBC" "$WASM"' EXIT
 if grep -qs '^eula=true' "$EULA_FILE"; then cp "$EULA_FILE" "$WASM/eula.txt"; fi
 ARBOR_SERVER_DIR="$WASM" scripts/run-test-wasm.sh
 if command -v npm >/dev/null 2>&1; then
