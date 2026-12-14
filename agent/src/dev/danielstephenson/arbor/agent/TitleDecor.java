@@ -76,12 +76,15 @@ final class TitleDecor {
                     x = l.x;
                 }
                 Reflect.call(pose, "pushMatrix");
-                Reflect.call(pose, "translate", x, l.y);
-                Reflect.call(pose, "rotate", l.angle);
-                Reflect.call(pose, "scale", l.scale, l.scale);
-                Reflect.call(extractor, "blit", pipeline, identifier, -4, -4, (float) (l.sprite * 8), 0f, 8, 8, 8, 8,
-                        SHEET_W, 8);
-                Reflect.call(pose, "popMatrix");
+                try {
+                    Reflect.call(pose, "translate", x, l.y);
+                    Reflect.call(pose, "rotate", l.angle);
+                    Reflect.call(pose, "scale", l.scale, l.scale);
+                    Reflect.call(extractor, "blit", pipeline, identifier, -4, -4, (float) (l.sprite * 8), 0f, 8, 8, 8, 8,
+                            SHEET_W, 8);
+                } finally {
+                    Reflect.call(pose, "popMatrix");   // balanced even when a call throws, or every later frame drifts
+                }
             }
         } catch (ReflectiveOperationException | RuntimeException e) {
             once("leaves", e);

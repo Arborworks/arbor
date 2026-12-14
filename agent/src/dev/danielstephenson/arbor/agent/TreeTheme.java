@@ -50,7 +50,7 @@ final class TreeTheme {
     void init(Path configDir) {
         file = configDir.resolve("arbor.properties");
         Properties p = load();
-        String v = p.getProperty(KEY, "true").trim();
+        String v = p == null ? "true" : p.getProperty(KEY, "true").trim();
         enabled = !v.equalsIgnoreCase("false");
         ModLoader.log("tree theme: " + (enabled ? "on" : "off") + " (" + file + ")");
     }
@@ -67,11 +67,28 @@ final class TreeTheme {
             return;
         }
         Properties p = load();
+        if (p == null) {
+            // Writing now would replace the file with only this key and lose the other settings in it.
+            ModLoader.log("tree theme: switched " + (on ? "on" : "off") + " for this session only; " + f + " could not be read, so it was not written");
+            return;
+        }
         p.setProperty(KEY, Boolean.toString(on));
         try {
-            Files.createDirectories(f.toAbsolutePath().getParent());
-            try (Writer w = Files.newBufferedWriter(f, StandardCharsets.UTF_8)) {
-                p.store(w, "Arbor client settings. theme=false switches the tree theme off.");
+            Path dir = f.toAbsolutePath().getParent();
+            Files.createDirectories(dir);
+            // A temp file and a move, so a crash mid-write never leaves a truncated settings file.
+            Path tmp = Files.createTempFile(dir, f.getFileName().toString(), ".tmp");
+            try {
+                try (Writer w = Files.newBufferedWriter(tmp, StandardCharsets.UTF_8)) {
+                    p.store(w, "Arbor client settings. theme=false switches the tree theme off.");
+                }
+                try {
+                    Files.move(tmp, f, java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+                } catch (java.nio.file.AtomicMoveNotSupportedException e) {
+                    Files.move(tmp, f, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                }
+            } finally {
+                Files.deleteIfExists(tmp);
             }
         } catch (IOException e) {
             ModLoader.log("tree theme: could not write " + f + ": " + e);
@@ -79,6 +96,7 @@ final class TreeTheme {
         ModLoader.log("tree theme: switched " + (on ? "on" : "off"));
     }
 
+    /** The file's settings (empty when there is no file), or null when it exists but could not be read. */
     private Properties load() {
         Properties p = new Properties();
         Path f = file;
@@ -87,6 +105,7 @@ final class TreeTheme {
                 p.load(r);
             } catch (IOException | IllegalArgumentException e) {
                 ModLoader.log("tree theme: could not read " + f + ": " + e);
+                return null;
             }
         }
         return p;
