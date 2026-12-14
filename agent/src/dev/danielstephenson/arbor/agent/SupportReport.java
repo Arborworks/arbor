@@ -182,7 +182,9 @@ final class SupportReport {
             b.append("  ").append(s).append('\n');
         }
         b.append("\nRemoved or replaced: your user name and home folder, player names (<player-N>), IP addresses ")
-                .append("(<ip>, <lan-ip>, <ipv6>; loopback stays), tokens and passwords, e-mail addresses, UUIDs.\n");
+                .append("(<ip>, <lan-ip>, <ipv6>; loopback stays), tokens, passwords and webhook URLs, e-mail addresses, UUIDs.\n");
+        b.append("Not removed: server addresses written as names (play.example.net), and the names of other players that only\n")
+                .append("appear in chat text. ");
         b.append("Read the files before you send them; the redactor is thorough but not magic.\n");
         return redactor.redactText(b.toString());
     }

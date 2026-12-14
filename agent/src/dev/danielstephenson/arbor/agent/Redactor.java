@@ -32,7 +32,12 @@ final class Redactor {
     /** "--accessToken VALUE" and "name=value" / "name: value" for secret-looking names. */
     private static final Pattern FLAG_SECRET = Pattern.compile("(?i)(--?(?:access-?token|session|password|passwd|secret|api-?key))(\\s+|=)(\"[^\"]*\"|\\S+)");
     private static final Pattern NAMED_SECRET = Pattern.compile(
-            "(?i)\\b((?:[a-z0-9_.-]*(?:access[_-]?token|auth[_-]?token|token|secret|password|passwd|api[_-]?key|private[_-]?key|authorization|rcon\\.password))[\"']?\\s*[=:]\\s*)(?!Bearer\\b|Basic\\b|<)(\"[^\"]*\"|'[^']*'|[^\\s\",;]+)");
+            "(?i)\\b((?:[a-z0-9_.-]*(?:access[_-]?token|auth[_-]?token|token|secret|password|passwd|api[_-]?key|private[_-]?key|authorization|webhook(?:[_-]?url)?|rcon\\.password))[\"']?\\s*[=:]\\s*)(?!Bearer\\b|Basic\\b|<)(\"[^\"]*\"|'[^']*'|[^\\s\",;]+)");
+    /** Chat webhooks: the URL itself is the secret (anyone holding it can post). */
+    private static final Pattern WEBHOOK_URL = Pattern.compile(
+            "(?i)https?://(?:(?:[a-z0-9-]+\\.)?discord(?:app)?\\.com/api/webhooks|hooks\\.slack\\.com/(?:services|workflows|triggers))/[^\\s\"'<>]+");
+    /** user:password@ inside a URL. */
+    private static final Pattern URL_CREDENTIALS = Pattern.compile("(?i)\\b([a-z][a-z0-9+.-]*://)[^/\\s:@\"']+:[^/\\s@\"']+@");
     private static final Pattern HOME_PATH = Pattern.compile("(?i)((?:[A-Za-z]:[\\\\/]+Users[\\\\/]+)|(?:/home/)|(?:/Users/))([^\\\\/\\s\"':<>|]+)");
     private static final Pattern PLAYER_HINTS = Pattern.compile(
             "Setting user: (\\S+)|--username[ =](\\S+)|\\b([A-Za-z0-9_]{3,16}) (?:joined|left) the game\\b|\\b([A-Za-z0-9_]{3,16})\\[/|UUID of player (\\S+) is");
@@ -97,6 +102,8 @@ final class Redactor {
             s = replaceFolder(s, f.getKey(), f.getValue());
         }
         s = sub(s, HOME_PATH, m -> m.group(1) + "<user>");
+        s = sub(s, WEBHOOK_URL, m -> "<webhook>");
+        s = sub(s, URL_CREDENTIALS, m -> m.group(1) + "<removed>@");
         s = sub(s, FLAG_SECRET, m -> m.group(1) + m.group(2) + "<removed>");
         s = sub(s, JWT, m -> "<token>");
         s = sub(s, BEARER, m -> m.group(1) + " <token>");

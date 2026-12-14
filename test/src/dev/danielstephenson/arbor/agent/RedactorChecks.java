@@ -43,6 +43,13 @@ final class RedactorChecks {
         is("loopback ::1 stays", "loopback ::1 stays");
         is("[15:10:08] [Server thread/INFO]: Done", "[15:10:08] [Server thread/INFO]: Done");
         is("time 12:34:56 is not an address", "time 12:34:56 is not an address");
+        // webhooks and credentials inside URLs
+        is("webhook=https://discord.com/api/webhooks/123456/AbC-dEf_9", "webhook=<webhook>");
+        is("discord.webhook-url: abc123secret", "discord.webhook-url: <removed>");
+        is("posting to https://discord.com/api/webhooks/123456/AbC-dEf_9 now", "posting to <webhook> now");
+        is("url https://hooks.slack.com/services/T0/B0/xyz ok", "url <webhook> ok");
+        is("db jdbc:mysql://admin:hunter22@db.local/x", "db jdbc:mysql://<removed>@db.local/x");
+        is("see https://example.com/page", "see https://example.com/page");
         // the OS user, in paths of both styles and on its own
         is("C:\\Users\\jsmith\\Documents\\x", "C:\\Users\\<user>\\Documents\\x");
         is("/home/someoneelse/.minecraft/logs", "/home/<user>/.minecraft/logs");
