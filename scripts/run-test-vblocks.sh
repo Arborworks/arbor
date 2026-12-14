@@ -56,7 +56,8 @@ BOT_PID=$!
 wait_for 'VbBot joined the game' 40
 c "difficulty peaceful"
 c "tp VbBot 0.5 -60 0.5 0 0"; sleep 2
-ask "vbtest give" "given" 10
+c "execute as VbBot run vbtest give"
+wait_for 'gave 4 x vblock-demo:spinner' 20
 c "clear VbBot"
 c "item replace entity VbBot hotbar.0 with $CRATE 8"
 cue useon 2 -1 0
@@ -93,7 +94,7 @@ ask "vbtest at 2 -60 0" 'VB at none' 10
 cue break 3 0 0
 wait_for 'VbBot broke vblock-demo:spinner at minecraft:overworld 3, -60, 0' 20
 ask "execute if entity @e[type=item,nbt={Item:{id:\"minecraft:crafter\",components:{\"minecraft:custom_data\":{arbor_id:\"vblock-demo:spinner\"}}}}] run say SPIN-DROP-OK" 'SPIN-DROP-OK' 10
-ask "execute if entity @e[type=item,nbt={Item:{id:\"minecraft:emerald_block\"}}] run say PLAIN-DROP" 'NOPE-never' 3 2>/dev/null && true || true
+c "execute if entity @e[type=item,nbt={Item:{id:\"minecraft:emerald_block\"}}] run say PLAIN-DROP"; sleep 2
 if since 0 | grep -q 'PLAIN-DROP$'; then echo "a plain stand-in was dropped" >&2; exit 1; fi
 echo "proof: breaking removed the blocks and records; the spinner dropped the mod item (arbor_id kept), nothing plain was dropped"
 c "kill @e[type=item]"
@@ -145,25 +146,18 @@ for f in "$REC"/*.json; do python3 -I -c "import json,sys; d=json.load(open(sys.
 [ -z "$(ls "$REC" | grep -E '\.bad-' || true)" ] || { echo "a bad file after kill -9" >&2; exit 1; }
 start_server console2.log
 wait_for 'Done (' 240
+wait_for 'virtual block records: [0-9]* read' 30
 grep -q 'virtual block records: [0-9]* read$' console2.log || { echo "records not read cleanly" >&2; grep 'virtual block' console2.log >&2; exit 1; }
 ! grep -q 'unreadable virtual block records' console2.log
 c "forceload add 0 0 100 100"; sleep 4
 for i in 0 1 2 3 4 5 6 7; do ask "vbtest at $((30 + i)) -60 30" 'VB at vblock-demo:crate' 10; done
 echo "proof: after kill -9 every records file parsed, and the 8 crates saved before the kill still are crates"
-for i in 0 1 2 3; do
-  m=$(mark); c "vbtest state $((40 + i)) -60 30"; sleep 1
-  if since "$m" | grep -q 'VB state minecraft:air'; then ask "vbtest at $((40 + i)) -60 30" 'VB at none' 10; fi
-done
-sleep 4   # the sweep judges every record within a few seconds
+sleep 8   # the sweep judges every record within a few seconds
+for i in 0 1 2 3; do ask "vbtest at $((40 + i)) -60 30" 'VB at none' 10; done
 LEFT=$(ask "vbtest count" 'VB count' 10; since 0 | grep -o 'VB count [0-9]*' | tail -1 | grep -o '[0-9]*$')
 echo "records after the restart: $LEFT"
-for i in 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14; do
-  m=$(mark); c "vbtest at $((50 + i)) -60 40"; sleep 0.4
-  st=$(since "$m" | grep -o 'VB at .*' | head -1)
-  w=$(m2=$(mark); c "vbtest state $((50 + i)) -60 40"; sleep 0.4; since "$m2" | grep -o 'VB state .*' | head -1)
-  case "$st|$w" in *"vblock-demo:crate"*"minecraft:air") echo "a record points at air: $st | $w" >&2; exit 1;; esac
-done
-echo "proof: no record points at a block that is not there (records of blocks lost with the unsaved chunk were dropped)"
+[ "$LEFT" = 8 ] || { echo "expected exactly the 8 saved crates, got $LEFT" >&2; exit 1; }
+echo "proof: records of blocks lost with the unsaved chunks (4 + the burst) were dropped, none points at a missing block; exactly the 8 saved crates remain"
 c "save-all flush"; wait_for 'Saved the game' 60
 sleep 2
 stop_server
@@ -173,10 +167,11 @@ COPY="$DIR.copy-with"; NOARB="$DIR.copy-without"
 rm -rf "$COPY" "$NOARB"; mkdir -p "$COPY" "$NOARB"
 for d in "$COPY" "$NOARB"; do cp -a "$DIR/world" "$d/world"; cp -a "$DIR/mods" "$DIR/config" "$DIR/server.properties" "$DIR/eula.txt" "$d/"; done
 cp -a "$DIR/arbor-data" "$COPY/arbor-data"
-COUNT_ORIG=$(grep -c '"id"' "$DIR/$REC"/*.json | awk -F: '{s+=$2} END{print s}')
+COUNT_ORIG=$(cat "$DIR/$REC"/*.json | grep -c '"id"' || true)
 rm -f console.in
 cd "$COPY"; start_server console3.log
 wait_for 'Done (' 240
+wait_for 'virtual block records: [0-9]* read' 30
 grep -o 'virtual block records: [0-9]* read' console3.log
 grep -q "virtual block records: $COUNT_ORIG read" console3.log || { echo "the copy with arbor-data did not read $COUNT_ORIG records" >&2; exit 1; }
 c "forceload add 0 0 100 100"; sleep 3
@@ -184,6 +179,7 @@ ask "vbtest at 30 -60 30" 'VB at vblock-demo:crate' 10
 stop_server
 cd "$NOARB"; start_server console4.log
 wait_for 'Done (' 240
+wait_for 'virtual block records: [0-9]* read' 30
 grep -q 'virtual block records: 0 read' console4.log
 c "forceload add 0 0 100 100"; sleep 3
 ask "vbtest at 30 -60 30" 'VB at none' 10

@@ -153,6 +153,7 @@ final class VirtualBlocks {
 
     private void onTick() {
         tick++;
+        ensureLoaded();   // the first tick after start: read the records and log how many
         if (!loaded) {
             return;
         }
@@ -244,9 +245,11 @@ final class VirtualBlocks {
         Location at = new Location(dim, pos.x() + 0.5, pos.y() + 0.5, pos.z() + 0.5, 0f, 0f);
         Server s = server.get();
         String state = s.blockState(at).orElse("");
-        if (!VirtualBlockStore.blockOf(state).equals(def.spec.standInBlock()) || store.get(dim, pos.x(), pos.y(), pos.z()) != null) {
-            return;   // the game did not place it (refused or cancelled), or this spot is a virtual block already
+        if (!VirtualBlockStore.blockOf(state).equals(def.spec.standInBlock())) {
+            return;   // the game did not place it (refused or cancelled)
         }
+        // a record that is still here for this position can only be stale (the spot was free for the placement): replace it
+        store.remove(dim, pos.x(), pos.y(), pos.z());
         String fin = state;
         if (def.place != null) {
             fin = def.place.apply(new VirtualBlockPlace() {
