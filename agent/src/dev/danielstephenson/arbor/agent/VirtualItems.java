@@ -167,6 +167,19 @@ final class VirtualItems implements Content {
             @Override public String id() { return id; }
             @Override public ItemSpec spec() { return spec; }
             @Override public boolean give(Player player, int count) { return giveTo(this, player, count); }
+            @Override public Optional<dev.danielstephenson.arbor.api.EntityHandle> drop(dev.danielstephenson.arbor.api.Location at, int count) {
+                Object server = WorldAccess.server;
+                if (server == null || at == null || count < 1 || count > 64) {
+                    return Optional.empty();
+                }
+                try {
+                    Object stack = ItemAccess.stack(server, spec, id, count);
+                    return Optional.ofNullable(WorldAccess.dropStack(server, at, stack)).map(Facades::entityHandle);
+                } catch (IllegalStateException | IllegalArgumentException e) {
+                    log.warn("could not drop " + id + ": " + e.getMessage());
+                    return Optional.empty();
+                }
+            }
             @Override public String toString() { return id; }
         };
         if (registry.byId.put(id, handle) == null) {

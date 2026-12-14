@@ -83,6 +83,39 @@ public interface Player {
     int shrinkHeld(int count);
 
     /**
+     * The stacks in the player's 36 main inventory slots (not armor or offhand), one {@link ItemView} per
+     * occupied slot, in slot order, each with its {@link ItemView#slot()}. A snapshot: changing the
+     * inventory afterwards does not change it. Server thread only.
+     *
+     * @since 0.8.0
+     */
+    default java.util.List<ItemView> inventory() {
+        throw new UnsupportedOperationException("Player.inventory needs Arbor 0.8.0 or later");
+    }
+
+    /**
+     * Removes up to {@code count} from the stack in main inventory slot {@code slot} (0-35, see
+     * {@link ItemView#slot()}) and returns how many were removed (0 for an empty slot or count below 1).
+     * Throws IllegalArgumentException for a slot outside 0-35. Server thread only.
+     *
+     * @since 0.8.0
+     */
+    default int shrinkSlot(int slot, int count) {
+        throw new UnsupportedOperationException("Player.shrinkSlot needs Arbor 0.8.0 or later");
+    }
+
+    /**
+     * Drops {@code count} of a mod's item as item entities at the player's feet (several stacks if it is more
+     * than one stack), without touching the inventory; for "what does not fit drops at your feet". Throws
+     * IllegalArgumentException for a count below 1. Server thread only.
+     *
+     * @since 0.8.0
+     */
+    default void dropItem(ItemHandle item, int count) {
+        throw new UnsupportedOperationException("Player.dropItem needs Arbor 0.8.0 or later");
+    }
+
+    /**
      * A sidebar only this player sees (packets to this player's connection only; the shared scoreboard
      * and other players are untouched). It takes the slot from {@link Server#sidebar()} for this player
      * until {@link Sidebar#clear()}, which gives the slot back to the shared sidebar if it is showing.
@@ -111,4 +144,14 @@ public interface Player {
 
     /** The game object, for mods that accept a dependency on one game version. */
     Object handle();
+
+    /** True when the player is in creative mode ({@code Player.isCreative}). Needs Arbor 0.8.0 or later. */
+    default boolean creative() {
+        throw new UnsupportedOperationException("creative() needs Arbor 0.8.0 or later");
+    }
+
+    /** True while the player holds sneak ({@code Entity.isShiftKeyDown}). Needs Arbor 0.8.0 or later. */
+    default boolean sneaking() {
+        throw new UnsupportedOperationException("sneaking() needs Arbor 0.8.0 or later");
+    }
 }

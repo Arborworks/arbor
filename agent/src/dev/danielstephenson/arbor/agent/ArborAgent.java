@@ -82,17 +82,31 @@ public final class ArborAgent {
         return ClassLoader.getSystemResource(CLIENT_MAIN) != null ? Side.CLIENT : Side.SERVER;
     }
 
-    /** {@code /arbor}: lists the loaded mods. */
-    static void registerBuiltins(CommandRegistry commands, List<String> mods, ModRegistry registry, Side side) {
-        commands.forMod("arbor").command("arbor")
-                .literal("report", c -> c.permission(2).executes(sender -> {
-                    try {
-                        sender.reply("arbor: report saved to " + SupportReport.shown(SupportReport.create(registry, side.name()))
-                                + " in the game folder. Names, addresses and tokens were removed; read it before you send it.");
-                    } catch (java.io.IOException | RuntimeException e) {
-                        sender.reply("arbor: could not save the report: " + e.getMessage());
-                    }
-                }))
-                .executes(sender -> sender.reply("arbor: " + mods.size() + " mod(s) loaded: " + String.join(", ", mods)));
+    /**
+     * {@code /arbor} lists the loaded mods; {@code /arbor reload <mod>} (operators, level 3) re-reads a mod's config file;
+     * {@code /arbor report} (level 2) saves a support report.
+     */
+    static void registerBuiltins(CommandRegistry commands, List<String> mods, java.util.function.Function<String, String> reload,
+                                 ModRegistry registry, Side side) {
+        dev.danielstephenson.arbor.api.CommandBuilder arbor = commands.forMod("arbor").command("arbor");
+        arbor.literal("reload", sub -> {
+            sub.permission(3);
+            if (mods.isEmpty()) {
+                sub.argument("mod", dev.danielstephenson.arbor.api.ArgType.WORD);
+            } else {
+                sub.argument("mod", dev.danielstephenson.arbor.api.ArgType.choice(mods.toArray(String[]::new)));
+            }
+            sub.executes(sender -> sender.reply(reload.apply(sender.args().string("mod"))));
+        });
+        arbor.literal("report", c -> c.permission(2).executes(sender -> {
+            try {
+                sender.reply("arbor: report saved to " + SupportReport.shown(SupportReport.create(registry, side.name()))
+                        + " in the game folder. Names, addresses and tokens were removed; read it before you send it.");
+            } catch (java.io.IOException | RuntimeException e) {
+                sender.reply("arbor: could not save the report: " + e.getMessage());
+            }
+        }));
+        arbor.executes(sender ->
+                sender.reply("arbor: " + mods.size() + " mod(s) loaded: " + String.join(", ", mods))); // also registers the tree
     }
 }

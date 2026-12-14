@@ -203,7 +203,7 @@ public final class DispatchSmokeTest {
         try {
             EventBus bus = new EventBus(commands);
             mods = new ModLoader(root.resolve("mods"), Side.SERVER, bus, commands).loadAll();
-            ArborAgent.registerBuiltins(commands, mods, bus.modRegistry(), Side.SERVER);
+            ArborAgent.registerBuiltins(commands, mods, id -> "reloaded " + id, bus.modRegistry(), Side.SERVER);
             ArborBridge.install(bus);
             Object server = new Object();
             ArborBridge.fireIfTrue(false, HookPoint.SERVER_STARTED, server); // must not fire
@@ -391,6 +391,30 @@ public final class DispatchSmokeTest {
                 && config.get("greeting", "hello").equals("hola") && config.getInt("volume", 5) == 11,
                 "saved properties are written and read back");
         check(new PropertiesConfig(file, quiet).get("greeting", "x").equals("hola"), "a fresh read sees the saved file");
+        // reload: re-reads the file, runs onReload callbacks and the mod's changed hook; an unreadable file keeps old values
+        int[] reloads = {0};
+        String[] seen = {""};
+        config.onReload(c -> { reloads[0]++; seen[0] = c.get("greeting", "?"); });
+        int[] changedCalls = {0};
+        config.changedHook(c -> changedCalls[0]++);
+        Files.writeString(file, "greeting=bonjour\nvolume=3\n");
+        check(config.reload() && config.get("greeting", "x").equals("bonjour") && config.getInt("volume", 0) == 3
+                && reloads[0] == 1 && seen[0].equals("bonjour") && changedCalls[0] == 1, "reload reads the file and fires callbacks");
+        Files.delete(file);
+        check(config.reload() && config.get("greeting", "x").equals("x"), "reload of a missing file falls back to defaults");
+        var coin = new dev.danielstephenson.arbor.api.ItemHandle() {
+            public String id() { return "t:coin"; }
+            public dev.danielstephenson.arbor.api.ItemSpec spec() { return null; }
+            public boolean give(dev.danielstephenson.arbor.api.Player player, int count) { return false; }
+        };
+        check(coin.matches(new dev.danielstephenson.arbor.api.ItemView("minecraft:gold_nugget", 2, java.util.Optional.of("t:coin"), 4))
+                && !coin.matches(new dev.danielstephenson.arbor.api.ItemView("minecraft:gold_nugget", 2, java.util.Optional.empty(), 4))
+                && !coin.matches(null), "ItemHandle.matches checks the arbor id");
+        var death = new dev.danielstephenson.arbor.api.PlayerDeath(null, "m", "t", java.util.Optional.empty());
+        death.addDrop(coin, 3);
+        death.addDrop(null, 3);
+        death.addDrop(coin, 0);
+        check(death.drops().size() == 1 && death.drops().get(0).count() == 3, "addDrop ignores bad input");
     }
 
     /** Scheduler, data store and version detection, without mods. */

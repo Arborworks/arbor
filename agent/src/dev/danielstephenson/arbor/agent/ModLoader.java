@@ -43,6 +43,7 @@ final class ModLoader {
     private final CommandRegistry commands;
     private final List<String> loaded = new CopyOnWriteArrayList<>();
     private final List<ModInfo> infos = new CopyOnWriteArrayList<>();
+    private final java.util.Map<String, PropertiesConfig> configs = new java.util.concurrent.ConcurrentHashMap<>();
     private final ServiceRegistry services = new ServiceRegistry();
     private final VirtualItems.Registry items = new VirtualItems.Registry();
     /** Mod id -> the experimental features its descriptor opts into. */
@@ -149,7 +150,9 @@ final class ModLoader {
                 continue;
             }
             ModLogger logger = logger(id);
-            PropertiesConfig config = new PropertiesConfig(configDir.resolve(id + ".properties"), logger);
+            PropertiesConfig config = new PropertiesConfig(configDir.resolve(id + ".properties"), logger, id);
+            config.changedHook(mod::onConfigChanged);
+            configs.put(id, config);
             loaded.add(id);
             infos.add(info);
             bus.modRegistry().add(info(mod, info, mod.getClass()));
@@ -161,6 +164,7 @@ final class ModLoader {
                 log("loaded mod " + id + (info.version().equals("unknown") ? "" : " " + info.version()) + " (" + type + ")");
             } catch (Throwable t) {
                 loaded.remove(id);
+                configs.remove(id);
                 infos.remove(info);
                 bus.modRegistry().remove(id);
                 services.removeAll(id);
@@ -170,6 +174,21 @@ final class ModLoader {
             }
         }
         return loadedMods();
+    }
+
+    /**
+     * {@code /arbor reload <mod>}: re-reads the mod's config file and tells the mod. A one-line result for the
+     * operator; the mod's {@code onReload} and {@code onConfigChanged} run on the calling (server) thread.
+     */
+    String reloadConfig(String id) {
+        PropertiesConfig config = configs.get(id);
+        if (config == null) {
+            return "no loaded mod called " + id + " (loaded: " + String.join(", ", loadedMods()) + ")";
+        }
+        boolean ok = config.reload();
+        log("reloaded config of " + id + ": " + (ok ? "ok" : "failed"));
+        return ok ? "reloaded config/" + config.file().getFileName() + " for " + id
+                : "could not read config/" + config.file().getFileName() + "; kept the old values (see the log)";
     }
 
     /** Data mods (docs/data-mods.md): {@code mods/<folder>/arbor-mod.json} and {@code arbor-mod.json} inside a jar. */
