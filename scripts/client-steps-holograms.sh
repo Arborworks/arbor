@@ -17,12 +17,15 @@ sleep 14
 echo "op ArborDev" >&3
 echo "gamemode creative ArborDev" >&3
 sleep 2
-# the list floats where the player stands (two blocks up); then the player steps back and looks at it
+# the list floats where the player stands (two blocks up); then the player stands four blocks north of it, facing it
 echo "execute as ArborDev at @s run kdrholo set" >&3
 wait_for 'hologram shown at minecraft:overworld' 30
-echo "execute as ArborDev at @s run tp @s ~ ~ ~-4 facing ~ ~2.5 ~" >&3
-sleep 5
-client_shot holo-01-leaderboard
+sleep 2
+# where the list floats (kdr logs it)
+read -r HX HY HZ <<< "$(grep -m1 'hologram set at' "$LOG" | sed -E 's/.*hologram set at [^|]*\|([^|]*)\|([^|]*)\|([^ ]*) by.*/\1 \2 \3/')"
+echo "tp ArborDev $HX $(awk "BEGIN{print $HY - 2}") $(awk "BEGIN{print $HZ + 4}") 180 0" >&3
+sleep 4
+client_shot holo-north
 # removing it takes it off the client at once
 echo "execute as ArborDev run kdrholo remove" >&3
 wait_for 'hologram removed by ArborDev' 30

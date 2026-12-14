@@ -221,6 +221,9 @@ The Mods screen lists them next to the example mod:
 ![The kdr sidebar on the right of the screen](docs/media/gallery-kdr-sidebar.png)
 *kdr: `/kdrboard` turns on a server-driven sidebar.*
 
+![The kdr top list floating in the world as a hologram: the title K/D leaderboard and five ranked lines on a dark panel, seen from a player standing four blocks away](docs/media/gallery-hologram-leaderboard.png)
+*kdr: `/kdrholo set` floats the top list where an operator stands. It is a hologram, made of packets only (`Server.holograms()`): the world save holds nothing of it.*
+
 ### Gallery: more mods and the client UI
 
 The Mods screen, now with the client mods (the minimap and the example mod) and the five server mods of this test server. The HUD shows the minimap with its coordinate panel in the top-left corner, the economy mod's balance sidebar on the right and the example mod's labels in the other corners:
