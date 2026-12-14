@@ -40,6 +40,9 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   printf 'resource-pack=http://127.0.0.1:%s/pack.zip\nresource-pack-sha1=%s\nresource-pack-id=00000000-0000-4000-8000-0000000a7b02\nrequire-resource-pack=false\n' \
     "$PACK_PORT" "$PACK_SHA1" >> "$DIR/server.properties"
 fi
+# This script owns the folder: every run starts on a fresh world and fresh mod data. A world or arbor-data left by an
+# earlier (maybe failed) run made the next run fail at a random early step (e.g. "ArborBot has no mark" met a saved mark).
+rm -rf "$DIR/world" "$DIR/arbor-data"
 rm -f "$DIR"/mods/*.jar   # this script owns the folder: only the mods below
 cp build/jars/hello-arbor.jar "$DIR/mods/"
 # Data mods (D1): a folder of data, no code (examples/data-mod-hello). The folders are removed like the jars.
@@ -312,7 +315,7 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   # joins (--events); the console drives it with `tellraw ArborBot "arbor-cue <name>"` system messages.
   start_server console4.log
   wait_for 'server started; hello from arbor' 240
-  python3 -I "$BOT" "$PORT" ArborBot 150 --events > bot4.log 2>&1 &
+  python3 -I "$BOT" "$PORT" ArborBot "$(bot_stay 150)" --events > bot4.log 2>&1 &
   BOT_PID=$!
   wait_for 'Hi there, ArborBot' 30
   sleep 2
@@ -347,6 +350,9 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   echo "kill ArborBot" >&3
   wait_for 'ArborBot died: .*(minecraft:generic_kill), killer none' 60
   sleep 1
+  echo 'execute if entity @e[type=minecraft:item,nbt={Item:{id:"minecraft:paper",count:2}}]' >&3
+  wait_for 'Test passed' 60
+  echo "proof: PlayerDeath.addDrop dropped 2 berry pies as an item entity at the death"
   cue respawn
   wait_for 'ArborBot respawned at minecraft:overworld' 60
   # PlayerDeath.killer: the damage source's causing entity is a player (here the bot itself)
@@ -382,7 +388,7 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   echo "arborgive ArborBot 3 minecraft:diamond" >&3
   wait_for 'gave ArborBot 3 minecraft:diamond' 60
   echo "arborhand ArborBot" >&3
-  wait_for 'hand of ArborBot: ItemView\[id=minecraft:diamond, count=3, arborId=Optional.empty\]' 60
+  wait_for 'hand of ArborBot: ItemView\[id=minecraft:diamond, count=3, arborId=Optional.empty, slot=-1\]' 60
   echo "arbortake ArborBot 2 minecraft:diamond" >&3
   wait_for 'took 2 of minecraft:diamond from ArborBot' 60
   echo "arbortake ArborBot 5 minecraft:diamond" >&3
@@ -394,7 +400,7 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   echo 'give ArborBot minecraft:stick[custom_data={arbor_id:"demo:wand"}] 1' >&3
   sleep 1
   echo "arborhand ArborBot" >&3
-  wait_for 'hand of ArborBot: ItemView\[id=minecraft:stick, count=1, arborId=Optional\[demo:wand\]\]' 60
+  wait_for 'hand of ArborBot: ItemView\[id=minecraft:stick, count=1, arborId=Optional\[demo:wand\], slot=-1\]' 60
   cue use
   wait_for 'ArborBot uses minecraft:stick x1 (MAIN_HAND), arbor id demo:wand' 60
   # Arbor-id items: take/count by arbor_id never touch plain stand-ins; shrinkHeld; offline name lookup
@@ -421,6 +427,49 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   wait_for 'shrank held by 3' 60
   echo "arborhand ArborBot" >&3
   wait_for 'hand of ArborBot: ItemView\[id=minecraft:stone, count=1, ' 60
+  # Player.inventory / shrinkSlot / dropItem, ItemHandle.matches
+  echo "clear ArborBot" >&3
+  echo 'give ArborBot minecraft:gold_nugget[custom_data={arbor_id:"demo:coin"}] 3' >&3
+  echo "pie ArborBot" >&3
+  echo "give ArborBot minecraft:stone 5" >&3
+  sleep 1
+  echo "arborinv ArborBot" >&3
+  wait_for 'inventory done: 3 stack(s)' 60
+  expect 'inventory slot [0-9]*: minecraft:gold_nugget x3 arbor demo:coin pie false' "$LOG" "inventory: the virtual coin stack with its arbor id"
+  expect 'inventory slot [0-9]*: minecraft:paper x1 arbor hello-arbor:pie pie true' "$LOG" "inventory: ItemHandle.matches true for the pie"
+  SLOT=$(grep -o 'inventory slot [0-9]*: minecraft:stone x5' "$LOG" | tail -1 | sed 's/inventory slot \([0-9]*\):.*/\1/')
+  echo "arborshrinkslot ArborBot $SLOT 2" >&3
+  wait_for 'shrank slot by 2' 60
+  echo "arborshrinkslot ArborBot $SLOT 99" >&3
+  wait_for 'shrank slot by 3' 60
+  echo "arborshrinkslot ArborBot $SLOT 1" >&3
+  wait_for 'shrank slot by 0' 60
+  echo "arborshrinkslot ArborBot 40 1" >&3
+  wait_for 'shrinkSlot refused: slot must be 0-35: 40' 60
+  echo "proof: shrinkSlot removed 2 then the last 3 from one slot, 0 from an empty one, refused slot 40"
+  echo "kill @e[type=minecraft:item]" >&3
+  echo "arbordrop ArborBot 70" >&3
+  wait_for 'dropped pies at ArborBot' 60
+  PASSED=$(grep -c 'Test passed' "$LOG" || true)
+  echo 'execute if entity @e[type=minecraft:item,nbt={Item:{id:"minecraft:paper",count:64}}]' >&3
+  echo 'execute if entity @e[type=minecraft:item,nbt={Item:{id:"minecraft:paper",count:6}}]' >&3
+  for _ in $(seq 1 60); do [ "$(grep -c 'Test passed' "$LOG" || true)" -ge $((PASSED + 2)) ] && break; sleep 1; done
+  [ "$(grep -c 'Test passed' "$LOG" || true)" -ge $((PASSED + 2)) ] || { echo "dropItem did not make a 64 and a 6 stack" >&2; exit 1; }
+  echo "proof: Player.dropItem dropped 70 pies as item entities of 64 and 6"
+  echo "clear ArborBot" >&3
+  echo "kill @e[type=minecraft:item]" >&3
+  # ModConfig.reload and /arbor reload
+  echo "arborconfig" >&3
+  wait_for 'config now: report-every-seconds=30' 60
+  sed -i 's/^report-every-seconds=30/report-every-seconds=45/' "$DIR/config/hello-arbor.properties"
+  echo "arbor reload hello-arbor" >&3
+  wait_for 'config reloaded: report-every-seconds=45 greeting=Hi there' 60
+  wait_for 'reloaded config/hello-arbor.properties for hello-arbor' 60
+  echo "arborconfig" >&3
+  wait_for 'config now: report-every-seconds=45' 60
+  echo "arbor reload no-such-mod" >&3
+  wait_for "Unknown mod 'no-such-mod', expected one of" 60
+  echo "proof: /arbor reload re-read the config file, onReload fired, getInt returns the new value"
   echo "arborknown arborbot" >&3
   wait_for 'known player arborbot: Optional\[[0-9a-f-]*\]' 60
   echo "arborknown OLDTIMER" >&3
@@ -611,7 +660,7 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   echo "proof: boss bar add/update/remove and sidebar title, lines and clear reached the client"
   # Per-player sidebar (round 3): a second bot joins; the shared sidebar goes to both, then each player gets own lines
   # by packets to that connection only. The other bot must not see them; clearing hands the slot back to the shared one.
-  python3 -I "$BOT" "$PORT" ArborTwo 90 --events > bot4b.log 2>&1 &
+  python3 -I "$BOT" "$PORT" ArborTwo "$(bot_stay 90)" --events > bot4b.log 2>&1 &
   BOT2_PID=$!
   wait_for 'Hi there, ArborTwo' 30
   sleep 2
@@ -642,6 +691,30 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   echo "arborsideoff" >&3
   wait_bot "objective 'arbor_sidebar' method 1" 60
   echo "proof: per-player sidebars: ArborBot and ArborTwo each saw only their own lines, the shared sidebar came back on clear"
+  # Effects (L3): sound, particle and name tags reach a vanilla client; tags are packets only (never in the world).
+  echo "arborsound ArborBot minecraft:block.note_block.pling" >&3
+  wait_for 'sound minecraft:block.note_block.pling played to ArborBot' 60
+  wait_bot 'bot: sound holder [1-9][0-9]* source 0 at .* volume 1.00 pitch 1.00' 60
+  echo "arborsound ArborBot minecraft:no.such.sound" >&3
+  wait_for 'sound refused: unknown sound id' 60
+  echo "arborparticle ArborBot minecraft:flame" >&3
+  wait_for 'particle minecraft:flame shown to ArborBot' 60
+  wait_bot 'bot: particle type [0-9]* count 5 spread 0.50 speed 0.10' 60
+  echo "arborparticle ArborBot minecraft:no_such_particle" >&3
+  wait_for 'particle refused: unknown particle id' 60
+  echo "arbortag ArborBot nope_colour" >&3
+  wait_for 'name tag refused' 60
+  echo "arbortag ArborBot red" >&3
+  wait_for 'name tag set for ArborBot' 60
+  wait_bot "bot: team 'arbor_[0-9a-f]*' method 0 .*prefix '\[Tag\] ' suffix ' \*'" 60
+  wait_bot "bot: team 'arbor_[0-9a-f]*' method 3 players ArborBot" 60
+  # the second bot is online: it gets the tag on the change, and a late joiner would get it from the join replay
+  wait_bot2 "bot: team 'arbor_[0-9a-f]*' method 0 " 60
+  echo "arbortagoff ArborBot" >&3
+  wait_bot "bot: team 'arbor_[0-9a-f]*' method 1" 60
+  echo "arbortag ArborBot green" >&3
+  wait_for 'name tag set for ArborBot' 60
+  echo "proof: sound, particle and name-tag packets reached the vanilla bot: $(grep -m1 'bot: sound' bot4.log) / $(grep -m1 'bot: particle' bot4.log) / $(grep -m1 "bot: team '.*method 0" bot4.log | cut -c1-120)"
   # Commands (A4): literal subcommands, nested literals, a Choice argument, per-literal permission, aliases, and the
   # tree the client got. The console is level 4; ArborBot is level 0.
   cmdlog() { grep -c -- "cmd test: $1" "$LOG" || true; }
@@ -768,6 +841,21 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   for _ in $(seq 1 60); do grep -q 'world saved (shutdown: true)' console4.log && break; sleep 1; done
   expect 'world saved \(shutdown: true\)' console4.log "the world-saved event for the save on stop"
   echo "proof: world saved event on stop: $(grep -m1 'world saved (shutdown: true)' console4.log | sed 's/^.*\] //')"
+  # Name tags are packets only: the saved scoreboard must hold no Arbor team (the world loads the same without the mod).
+  python3 -I - "$DIR" <<'PY' || { echo "FAIL: an Arbor team was saved in the world's scoreboard data" >&2; exit 1; }
+import gzip, os, sys
+bad = 0
+seen = 0
+for root, _, files in os.walk(sys.argv[1]):
+    for f in files:
+        if f == "scoreboard.dat" or f == "scoreboard.dat_old":
+            seen += 1
+            raw = gzip.open(os.path.join(root, f)).read()
+            if b"arbor_" in raw:
+                print("arbor_ found in", os.path.join(root, f)); bad += 1
+print("proof: %d saved scoreboard file(s) checked, %d hold an arbor_ team" % (seen, bad))
+sys.exit(1 if bad else 0)
+PY
 fi
 stop_pack
 trap - EXIT

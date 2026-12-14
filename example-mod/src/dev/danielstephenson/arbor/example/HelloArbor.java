@@ -118,8 +118,12 @@ public final class HelloArbor implements ArborMod {
                 log.info(e.player().name() + " places a block at " + e.pos());
             }
         });
-        events.onPlayerDeath(d -> log.info(d.player().name() + " died: " + d.message() + " (" + d.damageType() + "), killer "
-                + d.killer().map(Player::name).orElse("none")));
+        events.onPlayerDeath(d -> {
+            log.info(d.player().name() + " died: " + d.message() + " (" + d.damageType() + "), killer "
+                    + d.killer().map(Player::name).orElse("none"));
+            // PlayerDeath.addDrop: two berry pies on top of the inventory the game drops
+            context.content().item("hello-arbor:pie").ifPresent(pie -> d.addDrop(pie, 2));
+        });
         events.onPlayerRespawn(p -> log.info(p.name() + " respawned at " + p.location()));
         events.onBeforeEntityDamage(e -> {
             if (!e.entity().isPlayer()) {
@@ -280,6 +284,34 @@ public final class HelloArbor implements ArborMod {
         ItemHandle pie = context.content().item("hello-arbor:pie", ItemSpec.stand("minecraft:paper").name("Berry Pie")
                 .model("minecraft:player_head").profileTexture(skin)
                 .food(6, 4.8f).alwaysEdible().eatSeconds(2).useRemainder("minecraft:bowl").consumeEffect("minecraft:speed", 30, 0));
+        // Player.inventory / shrinkSlot / dropItem and ItemHandle.matches
+        commands.command("arborinv").permission(2).argument("target", ArgType.PLAYER).executes(sender -> {
+            Player target = sender.args().player("target");
+            for (var v : target.inventory()) {
+                log.info("inventory slot " + v.slot() + ": " + v.id() + " x" + v.count() + " arbor " + v.arborId().orElse("-")
+                        + " pie " + pie.matches(v));
+            }
+            log.info("inventory done: " + target.inventory().size() + " stack(s)");
+        });
+        commands.command("arborshrinkslot").permission(2).argument("target", ArgType.PLAYER)
+                .argument("slot", ArgType.INTEGER).argument("count", ArgType.INTEGER).executes(sender -> {
+                    try {
+                        log.info("shrank slot by " + sender.args().player("target")
+                                .shrinkSlot(sender.args().integer("slot"), sender.args().integer("count")));
+                    } catch (IllegalArgumentException e) {
+                        log.info("shrinkSlot refused: " + e.getMessage());
+                    }
+                });
+        commands.command("arbordrop").permission(2).argument("target", ArgType.PLAYER)
+                .argument("count", ArgType.INTEGER).executes(sender -> {
+                    sender.args().player("target").dropItem(pie, sender.args().integer("count"));
+                    log.info("dropped pies at " + sender.args().player("target").name());
+                });
+        // ModConfig.reload: /arborconfig shows the live value, /arbor reload hello-arbor re-reads the file
+        config.onReload(c -> log.info("config reloaded: report-every-seconds=" + c.getInt("report-every-seconds", 30)
+                + " greeting=" + c.get("greeting", "welcome")));
+        commands.command("arborconfig").permission(2).executes(sender ->
+                log.info("config now: report-every-seconds=" + config.getInt("report-every-seconds", 30)));
         commands.command("pie").optionalArgument("target", ArgType.PLAYER).executes(sender -> {
             Optional<Player> target = sender.args().has("target") ? Optional.of(sender.args().player("target")) : sender.player();
             if (target.isEmpty()) {
@@ -522,6 +554,7 @@ public final class HelloArbor implements ArborMod {
             log.info("sidebar cleared");
         });
         playerSidebars(context);
+        effects(context);
         serverFacts(context);
     }
 
@@ -555,6 +588,49 @@ public final class HelloArbor implements ArborMod {
             Player target = sender.args().player("target");
             target.sidebar().clear();
             log.info("player sidebar for " + target.name() + " cleared");
+        });
+    }
+
+    /** Lane L3: sounds, particles and name tags a vanilla client shows. */
+    private static void effects(ModContext context) {
+        ModLogger log = context.logger();
+        Commands commands = context.commands();
+        commands.command("arborsound").permission(2).argument("target", ArgType.PLAYER)
+                .argument("id", ArgType.WORD).executes(sender -> {
+                    Player target = sender.args().player("target");
+                    String id = sender.args().string("id");
+                    try {
+                        target.playSound(id, 1f, 1f);
+                        log.info("sound " + id + " played to " + target.name());
+                    } catch (IllegalArgumentException e) {
+                        log.info("sound refused: " + e.getMessage());
+                    }
+                });
+        commands.command("arborparticle").permission(2).argument("target", ArgType.PLAYER)
+                .argument("id", ArgType.WORD).executes(sender -> {
+                    Player target = sender.args().player("target");
+                    String id = sender.args().string("id");
+                    try {
+                        target.spawnParticle(target.location(), id, 5, 0.5, 0.1);
+                        log.info("particle " + id + " shown to " + target.name());
+                    } catch (IllegalArgumentException e) {
+                        log.info("particle refused: " + e.getMessage());
+                    }
+                });
+        commands.command("arbortag").permission(2).argument("target", ArgType.PLAYER)
+                .argument("color", ArgType.WORD).executes(sender -> {
+                    Player target = sender.args().player("target");
+                    try {
+                        context.server().nameTags().set(target, "[Tag] ", " *", sender.args().string("color"));
+                        log.info("name tag set for " + target.name());
+                    } catch (IllegalArgumentException e) {
+                        log.info("name tag refused: " + e.getMessage());
+                    }
+                });
+        commands.command("arbortagoff").permission(2).argument("target", ArgType.PLAYER).executes(sender -> {
+            Player target = sender.args().player("target");
+            context.server().nameTags().clear(target);
+            log.info("name tag cleared for " + target.name());
         });
     }
 

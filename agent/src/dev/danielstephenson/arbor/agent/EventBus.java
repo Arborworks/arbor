@@ -12,7 +12,11 @@ import dev.danielstephenson.arbor.api.Sidebar;
 import dev.danielstephenson.arbor.api.Cancellable;
 import dev.danielstephenson.arbor.api.CancellableBlockEvent;
 import dev.danielstephenson.arbor.api.CancellableChat;
+import dev.danielstephenson.arbor.api.ChatFormatEvent;
 import dev.danielstephenson.arbor.api.ChatMessage;
+import dev.danielstephenson.arbor.api.EntityBreed;
+import dev.danielstephenson.arbor.api.EntityBreedEvent;
+import dev.danielstephenson.arbor.api.EntityMountEvent;
 import dev.danielstephenson.arbor.api.Client;
 import dev.danielstephenson.arbor.api.ClientEvents;
 import dev.danielstephenson.arbor.api.Events;
@@ -60,6 +64,7 @@ final class EventBus implements ArborBridge.Sink {
     private final Networking network = new Networking(() -> gameServer, () -> gameClient, () -> modList.get());
     private final Server server = new LiveServer();
     private final GameBossBars bossBars = new GameBossBars(() -> gameServer);
+    private final GameNameTags nameTags = new GameNameTags(() -> gameServer);
     private final GameSidebar sidebar = new GameSidebar(() -> gameServer);
     private final PlayerMoves moves = new PlayerMoves();
     private boolean moveCheckFailed;
@@ -105,6 +110,10 @@ final class EventBus implements ArborBridge.Sink {
         converters.put(HookPoint.ENTITY_INTERACT, Facades::entityInteract);
         converters.put(HookPoint.BEFORE_ENTITY_INTERACT, Facades::beforeEntityInteract);
         converters.put(HookPoint.BEFORE_BLOCK_INTERACT, Facades::beforeBlockInteract);
+        converters.put(HookPoint.CHAT_FORMAT, (a, b) -> Facades.chatFormat((Object[]) a));
+        converters.put(HookPoint.BEFORE_MOUNT, Facades::beforeMount);
+        converters.put(HookPoint.BEFORE_BREED, Facades::beforeBreed);
+        converters.put(HookPoint.ENTITY_BRED, Facades::entityBred);
         converters.put(HookPoint.BEFORE_EXPLOSION, Facades::beforeExplosion);
         converters.put(HookPoint.BEFORE_PISTON_MOVE, Facades::beforePistonMove);
         converters.put(HookPoint.BEFORE_FIRE_IGNITE, Facades::beforeFireIgnite);
@@ -183,6 +192,12 @@ final class EventBus implements ArborBridge.Sink {
             @Override public void onBeforeBlockInteract(Consumer<BlockInteractEvent> l) {
                 add(HookPoint.BEFORE_BLOCK_INTERACT, modId, l);
             }
+            @Override public void onChatFormat(Consumer<ChatFormatEvent> l) { add(HookPoint.CHAT_FORMAT, modId, l); }
+            @Override public void onBeforeMount(Consumer<EntityMountEvent> l) { add(HookPoint.BEFORE_MOUNT, modId, l); }
+            @Override public void onBeforeEntityBreed(Consumer<EntityBreedEvent> l) {
+                add(HookPoint.BEFORE_BREED, modId, l);
+            }
+            @Override public void onEntityBreed(Consumer<EntityBreed> l) { add(HookPoint.ENTITY_BRED, modId, l); }
             @Override public void onBeforeExplosion(Consumer<ExplosionEvent> l) { add(HookPoint.BEFORE_EXPLOSION, modId, l); }
             @Override public void onBeforePistonMove(Consumer<PistonMoveEvent> l) { add(HookPoint.BEFORE_PISTON_MOVE, modId, l); }
             @Override public void onBeforeFireSpread(Consumer<FireSpreadEvent> l) {
@@ -261,6 +276,14 @@ final class EventBus implements ArborBridge.Sink {
                 standIns.decode((Object[]) a);
                 return null;
             }
+            case HookPoint.CHAT_FORMAT -> {
+                // args = {packet listener, PlayerChatMessage, decorated Component}; only the Component is replaced
+                Object[] args = (Object[]) a;
+                if (dispatch(event, args, null) instanceof Facades.ChatFormat f && f.changed()) {
+                    args[2] = GameText.component(args[0], f.content());
+                }
+                return null;
+            }
             default -> {
                 return null;
             }
@@ -273,7 +296,11 @@ final class EventBus implements ArborBridge.Sink {
         if (event.equals(HookPoint.BEFORE_CONFIG_FINISH)) {
             return network.refuseAtLogin(a);
         }
-        return dispatch(event, a, b) instanceof Cancellable c && c.isCancelled();
+        boolean cancelled = dispatch(event, a, b) instanceof Cancellable c && c.isCancelled();
+        if (cancelled && event.equals(HookPoint.BEFORE_BREED)) {
+            Facades.resetLove(a, b);
+        }
+        return cancelled;
     }
 
     // Client-side events derived from the game's own calls (see HookPoint).
@@ -387,17 +414,17 @@ final class EventBus implements ArborBridge.Sink {
     private Object dispatch(String event, Object a, Object b) {
         switch (event) {
             case HookPoint.SERVER_STARTED -> {
-                gameServer = a;
+                gameServer = WorldAccess.server = a;
                 startedNanos = System.nanoTime();
             }
-            case HookPoint.WORLD_SAVED -> gameServer = a;
+            case HookPoint.WORLD_SAVED -> gameServer = WorldAccess.server = a;
             case HookPoint.SERVER_STOPPING -> {
-                gameServer = a;
+                gameServer = WorldAccess.server = a;
                 stopping = true;
                 clearSidebar();
             }
             case HookPoint.SERVER_TICK -> {
-                gameServer = a;
+                gameServer = WorldAccess.server = a;
                 serverTicks++;
                 scheduler.tick();
                 checkMoves(a);
@@ -478,13 +505,17 @@ final class EventBus implements ArborBridge.Sink {
                 serverScreens.disconnected();
                 hudTextures.releaseAll();
             }
-            case HookPoint.PLAYER_JOINED -> network.playerJoined(a);
+            case HookPoint.PLAYER_JOINED -> {
+                network.playerJoined(a);
+                nameTagsJoined(a);
+            }
             case HookPoint.CONFIG_STARTED -> {
                 network.configStarted(a);
                 return null;
             }
             case HookPoint.PLAYER_LEFT -> {
                 network.playerLeft(a);
+                nameTagsLeft(a);
                 playerGone(a);
                 checkEmpty();
             }
@@ -557,7 +588,21 @@ final class EventBus implements ArborBridge.Sink {
                 }
             }
         }
+        if (value instanceof PlayerDeath death) {
+            dropExtra(death);
+        }
         return value;
+    }
+
+    /** The drops listeners added with {@link PlayerDeath#addDrop}, spawned where the player died. */
+    private static void dropExtra(PlayerDeath death) {
+        for (PlayerDeath.Drop d : death.drops()) {
+            try {
+                death.player().dropItem(d.item(), d.count());
+            } catch (RuntimeException e) {
+                System.err.println("[arbor] could not drop " + d.count() + " x " + d.item().id() + " on death: " + e);
+            }
+        }
     }
 
     /**
@@ -623,6 +668,22 @@ final class EventBus implements ArborBridge.Sink {
                 moveCheckFailed = true; // once: it would repeat every few ticks
                 System.err.println("[arbor] player move check failed (not repeated): " + e);
             }
+        }
+    }
+
+    private void nameTagsJoined(Object serverPlayer) {
+        try {
+            nameTags.playerJoined(serverPlayer);
+        } catch (RuntimeException e) {
+            System.err.println("[arbor] name tags on join failed: " + e);
+        }
+    }
+
+    private void nameTagsLeft(Object serverPlayer) {
+        try {
+            nameTags.playerLeft(serverPlayer);
+        } catch (RuntimeException e) {
+            System.err.println("[arbor] name tags on leave failed: " + e);
         }
     }
 
@@ -729,6 +790,38 @@ final class EventBus implements ArborBridge.Sink {
         @Override public ServerStats stats() { return ServerReach.stats(gameServer, startedNanos); }
         @Override public BossBar bossBar(String id) { return bossBars.bar(id); }
         @Override public Sidebar sidebar() { return sidebar; }
+        @Override public dev.danielstephenson.arbor.api.NameTags nameTags() { return nameTags; }
+
+        @Override public void playSound(dev.danielstephenson.arbor.api.Location at, String soundId, float volume, float pitch) {
+            GameEffects.checkSoundArgs(volume, pitch);
+            Object s = effectsServer(at);
+            Object holder = GameEffects.soundHolder(s, soundId);
+            double range = GameEffects.HEAR_BLOCKS * Math.max(1f, volume);
+            for (Object p : GameEffects.near(s, at, range)) {
+                GameEffects.playTo(p, holder, at.x(), at.y(), at.z(), volume, pitch);
+            }
+        }
+
+        @Override public void spawnParticle(dev.danielstephenson.arbor.api.Location at, String particleId, int count,
+                                            double spread, double speed) {
+            GameEffects.checkParticleArgs(count, spread, speed);
+            Object s = effectsServer(at);
+            Object options = GameEffects.particleOptions(s, particleId);
+            for (Object p : GameEffects.near(s, at, GameEffects.SEE_BLOCKS)) {
+                GameEffects.particleTo(p, options, at, count, spread, speed);
+            }
+        }
+
+        private Object effectsServer(dev.danielstephenson.arbor.api.Location at) {
+            Object s = gameServer;
+            if (s == null) {
+                throw new IllegalStateException("the server has not started yet");
+            }
+            if (at == null || GameAccess.level(s, at.dimension()).isEmpty()) {
+                throw new IllegalArgumentException("unknown dimension: " + (at == null ? null : at.dimension()));
+            }
+            return s;
+        }
 
         @Override public java.util.Optional<String> blockAt(dev.danielstephenson.arbor.api.Location at) {
             Object s = gameServer;
@@ -753,6 +846,47 @@ final class EventBus implements ArborBridge.Sink {
             Object s = gameServer;
             return s == null || entityTypeId == null || at == null ? java.util.Optional.empty()
                     : java.util.Optional.ofNullable(GameAccess.spawnEntity(s, entityTypeId, at)).map(Facades::entityHandle);
+        }
+
+        @Override public boolean isLoaded(dev.danielstephenson.arbor.api.Location at) {
+            Object s = gameServer;
+            return s != null && at != null && WorldAccess.isLoaded(s, at);
+        }
+
+        @Override public java.util.Optional<String> blockState(dev.danielstephenson.arbor.api.Location at) {
+            Object s = gameServer;
+            return s == null || at == null ? java.util.Optional.empty() : WorldAccess.blockState(s, at);
+        }
+
+        @Override public boolean setBlockState(dev.danielstephenson.arbor.api.Location at, String state, boolean onlyIfReplaceable) {
+            Object s = gameServer;
+            return s != null && at != null && WorldAccess.setBlockState(s, at, state, onlyIfReplaceable);
+        }
+
+        @Override public List<dev.danielstephenson.arbor.api.EntityHandle> entitiesInBox(String dimension, double minX, double minY,
+                double minZ, double maxX, double maxY, double maxZ) {
+            Object s = gameServer;
+            return s == null || dimension == null ? List.of()
+                    : WorldAccess.entitiesInBox(s, dimension, minX, minY, minZ, maxX, maxY, maxZ).stream().map(Facades::entityHandle).toList();
+        }
+
+        @Override public boolean isContainer(dev.danielstephenson.arbor.api.Location at) {
+            Object s = gameServer;
+            return s != null && at != null && WorldAccess.isContainer(s, at);
+        }
+
+        @Override public java.util.Optional<dev.danielstephenson.arbor.api.EntityHandle> takeItem(
+                dev.danielstephenson.arbor.api.Location container, String face, int count, dev.danielstephenson.arbor.api.Location dropAt) {
+            Object s = gameServer;
+            return s == null || container == null || dropAt == null ? java.util.Optional.empty()
+                    : java.util.Optional.ofNullable(WorldAccess.takeItem(s, container, face, count, dropAt)).map(Facades::entityHandle);
+        }
+
+        @Override public int insertItem(dev.danielstephenson.arbor.api.EntityHandle itemEntity,
+                dev.danielstephenson.arbor.api.Location container, String face, int max) {
+            Object s = gameServer;
+            return s == null || itemEntity == null || container == null ? 0
+                    : WorldAccess.insertItem(s, itemEntity.handle(), container, face, max);
         }
 
         @Override public String toString() { return "Server(tick " + serverTicks + ")"; }

@@ -28,7 +28,7 @@ Environment: ARBOR_BOT_PLACE_AFTER (seconds before --place places, default 4), A
 With --events the bot only joins and then does what the console tells it, by system messages of the form
 "arbor-cue <name>" (tellraw): respawn (client command PERFORM_RESPAWN), use (use-item, main hand), interact
 (interact with the last entity added), leave, `useon <dx> <dy> <dz>` (right-click the block at that offset
-from the bot's feet, top face). With --events the bot also prints boss bar, scoreboard objective, display
+from the bot's feet, top face), `break <dx> <dy> <dz> [seconds]` (break the block at that offset; the seconds hold the dig for a survival break). With --events the bot also prints boss bar, scoreboard objective, display
 slot and score packets (title, progress, lines) and open-screen packets (menu type, title).
 
 Usage: python3 -I join_bot.py <port> [name] [seconds] [--act] [--place] [--mark] [--back] [--events]
@@ -69,6 +69,7 @@ CB_COMMAND_SUGGESTIONS, CB_COMMANDS, SB_COMMAND_SUGGESTION = 15, 16, 15  # --eve
 # entity_type registry id of minecraft:pig (registries.json from the data-generator report)
 ENTITY_TYPE_PIG = 101
 # server display packets (packets.json ids; layouts: javap -c of each STREAM_CODEC / constructor)
+CB_LEVEL_PARTICLES, CB_SET_PLAYER_TEAM, CB_SOUND = 48, 111, 119
 CB_BOSS_EVENT, CB_RESET_SCORE, CB_SET_DISPLAY_OBJECTIVE, CB_SET_OBJECTIVE, CB_SET_SCORE = 9, 80, 100, 108, 112
 CB_OPEN_SCREEN = 60  # container id varint, menu type registry id varint, title component NBT
 # chunk_batch_finished (clientbound 11, batch size varint) must be answered with chunk_batch_received
@@ -88,16 +89,6 @@ def varint(n):
             return out
 
 
-def read_varint(read):
-    value = shift = 0
-    while True:
-        b = read(1)[0]
-        value |= (b & 0x7F) << shift
-        if not b & 0x80:
-            return value
-        shift += 7
-
-
 def string(s):
     data = s.encode()
     return varint(len(data)) + data
@@ -107,15 +98,15 @@ class Conn:
     def __init__(self, port):
         self.sock = socket.create_connection(("127.0.0.1", port), timeout=30)
         self.threshold = -1
+        self.buf = bytearray()
 
-    def _read(self, n):
-        buf = b""
-        while len(buf) < n:
-            chunk = self.sock.recv(n - len(buf))
+    def _fill(self, n):
+        """Buffer at least n bytes. A timeout keeps what arrived so far in self.buf (never drops part of a packet)."""
+        while len(self.buf) < n:
+            chunk = self.sock.recv(65536)
             if not chunk:
                 raise EOFError("server closed the connection")
-            buf += chunk
-        return buf
+            self.buf += chunk
 
     def send(self, packet_id, payload=b""):
         body = varint(packet_id) + payload
@@ -124,8 +115,21 @@ class Conn:
         self.sock.sendall(varint(len(body)) + body)
 
     def recv(self):
-        length = read_varint(self._read)
-        data = self._read(length)
+        # The caller polls with a 1 s socket timeout. A packet can arrive in pieces when the machine is busy, so
+        # nothing is consumed from self.buf until the whole packet is there; a timeout in between loses no bytes
+        # (the old per-read approach dropped the half-read packet, desynchronised the stream and stopped keepalive
+        # answers, so the server kicked the bot with "Timed out").
+        n = 1
+        while True:
+            self._fill(n)
+            try:
+                length, pos = _varint_at(self.buf, 0)
+                break
+            except IndexError:
+                n = len(self.buf) + 1
+        self._fill(pos + length)
+        data = bytes(self.buf[pos:pos + length])
+        del self.buf[:pos + length]
         if self.threshold >= 0:
             pos = 0
             data_len, pos = _varint_at(data, pos)
@@ -430,6 +434,46 @@ def print_display_packet(pid, data):
         # a menu title is a translatable component ({translate: "container.chest"}); print its key
         shown = title.get("translate", text_of(title)) if isinstance(title, dict) else text_of(title)
         print("bot: open screen container %d type %d title '%s'" % (container, menu_type, shown), flush=True)
+    elif pid == CB_SOUND:
+        # ClientboundSoundPacket: Holder<SoundEvent> varint (registry id + 1), source varint, 3 ints (x8), 2 floats, long
+        holder, p = _varint_at(data, 0)
+        source, p = _varint_at(data, p)
+        x, y, z = struct.unpack(">iii", data[p:p + 12])
+        vol, pitch = struct.unpack(">ff", data[p + 12:p + 20])
+        print("bot: sound holder %d source %d at %.1f %.1f %.1f volume %.2f pitch %.2f" % (holder, source, x / 8, y / 8, z / 8, vol, pitch), flush=True)
+    elif pid == CB_LEVEL_PARTICLES:
+        # ClientboundLevelParticlesPacket: 2 booleans, 3 doubles, 3 floats, speed float, count int, particle type varint
+        x, y, z = struct.unpack(">ddd", data[2:26])
+        dx, dy, dz, speed = struct.unpack(">ffff", data[26:42])
+        (count,) = struct.unpack(">i", data[42:46])
+        kind, _ = _varint_at(data, 46)
+        print("bot: particle type %d count %d spread %.2f speed %.2f at %.1f %.1f %.1f" % (kind, count, dx, speed, x, y, z), flush=True)
+    elif pid == CB_SET_PLAYER_TEAM:
+        # ClientboundSetPlayerTeamPacket: name, method byte (0 add, 1 remove, 2 change, 3 add players, 4 remove players)
+        name, p = read_string(data, 0)
+        method = data[p]
+        p += 1
+        line = "bot: team '%s' method %d" % (name, method)
+        if method in (0, 2):
+            try:
+                _, p = nbt_nameless(data, p)
+                p += 1  # options byte
+                _, p = read_string(data, p)  # name tag visibility
+                _, p = read_string(data, p)  # collision rule
+                color, p = _varint_at(data, p)
+                prefix, p = nbt_nameless(data, p)
+                suffix, p = nbt_nameless(data, p)
+                line += " color %d prefix '%s' suffix '%s'" % (color, text_of(prefix), text_of(suffix))
+            except Exception as e:
+                line += " (parameters not decoded: %s)" % e
+        elif method in (3, 4):
+            n, p = _varint_at(data, p)
+            members = []
+            for _ in range(n):
+                m, p = read_string(data, p)
+                members.append(m)
+            line += " players %s" % ",".join(members)
+        print(line, flush=True)
     elif pid == CB_RESET_SCORE:
         print("bot: score reset '%s'" % read_string(data, 0)[0], flush=True)
 
@@ -456,6 +500,21 @@ def run_cue(c, cue, entities, args=(), pos=None):
         c.send(SB_USE_ITEM_ON, varint(0) + block_pos(x, y, z) + varint(1) + struct.pack(">fff", 0.5, 1.0, 0.5)
                + b"\x00\x00" + varint(use_sequence))
         print("bot: used the block at %d, %d, %d" % (x, y, z), flush=True)
+    elif cue == "stopbreak":
+        # `stopbreak <dx> <dy> <dz>`: STOP_DESTROY_BLOCK at that offset (a survival break is `break`, a pause, then this)
+        x, y, z = (int(v // 1) + int(d.strip("\"'")) for v, d in zip(pos, args[:3]))
+        c.send(SB_PLAYER_ACTION, varint(2) + block_pos(x, y, z) + b"\x01" + varint(41))
+        print("bot: finished the dig at %d, %d, %d" % (x, y, z), flush=True)
+    elif cue == "break":
+        # `break <dx> <dy> <dz> [seconds]`: break the block at that offset from the bot's feet (ServerboundPlayerActionPacket:
+        # START_DESTROY_BLOCK 0, then STOP_DESTROY_BLOCK 2 after the given seconds, for a survival break that takes time)
+        x, y, z = (int(v // 1) + int(d.strip("\"'")) for v, d in zip(pos, args[:3]))
+        wait = float(args[3].strip("\"'")) if len(args) > 3 else 0.0
+        c.send(SB_PLAYER_ACTION, varint(0) + block_pos(x, y, z) + b"\x01" + varint(40))
+        if wait > 0:
+            time.sleep(wait)
+            c.send(SB_PLAYER_ACTION, varint(2) + block_pos(x, y, z) + b"\x01" + varint(41))
+        print("bot: broke the block at %d, %d, %d" % (x, y, z), flush=True)
     elif cue == "cmd":
         # a chat command typed as the player: `arbor-cue cmd pets rename Fido` runs /pets rename Fido
         line = " ".join(args).strip("\"'")
@@ -642,7 +701,8 @@ def main():
                 if has_tip:
                     break  # a tooltip component: not decoded (Arbor's choices have none)
             print("bot: suggestions: %s" % ",".join(words), flush=True)
-        elif pid in (CB_OPEN_SCREEN, CB_BOSS_EVENT, CB_RESET_SCORE, CB_SET_DISPLAY_OBJECTIVE, CB_SET_OBJECTIVE, CB_SET_SCORE) and events:
+        elif pid in (CB_OPEN_SCREEN, CB_BOSS_EVENT, CB_RESET_SCORE, CB_SET_DISPLAY_OBJECTIVE, CB_SET_OBJECTIVE, CB_SET_SCORE,
+                     CB_LEVEL_PARTICLES, CB_SET_PLAYER_TEAM, CB_SOUND) and events:
             print_display_packet(pid, data)
         elif pid == CB_CHUNK_BATCH_FINISHED and events:
             c.send(SB_CHUNK_BATCH_RECEIVED, struct.pack(">f", 10.0))

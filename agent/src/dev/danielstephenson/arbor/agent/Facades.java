@@ -12,7 +12,12 @@ import dev.danielstephenson.arbor.api.DamageEvent;
 import dev.danielstephenson.arbor.api.EntityDeath;
 import dev.danielstephenson.arbor.api.EntityInteract;
 import dev.danielstephenson.arbor.api.EntityInteractEvent;
+import dev.danielstephenson.arbor.api.ChatFormatEvent;
+import dev.danielstephenson.arbor.api.EntityBreed;
+import dev.danielstephenson.arbor.api.EntityBreedEvent;
 import dev.danielstephenson.arbor.api.EntityHandle;
+import dev.danielstephenson.arbor.api.Text;
+import dev.danielstephenson.arbor.api.EntityMountEvent;
 import dev.danielstephenson.arbor.api.EntityRef;
 import dev.danielstephenson.arbor.api.ExplosionEvent;
 import dev.danielstephenson.arbor.api.FireSpreadEvent;
@@ -77,7 +82,35 @@ final class Facades {
             @Override public int takeArbor(String arborId, int count) { return GameAccess.takeArbor(handle, arborId, count); }
             @Override public int countArbor(String arborId) { return GameAccess.countArbor(handle, arborId); }
             @Override public int shrinkHeld(int count) { return GameAccess.shrinkHeld(handle, count); }
+            @Override public java.util.List<dev.danielstephenson.arbor.api.ItemView> inventory() { return GameAccess.inventory(handle); }
+            @Override public int shrinkSlot(int slot, int count) { return GameAccess.shrinkSlot(handle, slot, count); }
+            @Override public void dropItem(dev.danielstephenson.arbor.api.ItemHandle item, int count) {
+                if (item == null || count < 1) {
+                    throw new IllegalArgumentException("dropItem needs an item and a count of at least 1");
+                }
+                ItemAccess.drop(handle, item.spec(), item.id(), count);
+            }
+            @Override public boolean creative() { return Boolean.TRUE.equals(call(handle, "isCreative")); }
+            @Override public boolean sneaking() { return Boolean.TRUE.equals(call(handle, "isShiftKeyDown")); }
             @Override public dev.danielstephenson.arbor.api.Sidebar sidebar() { return SIDEBARS.of(handle); }
+            @Override public void playSound(String soundId, float volume, float pitch) {
+                playSound(location(), soundId, volume, pitch);
+            }
+            @Override public void playSound(dev.danielstephenson.arbor.api.Location at, String soundId, float volume, float pitch) {
+                GameEffects.checkSoundArgs(volume, pitch);
+                if (at == null) {
+                    throw new IllegalArgumentException("a location is required");
+                }
+                GameEffects.playTo(handle, GameEffects.soundHolder(handle, soundId), at.x(), at.y(), at.z(), volume, pitch);
+            }
+            @Override public void spawnParticle(dev.danielstephenson.arbor.api.Location at, String particleId, int count,
+                                                double spread, double speed) {
+                GameEffects.checkParticleArgs(count, spread, speed);
+                if (at == null) {
+                    throw new IllegalArgumentException("a location is required");
+                }
+                GameEffects.particleTo(handle, GameEffects.particleOptions(handle, particleId), at, count, spread, speed);
+            }
             @Override public int awardRecipes(String... recipeIds) { return GameAccess.awardRecipes(handle, recipeIds); }
             @Override public dev.danielstephenson.arbor.api.ScreenSession openScreen(dev.danielstephenson.arbor.api.UiScreen screen,
                                                                                     dev.danielstephenson.arbor.api.ScreenEvents events) {
@@ -171,6 +204,13 @@ final class Facades {
             }
             @Override public boolean addTag(String tag) { return Boolean.TRUE.equals(callWith(handle, "addTag", tag)); }
             @Override public boolean removeTag(String tag) { return Boolean.TRUE.equals(callWith(handle, "removeTag", tag)); }
+            @Override public dev.danielstephenson.arbor.api.Vec3 velocity() { return WorldAccess.velocity(handle); }
+            @Override public void setVelocity(dev.danielstephenson.arbor.api.Vec3 velocity) { WorldAccess.setVelocity(handle, velocity); }
+            @Override public boolean onGround() { return WorldAccess.onGround(handle); }
+            @Override public int ageTicks() { return WorldAccess.ageTicks(handle); }
+            @Override public Optional<dev.danielstephenson.arbor.api.ItemView> itemStack() { return WorldAccess.itemStack(handle); }
+            @Override public boolean extendItemLifetime() { return WorldAccess.extendItemLifetime(handle); }
+            @Override public void remove() { WorldAccess.remove(handle); }
             private boolean isMob() {
                 for (Class<?> c = handle.getClass(); c != null; c = c.getSuperclass()) {
                     if (c.getName().equals("net.minecraft.world.entity.Mob")) {
@@ -420,6 +460,81 @@ final class Facades {
             @Override public void cancel() { cancelled = true; }
             @Override public boolean isCancelled() { return cancelled; }
         };
+    }
+
+    /** Chat formatting: the facade keeps the replacement the listeners set (null while unchanged). */
+    static final class ChatFormat implements ChatFormatEvent {
+        private final Player player;
+        private final String original;
+        private final Text initial;
+        private volatile Text content;
+        private volatile boolean changed;
+
+        ChatFormat(Player player, String original, String current) {
+            this.player = player;
+            this.original = original;
+            this.initial = Text.literal(current);
+            this.content = initial;
+        }
+
+        @Override public Player player() { return player; }
+        @Override public String original() { return original; }
+        @Override public Text content() { return content; }
+        @Override public void setContent(Text c) {
+            content = java.util.Objects.requireNonNull(c, "content");
+            changed = true;
+        }
+        boolean changed() { return changed; }
+    }
+
+    /** {@code args} = {packet listener, PlayerChatMessage, decorated Component}. */
+    static ChatFormat chatFormat(Object[] args) {
+        Player p = player(field(args[0], "player"));
+        String original = String.valueOf(call(args[1], "signedContent"));
+        return new ChatFormat(p, original, String.valueOf(call(args[2], "getString")));
+    }
+
+    /** Before an entity mounts another: subjects are the rider (this) and the vehicle. */
+    static EntityMountEvent beforeMount(Object rider, Object vehicle) {
+        EntityHandle r = entityHandle(rider);
+        EntityHandle v = entityHandle(vehicle);
+        return new EntityMountEvent() {
+            private volatile boolean cancelled;
+            @Override public EntityHandle rider() { return r; }
+            @Override public EntityHandle vehicle() { return v; }
+            @Override public void cancel() { cancelled = true; }
+            @Override public boolean isCancelled() { return cancelled; }
+        };
+    }
+
+    /** Before two animals breed: subjects are the parent (this) and the partner. */
+    static EntityBreedEvent beforeBreed(Object parent, Object partner) {
+        EntityHandle a = entityHandle(parent);
+        EntityHandle b = entityHandle(partner);
+        return new EntityBreedEvent() {
+            private volatile boolean cancelled;
+            @Override public EntityHandle parent() { return a; }
+            @Override public EntityHandle partner() { return b; }
+            @Override public void cancel() { cancelled = true; }
+            @Override public boolean isCancelled() { return cancelled; }
+        };
+    }
+
+    /** After breeding: subjects are the parent and {@code Object[] {partner, child}}. */
+    static EntityBreed entityBred(Object parent, Object extra) {
+        Object[] parts = (Object[]) extra;
+        return new EntityBreed(entityHandle(parent), entityHandle(parts[0]), entityHandle(parts[1]));
+    }
+
+    /** Ends the love mode of both parents of a cancelled breeding, so the breed goal does not retry every tick. */
+    static void resetLove(Object parent, Object partner) {
+        for (Object o : new Object[] {parent, partner}) {
+            try {
+                o.getClass().getMethod("resetLove").invoke(o);
+            } catch (ReflectiveOperationException | RuntimeException e) {
+                ModLoader.log("could not reset love after a cancelled breeding: " + e);
+            }
+        }
     }
 
     /**
