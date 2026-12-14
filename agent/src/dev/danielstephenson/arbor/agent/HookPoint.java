@@ -513,6 +513,7 @@ public record HookPoint(String owner, String method, String descriptor, At at, S
      *     one call to {@code ExecutionCommandSource.resultConsumer()}, after the vanilla commands were
      *     registered, and its subject is the dispatcher itself.</li>
      * </ul>
+     * (The client table additionally follows {@code Hud.extractRenderState}, which lost its DeltaTracker parameter.)
      */
     public static final List<HookPoint> SERVER_26_4 = moved26_4(SERVER_26_3);
 
@@ -524,12 +525,19 @@ public record HookPoint(String owner, String method, String descriptor, At at, S
             } else if (h.event().equals(COMMANDS_CREATED)) {
                 all.add(new HookPoint(COMMANDS, "<init>", "(Ljava/util/function/Consumer;)V", At.BEFORE_CALL,
                         COMMANDS_CREATED, 2, NONE, "net/minecraft/commands/ExecutionCommandSource.resultConsumer"));
+            } else if (h.event().equals(HUD_TEXT)) {
+                // Hud.extractRenderState lost its DeltaTracker parameter (graphics stays local 1)
+                all.add(new HookPoint(h.owner(), h.method(), "(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V",
+                        h.at(), h.event(), h.subjectSlot(), h.secondSlot(), h.call()));
             } else {
                 all.add(h);
             }
         }
         return List.copyOf(all);
     }
+
+    /** SPIKE: the 26.4 client table: the same two moves as the server and the Hud.extractRenderState descriptor. */
+    public static final List<HookPoint> CLIENT_26_4 = moved26_4(CLIENT_26_3);
 
     private static List<HookPoint> concat(List<HookPoint> a, List<HookPoint> b) {
         java.util.ArrayList<HookPoint> all = new java.util.ArrayList<>(a);
