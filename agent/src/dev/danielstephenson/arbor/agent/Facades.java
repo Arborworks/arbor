@@ -481,7 +481,8 @@ final class Facades {
         @Override public String original() { return original; }
         @Override public Text content() { return content; }
         @Override public void setContent(Text c) {
-            content = java.util.Objects.requireNonNull(c, "content");
+            if (c == null) return;
+            content = c;
             changed = true;
         }
         boolean changed() { return changed; }
