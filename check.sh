@@ -17,6 +17,8 @@
 # ARBOR_SKIP_SERVER=1 stops after the offline checks. Then the REAL client (scripts/run-test-client.sh,
 # Xvfb + software OpenGL, offline user ArborDev) runs if its natives and assets were fetched
 # (scripts/fetch-client-files.py); ARBOR_SKIP_CLIENT=1 skips it.
+# Ports: unless ARBOR_PORT (game server) / ARBOR_PACK_PORT (resource-pack server) are set, this picks free ones
+# itself, so two checks can run on one machine. Every real-server step below reuses them one after another.
 set -euo pipefail
 cd "$(dirname "$0")"
 : "${JAVA_HOME:?set JAVA_HOME to a JDK 25}"
@@ -61,6 +63,17 @@ if [ "${ARBOR_SKIP_SERVER:-}" = 1 ]; then
   step "real server skipped (ARBOR_SKIP_SERVER=1)"
   exit 0
 fi
+
+# Ask the OS for two free loopback ports (bind port 0); both sockets are open together so they differ.
+if [ -z "${ARBOR_PORT:-}" ] || [ -z "${ARBOR_PACK_PORT:-}" ]; then
+  FREE_PORTS="$(python3 -I -c 'import socket
+a = socket.socket(); b = socket.socket()
+a.bind(("127.0.0.1", 0)); b.bind(("127.0.0.1", 0))
+print(a.getsockname()[1], b.getsockname()[1])')"
+  export ARBOR_PORT="${ARBOR_PORT:-${FREE_PORTS% *}}"
+  export ARBOR_PACK_PORT="${ARBOR_PACK_PORT:-${FREE_PORTS#* }}"
+fi
+echo "check.sh: game port $ARBOR_PORT, resource-pack port $ARBOR_PACK_PORT"
 
 step "real $VERSION server with the join bot (fresh world)"
 [ -f "$MC_SERVER_JAR" ] || { echo "no server jar at $MC_SERVER_JAR" >&2; exit 1; }

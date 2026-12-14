@@ -361,11 +361,21 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   [ "$(grep -c 'ArborBot has the following entity data: 16.0f' "$LOG")" = 2 ] || { echo "health changed after the cancelled damage" >&2; grep -E 'entity data: [0-9.]+f|damage to ArborBot|ArborBot (was|died|fell)' "$LOG" | tail -12 >&2; exit 1; }
   echo "proof: health is still 16.0 after the cancelled 8.0 damage"
   # Death and respawn
+  # The bot's own inventory is emptied first: its berry pie (from the "pie" step) would drop as a pie item entity
+  # too, and the game merges equal item entities, so the 2 added pies could be seen as one stack of 3.
+  echo "clear ArborBot" >&3
+  sleep 1
   echo "kill ArborBot" >&3
   wait_for 'ArborBot died: .*(minecraft:generic_kill), killer none' 60
-  sleep 1
-  echo 'execute if entity @e[type=minecraft:item,nbt={Item:{id:"minecraft:paper",count:2}}]' >&3
-  wait_for 'Test passed' 60
+  # The drop is spawned on the death tick, but a loaded machine can be slow to run the next command: ask again
+  # for a few seconds; the first answer that finds the item entity of 2 pies says arbor-drop-proof.
+  drops_seen=0
+  for _ in $(seq 1 10); do
+    echo 'execute if entity @e[type=minecraft:item,nbt={Item:{id:"minecraft:paper",count:2}}] run say arbor-drop-proof' >&3
+    sleep 1
+    if grep -q 'arbor-drop-proof' "$LOG"; then drops_seen=1; break; fi
+  done
+  [ "$drops_seen" = 1 ] || { echo "no item entity of 2 paper (the pies) after the death" >&2; tail -20 "$LOG" >&2; exit 1; }
   echo "proof: PlayerDeath.addDrop dropped 2 berry pies as an item entity at the death"
   cue respawn
   wait_for 'ArborBot respawned at minecraft:overworld' 60
@@ -508,7 +518,11 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   wait_for 'entity test: spawn unknown type false' 60
   echo "proof: EntityHandle spawn, custom name, tags, teleport, lookup by uuid, entitiesNear, persistent, AI and invulnerable on a real entity"
   echo "clear ArborBot" >&3
-  # Entities: interact, then a pig killed by the bot's damage source
+  # Entities: interact, then a pig killed by the bot's damage source. The bot may still be high up from the earlier
+  # steps (the Nether trip, y 100): a pig summoned in the air died of the fall before the bot interacted. Stand the
+  # bot on the flat world's grass (y -60) first, then summon.
+  echo "execute as ArborBot run tp @s ~ -60 ~" >&3
+  sleep 3
   echo "execute at ArborBot run summon minecraft:pig ~1 ~ ~ {Tags:[\"arbortest\"]}" >&3
   wait_bot 'bot: entity [0-9]* added (pig)' 60
   sleep 1
