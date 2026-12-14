@@ -40,6 +40,9 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   printf 'resource-pack=http://127.0.0.1:%s/pack.zip\nresource-pack-sha1=%s\nresource-pack-id=00000000-0000-4000-8000-0000000a7b02\nrequire-resource-pack=false\n' \
     "$PACK_PORT" "$PACK_SHA1" >> "$DIR/server.properties"
 fi
+# This script owns the folder: every run starts on a fresh world and fresh mod data. A world or arbor-data left by an
+# earlier (maybe failed) run made the next run fail at a random early step (e.g. "ArborBot has no mark" met a saved mark).
+rm -rf "$DIR/world" "$DIR/arbor-data"
 rm -f "$DIR"/mods/*.jar   # this script owns the folder: only the mods below
 cp build/jars/hello-arbor.jar "$DIR/mods/"
 # Data mods (D1): a folder of data, no code (examples/data-mod-hello). The folders are removed like the jars.
@@ -312,7 +315,7 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   # joins (--events); the console drives it with `tellraw ArborBot "arbor-cue <name>"` system messages.
   start_server console4.log
   wait_for 'server started; hello from arbor' 240
-  python3 -I "$BOT" "$PORT" ArborBot 150 --events > bot4.log 2>&1 &
+  python3 -I "$BOT" "$PORT" ArborBot "$(bot_stay 150)" --events > bot4.log 2>&1 &
   BOT_PID=$!
   wait_for 'Hi there, ArborBot' 30
   sleep 2
@@ -611,7 +614,7 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   echo "proof: boss bar add/update/remove and sidebar title, lines and clear reached the client"
   # Per-player sidebar (round 3): a second bot joins; the shared sidebar goes to both, then each player gets own lines
   # by packets to that connection only. The other bot must not see them; clearing hands the slot back to the shared one.
-  python3 -I "$BOT" "$PORT" ArborTwo 90 --events > bot4b.log 2>&1 &
+  python3 -I "$BOT" "$PORT" ArborTwo "$(bot_stay 90)" --events > bot4b.log 2>&1 &
   BOT2_PID=$!
   wait_for 'Hi there, ArborTwo' 30
   sleep 2
