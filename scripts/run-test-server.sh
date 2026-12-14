@@ -120,7 +120,7 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   # Server screens (U3b): a second bot says hello as an Arbor client (so ArborBot stays a vanilla-protocol bot), /hello-ui
   # opens a session for it, then forged events (unknown session, oversized, garbage, a flood) must be dropped with a log
   # line while the server carries on.
-  python3 -I "$BOT" "$PORT" ForgeBot 12 --forge-ui > forge.log 2>&1 || { cat forge.log >&2; exit 1; }
+  python3 -I "$BOT" "$PORT" ForgeBot "$(bot_stay 12)" --forge-ui > forge.log 2>&1 || { cat forge.log >&2; exit 1; }
   wait_for 'ui-server: /hello-ui for ForgeBot: OPEN' 30
   wait_for 'ui-server: dropped from ForgeBot: event for unknown or closed screen 999999' 30
   expect 'bot: forged server-screen events sent' forge.log "the forged events sent"
@@ -129,7 +129,7 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   # Dialog forms (Player.showDialog): /hello-dialog shows a form to a vanilla-protocol bot, which reads the game's own dialog
   # packet, sends forged answers (never issued token, bad button, bad values, wrong payload) that must be dropped, then the
   # real answer (accepted once) and the same answer again (dropped).
-  python3 -I "$BOT" "$PORT" DialogBot 14 --dialog --forge-dialog '--run=hello-dialog' \
+  python3 -I "$BOT" "$PORT" DialogBot "$(bot_stay 14)" --dialog --forge-dialog '--run=hello-dialog' \
     '--answer-dialog=0:name=Wren;loud=true;times=3;mood=happy' > dialog.log 2>&1 || { cat dialog.log >&2; exit 1; }
   expect 'bot: dialog title=Hello dialog .*inputs=name:[a-z:_]*text,loud:[a-z:_]*boolean,times:[a-z:_]*number_range,mood:[a-z:_]*single_option buttons=Say hello,Cancel' dialog.log "the dialog the game received"
   expect 'bot: replayed the dialog answer' dialog.log "the forged and replayed answers sent"
