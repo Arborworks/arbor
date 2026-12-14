@@ -280,7 +280,9 @@ a vanilla stand-in block state in the world and keeps its own identity record (t
   `Server.setBlockState(Location, String, boolean onlyIfReplaceable)` parses with `BlockStateParser.parseForBlock(BuiltInRegistries.BLOCK,
   string, false).blockState()` and calls `Level.setBlock(pos, state, 3)`. With `onlyIfReplaceable` the old state must pass
   `canBeReplaced()` and the new one `canSurvive(level, pos)` (a button needs a floor), as for a player's placement. A world saved with
-  such blocks holds ordinary block states only.
+  such blocks holds ordinary block states only. Without `onlyIfReplaceable` any block is replaced (a chest's
+  contents are lost), so a mod removing its own stand-in should check `blockState` first. Like every world call here, use these on
+  the server thread, not from an async task.
 - **Entities.** `Server.entitiesInBox(dimension, min x/y/z, max x/y/z)` is `Level.getEntities(null, AABB)`. `EntityHandle.velocity()` /
   `setVelocity(Vec3)` are `getDeltaMovement` / `setDeltaMovement`, and `setVelocity` also sends `ClientboundSetEntityMotionPacket(id, vec)` with
   `ServerChunkCache.sendToTrackingPlayersAndSelf`: the game's own entity tracker only sends a motion packet when the velocity changed from the

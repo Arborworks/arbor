@@ -103,6 +103,10 @@ public interface Server {
      * and the new state must be able to survive there (a button needs a floor), as when a player places it;
      * otherwise nothing is changed. Returns false when nothing changed (unknown dimension or state, chunk not
      * loaded, refused). Saves stay vanilla data: the state is an ordinary block state.
+     * <p>Without {@code onlyIfReplaceable} any block is replaced, a chest or bedrock included, and a container's
+     * contents are lost: check {@link #blockState} first when the block may have changed since the mod placed it.
+     * Call this, like the other world methods, on the server thread (a command, an event or a sync task), not from
+     * an async task.
      */
     default boolean setBlockState(Location location, String state, boolean onlyIfReplaceable) {
         throw new UnsupportedOperationException("block states need Arbor 0.8.0 or later");
