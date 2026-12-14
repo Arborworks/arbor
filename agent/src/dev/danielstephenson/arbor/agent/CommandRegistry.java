@@ -294,7 +294,9 @@ final class CommandRegistry {
         }
         try {
             Brigadier g = new Brigadier(gameCommands.getClass().getClassLoader());
-            Object dispatcher = gameCommands.getClass().getMethod("getDispatcher").invoke(gameCommands);
+            // 26.3: the game's Commands object (getDispatcher()); 26.4: the CommandDispatcher itself (Commands keeps none)
+            Object dispatcher = gameCommands.getClass().getSimpleName().equals("CommandDispatcher") ? gameCommands
+                    : gameCommands.getClass().getMethod("getDispatcher").invoke(gameCommands);
             Method register = dispatcher.getClass().getMethod("register", g.literalBuilder);
             Map<String, Object> registered = new LinkedHashMap<>(); // name -> the dispatcher's LiteralCommandNode
             for (Map.Entry<String, Entry> e : commands.entrySet()) {

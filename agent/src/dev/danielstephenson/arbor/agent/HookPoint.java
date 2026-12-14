@@ -498,6 +498,39 @@ public record HookPoint(String owner, String method, String descriptor, At at, S
             new HookPoint("net/minecraft/client/resources/language/ClientLanguage", "<init>",
                     "(Ljava/util/Map;Z)V", At.VOID_RETURN, CLIENT_LANGUAGE, 0)));
 
+    private static final String COMMANDS = "net/minecraft/commands/Commands";
+    private static final String REGISTRY_BUILDER = "net/minecraft/core/registries/BuiltinRegistryBuilder";
+
+    /**
+     * The hook table for Minecraft Java Edition 26.4, dedicated server: the 26.3 table with the two entries
+     * that moved (docs/spike-26.4.md). Every other hook is unchanged (same owner, name and descriptor).
+     * <ul>
+     * <li>{@code registries_open}: {@code BuiltInRegistries.freeze()} moved to the new
+     *     {@code BuiltinRegistryBuilder.freeze()} (instance method; the subject is that class constant and
+     *     the agent maps it to {@code BuiltInRegistries}).</li>
+     * <li>{@code commands_created}: {@code Commands} has one constructor, {@code <init>(Consumer)}, and no
+     *     dispatcher field any more; the dispatcher is local 2, so the hook goes before the constructor's
+     *     one call to {@code ExecutionCommandSource.resultConsumer()}, after the vanilla commands were
+     *     registered, and its subject is the dispatcher itself.</li>
+     * </ul>
+     */
+    public static final List<HookPoint> SERVER_26_4 = moved26_4(SERVER_26_3);
+
+    private static List<HookPoint> moved26_4(List<HookPoint> table26_3) {
+        java.util.ArrayList<HookPoint> all = new java.util.ArrayList<>();
+        for (HookPoint h : table26_3) {
+            if (h.event().equals(REGISTRIES_OPEN)) {
+                all.add(new HookPoint(REGISTRY_BUILDER, "freeze", "()V", At.ENTRY, REGISTRIES_OPEN, NONE));
+            } else if (h.event().equals(COMMANDS_CREATED)) {
+                all.add(new HookPoint(COMMANDS, "<init>", "(Ljava/util/function/Consumer;)V", At.BEFORE_CALL,
+                        COMMANDS_CREATED, 2, NONE, "net/minecraft/commands/ExecutionCommandSource.resultConsumer"));
+            } else {
+                all.add(h);
+            }
+        }
+        return List.copyOf(all);
+    }
+
     private static List<HookPoint> concat(List<HookPoint> a, List<HookPoint> b) {
         java.util.ArrayList<HookPoint> all = new java.util.ArrayList<>(a);
         all.addAll(b);
