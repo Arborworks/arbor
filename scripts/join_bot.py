@@ -88,16 +88,6 @@ def varint(n):
             return out
 
 
-def read_varint(read):
-    value = shift = 0
-    while True:
-        b = read(1)[0]
-        value |= (b & 0x7F) << shift
-        if not b & 0x80:
-            return value
-        shift += 7
-
-
 def string(s):
     data = s.encode()
     return varint(len(data)) + data
@@ -107,15 +97,15 @@ class Conn:
     def __init__(self, port):
         self.sock = socket.create_connection(("127.0.0.1", port), timeout=30)
         self.threshold = -1
+        self.buf = bytearray()
 
-    def _read(self, n):
-        buf = b""
-        while len(buf) < n:
-            chunk = self.sock.recv(n - len(buf))
+    def _fill(self, n):
+        """Buffer at least n bytes. A timeout keeps what arrived so far in self.buf (never drops part of a packet)."""
+        while len(self.buf) < n:
+            chunk = self.sock.recv(65536)
             if not chunk:
                 raise EOFError("server closed the connection")
-            buf += chunk
-        return buf
+            self.buf += chunk
 
     def send(self, packet_id, payload=b""):
         body = varint(packet_id) + payload
@@ -124,8 +114,21 @@ class Conn:
         self.sock.sendall(varint(len(body)) + body)
 
     def recv(self):
-        length = read_varint(self._read)
-        data = self._read(length)
+        # The caller polls with a 1 s socket timeout. A packet can arrive in pieces when the machine is busy, so
+        # nothing is consumed from self.buf until the whole packet is there; a timeout in between loses no bytes
+        # (the old per-read approach dropped the half-read packet, desynchronised the stream and stopped keepalive
+        # answers, so the server kicked the bot with "Timed out").
+        n = 1
+        while True:
+            self._fill(n)
+            try:
+                length, pos = _varint_at(self.buf, 0)
+                break
+            except IndexError:
+                n = len(self.buf) + 1
+        self._fill(pos + length)
+        data = bytes(self.buf[pos:pos + length])
+        del self.buf[:pos + length]
         if self.threshold >= 0:
             pos = 0
             data_len, pos = _varint_at(data, pos)
