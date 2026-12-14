@@ -60,7 +60,7 @@ flowchart LR
 
 | Side | Events (`context.events()` / `context.clientEvents()`) |
 |------|--------|
-| Server | `onServerStarted`, `onTick`, `onPlayerJoin`, `onPlayerLeave`, `onServerStopping`, `onBlockUse`, `onBlockBreak`, `onChat`; cancellable: `onBeforeBlockBreak`, `onBeforeBlockPlace`, `onBeforeChat`; server reach: `onBeforeBlockInteract` (cancellable: a door, chest or lever does not react), `onBeforeContainerOpen` (cancellable) / `onContainerOpen`, `onPlayerMove` (checked every 5 ticks), `onEnterArea` / `onLeaveArea`; `context.server().bossBar(id)` and `.sidebar()` show boss bars and a scoreboard sidebar that vanilla clients display; `player.sidebar()` shows one player their own lines |
+| Server | `onServerStarted`, `onTick`, `onPlayerJoin`, `onPlayerLeave`, `onServerStopping`, `onBlockUse`, `onBlockBreak`, `onChat`; cancellable: `onBeforeBlockBreak`, `onBeforeBlockPlace`, `onBeforeChat`; server reach: `onBeforeBlockInteract` (cancellable: a door, chest or lever does not react), `onBeforeContainerOpen` (cancellable) / `onContainerOpen`, `onPlayerMove` (checked every 5 ticks), `onEnterArea` / `onLeaveArea`; `context.server().bossBar(id)` and `.sidebar()` show boss bars and a scoreboard sidebar that vanilla clients display; `player.sidebar()` shows one player their own lines; `context.server().holograms()` makes floating text (packet-only text displays, nothing saved in the world) |
 | Client | `onClientStarted`, `onTitleScreen`, `onClientTick`, `onClientStopping`, `onHudText`, `onJoinWorld`, `onLeaveWorld`, `registerKey`, `registerConfigScreen` (plus `Client.showMessage/showActionBar/openScreen/openModsScreen/closeScreen`) |
 
 Cancelling (`event.cancel()`) makes the game take its own refusal path: a kept block is resent to
@@ -220,6 +220,9 @@ The Mods screen lists them next to the example mod:
 
 ![The kdr sidebar on the right of the screen](docs/media/gallery-kdr-sidebar.png)
 *kdr: `/kdrboard` turns on a server-driven sidebar.*
+
+![The kdr top list floating in the world as a hologram: the title K/D leaderboard and five ranked lines on a dark panel, seen from a player standing four blocks away](docs/media/gallery-hologram-leaderboard.png)
+*kdr: `/kdrholo set` floats the top list where an operator stands. It is a hologram, made of packets only (`Server.holograms()`): the world save holds nothing of it.*
 
 ### Gallery: more mods and the client UI
 

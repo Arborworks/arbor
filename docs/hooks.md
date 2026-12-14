@@ -269,6 +269,22 @@ No hook: all reflection on the entity or level object, every name read with `jav
   (and are not "persistence required" in the game's sense): `setPersistent` and `setAiEnabled` return false and do nothing.
 - Proven by `check.sh`: the example mod's `arborentity` command logs each step (`entity test: ...`).
 
+### Holograms (`Server.holograms()`, needs Arbor 0.8.0)
+
+No hook point: every name read with `javap -p` on the 26.3 server jar. A hologram is a text display entity that exists only as
+packets, so nothing is added to a level and nothing is saved.
+
+| API | Game |
+|-----|------|
+| `Holograms.create` (data holder) | `BuiltInRegistries.ENTITY_TYPE.getOptional(Identifier)` (`minecraft:text_display`; `EntityType` has no static constant), `EntityType.create(Level, EntitySpawnReason)`, `EntitySpawnReason.COMMAND`: a detached `Display$TextDisplay` that is never given to a level and only holds the entity data |
+| `Hologram.setText` / `billboard` / `background` / `scale` / `shadow` | private setters `Display$TextDisplay.setText(Component)`, `setBackgroundColor(int)`, `getFlags()` / `setFlags(byte)` with `TextDisplay.FLAG_SHADOW`; `Display.setBillboardConstraints(Display$BillboardConstraints)` with `Display$BillboardConstraints.valueOf`; `Display.setTransformation(com.mojang.math.Transformation)` built from `Transformation(Vector3fc, Quaternionfc, Vector3fc, Quaternionfc)`, `org.joml.Vector3f(float, float, float)`, `Quaternionf()` |
+| what is sent | `Entity.getEntityData()`, `SynchedEntityData.getNonDefaultValues()` (a new viewer) and `packDirty()` (a change); `ClientboundAddEntityPacket(int, UUID, double, double, double, float, float, EntityType, int, Vec3, double)`, `Vec3.ZERO`, `ClientboundSetEntityDataPacket(int, List)`, `ClientboundRemoveEntitiesPacket(int...)`, `ServerPlayer.connection.send(Packet)` |
+| entity ids | `ServerLevel.getNextEntityId()`, the game's own counter (it skips ids in use), so an id cannot collide with a real entity |
+| who sees it | `Entity.level()`, `Level.dimension()`, `getX/getY/getZ()` of each player, rechecked every 5 ticks and when a player joins: same dimension, within 48 blocks (dropped past 56); a new player object (respawn) or level (dimension change) is sent it again |
+
+Proof: `scripts/run-test-server.sh` (the join bots decode the add, data and remove packets; the server's level holds no `text_display`;
+`scripts/check-world-clean.py` finds none in the saved region and entity files; the plain game loads that world with no warning).
+
 ### Block states, containers, item entities and velocity (conveyor API, needs Arbor 0.8.0)
 
 No hook: reflection, every name read with `javap -public` on the 26.3 server jar. Built for virtual blocks (design A0): a mod puts

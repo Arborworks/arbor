@@ -69,6 +69,7 @@ fi
 
 export ARBOR_AGENT="$PWD/build/jars/arbor-agent.jar"
 BOT="$PWD/scripts/join_bot.py"
+REPO="$PWD"
 cd "$DIR"
 trap 'arbor_cleanup; stop_pack' EXIT
 
@@ -691,6 +692,50 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   echo "arborsideoff" >&3
   wait_bot "objective 'arbor_sidebar' method 1" 60
   echo "proof: per-player sidebars: ArborBot and ArborTwo each saw only their own lines, the shared sidebar came back on clear"
+  # Holograms: text display entities that exist only as packets. The bots see them come, change, go out of range
+  # and come back; the server's own level never holds one; the saved world has none (checked below, and the plain
+  # game loads it without a warning in the last run).
+  echo "arborholo ArborBot Board line one" >&3
+  wait_for 'hologram made: Board line one' 60
+  wait_bot 'bot: hologram [0-9]* added at' 60
+  wait_bot 'bot: hologram [0-9]* data: .*Board line one' 60
+  wait_bot2 'bot: hologram [0-9]* added at' 60
+  HOLO=$(grep -m1 'bot: hologram [0-9]* added' bot4.log | sed -E 's/bot: hologram ([0-9]+) added.*/\1/')
+  echo "execute if entity @e[type=minecraft:text_display]" >&3
+  wait_for 'Test failed' 60
+  echo "proof: the bot sees hologram entity $HOLO while the server's level holds no text_display"
+  # its id comes from the game's own entity counter: a pig spawned afterwards gets a higher id, never the same one
+  pigs=$(grep -c 'bot: entity [0-9]* added (pig)' bot4.log || true)
+  echo "execute at ArborBot run summon minecraft:pig" >&3
+  for _ in $(seq 1 60); do [ "$(grep -c 'bot: entity [0-9]* added (pig)' bot4.log || true)" -gt "$pigs" ] && break; sleep 1; done
+  [ "$(grep -c 'bot: entity [0-9]* added (pig)' bot4.log || true)" -gt "$pigs" ] || { echo "the new pig never reached the bot" >&2; exit 1; }
+  PIG=$(grep 'bot: entity [0-9]* added (pig)' bot4.log | tail -1 | sed -E 's/bot: entity ([0-9]+) added.*/\1/')
+  [ "$PIG" -gt "$HOLO" ] || { echo "FAIL: a real entity ($PIG) got an id not above the hologram's ($HOLO)" >&2; exit 1; }
+  echo "proof: hologram id $HOLO, a real pig spawned later got $PIG (the same counter, no collision)"
+  echo "arborholo ArborBot Board line two" >&3
+  wait_for 'hologram text set: Board line two' 60
+  wait_bot "bot: hologram $HOLO data: .*Board line two" 60
+  datas=$(grep -c "bot: hologram $HOLO data" bot4.log)
+  echo "arborhololook" >&3
+  wait_for 'hologram look set' 60
+  for _ in $(seq 1 60); do [ "$(grep -c "bot: hologram $HOLO data" bot4.log)" -gt "$datas" ] && break; sleep 1; done
+  [ "$(grep -c "bot: hologram $HOLO data" bot4.log)" -gt "$datas" ] || { echo "the look change was not sent" >&2; exit 1; }
+  echo "arborholobad" >&3
+  wait_for 'hologram bad input refused 5 of 5' 60
+  wait_for 'hologram cap reached at 64' 60
+  wait_for 'hologram extras removed, 1 left' 60
+  echo "arborholomove 200" >&3
+  wait_for 'hologram moved by 200' 60
+  wait_bot "bot: hologram $HOLO removed" 60
+  adds=$(grep -c "bot: hologram $HOLO added" bot4.log)
+  echo "arborholomove -200" >&3
+  wait_for 'hologram moved by -200' 60
+  for _ in $(seq 1 60); do [ "$(grep -c "bot: hologram $HOLO added" bot4.log)" -gt "$adds" ] && break; sleep 1; done
+  [ "$(grep -c "bot: hologram $HOLO added" bot4.log)" -gt "$adds" ] || { echo "the hologram did not come back into range" >&2; exit 1; }
+  echo "proof: hologram sent, text and look changed, per-mod cap (64) and bad input refused, gone when moved out of range, back when moved in"
+  echo "save-all flush" >&3
+  wait_for 'Saved the game' 60
+  python3 -I "$REPO/scripts/check-world-clean.py" "$DIR/world" || { echo "FAIL: the saved world holds a hologram" >&2; exit 1; }
   # Commands (A4): literal subcommands, nested literals, a Choice argument, per-literal permission, aliases, and the
   # tree the client got. The console is level 4; ArborBot is level 0.
   cmdlog() { grep -c -- "cmd test: $1" "$LOG" || true; }
@@ -817,6 +862,21 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   for _ in $(seq 1 60); do grep -q 'world saved (shutdown: true)' console4.log && break; sleep 1; done
   expect 'world saved \(shutdown: true\)' console4.log "the world-saved event for the save on stop"
   echo "proof: world saved event on stop: $(grep -m1 'world saved (shutdown: true)' console4.log | sed 's/^.*\] //')"
+  # Holograms leave no trace: the saved world has none, and the plain game (no agent, no mods) loads it without a
+  # warning, finds no text_display and no unknown entity.
+  python3 -I "$REPO/scripts/check-world-clean.py" "$DIR/world" || { echo "FAIL: the world saved at stop holds a hologram" >&2; exit 1; }
+  start_server_vanilla console5.log
+  wait_for 'Done (' 240
+  echo "execute if entity @e[type=minecraft:text_display]" >&3
+  wait_for 'Test failed' 60
+  stop_server
+  ! grep -q '\[arbor' console5.log || { echo "the plain game ran the agent (an [arbor line)" >&2; exit 1; }
+  ! grep -E '/WARN\]|/ERROR\]|Exception|Failed to|Missing|Unknown entity|text_display' console5.log \
+    | grep -vE 'OFFLINE/INSECURE|no attempt to authenticate|While this makes the game|"online-mode"' \
+    | grep -vE 'Minecraft Services Discovery|minecraftservices\.com|MinecraftClientException: Services are unavailable' \
+    | grep -vE 'Missing data pack arbor/|Tried to load unrecognized recipe: ResourceKey\[minecraft:recipe / [a-z0-9_.-]+:[a-z0-9_./-]+\] removed now\.|Test failed' \
+    | grep . || { echo "FAIL: the plain game warned about the world after a hologram run" >&2; exit 1; }
+  echo "proof: world run with holograms holds no text_display and no new entity; the plain game (no Arbor) loaded it with no warning"
 fi
 stop_pack
 trap - EXIT

@@ -68,6 +68,10 @@ CB_ADD_ENTITY = 1
 CB_COMMAND_SUGGESTIONS, CB_COMMANDS, SB_COMMAND_SUGGESTION = 15, 16, 15  # --events cues `cmd`, `suggest`, `tree`
 # entity_type registry id of minecraft:pig (registries.json from the data-generator report)
 ENTITY_TYPE_PIG = 101
+# holograms (text_display entities that exist only as packets): entity_type text_display 135 (registries.json),
+# clientbound set_entity_data 101 and remove_entities 78 (packets.json); layouts from javap -c of each STREAM_CODEC
+ENTITY_TYPE_TEXT_DISPLAY = 135
+CB_SET_ENTITY_DATA, CB_REMOVE_ENTITIES = 101, 78
 # server display packets (packets.json ids; layouts: javap -c of each STREAM_CODEC / constructor)
 CB_BOSS_EVENT, CB_RESET_SCORE, CB_SET_DISPLAY_OBJECTIVE, CB_SET_OBJECTIVE, CB_SET_SCORE = 9, 80, 100, 108, 112
 CB_OPEN_SCREEN = 60  # container id varint, menu type registry id varint, title component NBT
@@ -516,6 +520,7 @@ def main():
     go_back = "--back" in flags
     events = "--events" in flags
     entities = []
+    holograms = set()  # entity ids of text_display entities seen (packet-only holograms)
     options = dict(f[2:].split("=", 1) for f in flags if "=" in f)
     set_cmd = options.get("set-cmd", "mark")
     back_cmd = options.get("back-cmd", "back")
@@ -672,6 +677,28 @@ def main():
             if etype == ENTITY_TYPE_PIG:
                 entities.append(eid)
                 print("bot: entity %d added (pig)" % eid, flush=True)
+            elif etype == ENTITY_TYPE_TEXT_DISPLAY:
+                holograms.add(eid)
+                _, q = _varint_at(data, p + 16)
+                x, y, z = struct.unpack(">ddd", data[q:q + 24])
+                print("bot: hologram %d added at %.1f %.1f %.1f" % (eid, x, y, z), flush=True)
+        elif pid == CB_SET_ENTITY_DATA and events:
+            # ClientboundSetEntityDataPacket: entity id varint, then (index byte, serializer varint, value) until 0xff.
+            # Only the hologram's text is read: the printable characters of the packet (its text is an NBT string).
+            eid, p = _varint_at(data, 0)
+            if eid in holograms:
+                text = "".join(ch for ch in data[p:].decode("latin-1") if ch.isprintable()).strip()
+                print("bot: hologram %d data: %s" % (eid, text), flush=True)
+        elif pid == CB_REMOVE_ENTITIES and events:
+            count, p = _varint_at(data, 0)
+            ids = []
+            for _ in range(count):
+                n, p = _varint_at(data, p)
+                ids.append(n)
+            gone = [str(n) for n in ids if n in holograms]
+            if gone:
+                holograms.difference_update(ids)
+                print("bot: hologram %s removed" % ",".join(gone), flush=True)
         elif pid == CB_RESPAWN:
             print("bot: respawn packet (dimension change)", flush=True)
             changed_dimension = True

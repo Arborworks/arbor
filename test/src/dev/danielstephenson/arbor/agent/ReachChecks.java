@@ -113,7 +113,80 @@ final class ReachChecks {
     /** InteractionHand stand-in: name(). */
     public enum Hand { MAIN_HAND, OFF_HAND }
 
+    /** Holograms: argument checks, billboard names and the 0.8.0 default of the API. */
+    static void hologramChecks() {
+        var here = new dev.danielstephenson.arbor.api.Location("minecraft:overworld", 1, 2, 3, 0f, 0f);
+        GameHolograms.checkLocation(here);
+        for (dev.danielstephenson.arbor.api.Location bad : new dev.danielstephenson.arbor.api.Location[] {
+                null, new dev.danielstephenson.arbor.api.Location(null, 0, 0, 0, 0f, 0f),
+                new dev.danielstephenson.arbor.api.Location("minecraft:overworld", Double.NaN, 0, 0, 0f, 0f),
+                new dev.danielstephenson.arbor.api.Location("minecraft:overworld", 0, Double.POSITIVE_INFINITY, 0, 0f, 0f),
+                new dev.danielstephenson.arbor.api.Location("minecraft:overworld", 0, 0, 0, Float.NaN, 0f),
+                new dev.danielstephenson.arbor.api.Location("minecraft:overworld", 4.0e7, 0, 0, 0f, 0f)}) {
+            boolean threw = false;
+            try {
+                GameHolograms.checkLocation(bad);
+            } catch (IllegalArgumentException expected) {
+                threw = true;
+            }
+            check(threw, "a bad hologram location is refused: " + bad);
+        }
+        GameHolograms.checkText(dev.danielstephenson.arbor.api.Text.literal("a".repeat(GameHolograms.MAX_TEXT)));
+        for (dev.danielstephenson.arbor.api.Text bad : new dev.danielstephenson.arbor.api.Text[] {
+                null, dev.danielstephenson.arbor.api.Text.literal(""),
+                dev.danielstephenson.arbor.api.Text.literal("a".repeat(GameHolograms.MAX_TEXT + 1))}) {
+            boolean threw = false;
+            try {
+                GameHolograms.checkText(bad);
+            } catch (IllegalArgumentException expected) {
+                threw = true;
+            }
+            check(threw, "bad hologram text is refused");
+        }
+        for (float bad : new float[] {0f, -1f, Float.NaN, GameHolograms.MAX_SCALE + 1f}) {
+            boolean threw = false;
+            try {
+                GameHolograms.checkScale(bad);
+            } catch (IllegalArgumentException expected) {
+                threw = true;
+            }
+            check(threw, "bad hologram scale is refused: " + bad);
+        }
+        GameHolograms.checkScale(GameHolograms.MAX_SCALE);
+        check(GameHolograms.billboardName("Center").equals("CENTER") && GameHolograms.billboardName("fixed").equals("FIXED"),
+                "billboard names map to the game's constants");
+        boolean threw = false;
+        try {
+            GameHolograms.billboardName("sideways");
+        } catch (IllegalArgumentException expected) {
+            threw = true;
+        }
+        check(threw, "an unknown billboard word is refused");
+        check(GameHolograms.LEAVE_BLOCKS > dev.danielstephenson.arbor.api.Holograms.SEE_BLOCKS, "leaving needs more distance than entering (no flicker)");
+        dev.danielstephenson.arbor.api.Server bare = (dev.danielstephenson.arbor.api.Server) java.lang.reflect.Proxy.newProxyInstance(
+                ReachChecks.class.getClassLoader(), new Class<?>[] {dev.danielstephenson.arbor.api.Server.class},
+                (proxy, method, args) -> method.isDefault()
+                        ? java.lang.invoke.MethodHandles.privateLookupIn(dev.danielstephenson.arbor.api.Server.class,
+                                java.lang.invoke.MethodHandles.lookup()).unreflectSpecial(method, dev.danielstephenson.arbor.api.Server.class)
+                                .bindTo(proxy).invokeWithArguments(args == null ? new Object[0] : args)
+                        : null);
+        try {
+            bare.holograms();
+            check(false, "the default holograms() throws");
+        } catch (UnsupportedOperationException e) {
+            check(e.getMessage().contains("needs Arbor 0.8.0 or later"), "the default holograms() names the version: " + e.getMessage());
+        }
+        GameHolograms none = new GameHolograms(() -> null);
+        try {
+            none.forMod("m").create(here, "x");
+            check(false, "creating before the server started throws");
+        } catch (IllegalStateException e) {
+            check(none.size() == 0, "a refused hologram is not kept");
+        }
+    }
+
     static void run() {
+        hologramChecks();
         EventBus bus = new EventBus(new CommandRegistry());
         Events events = bus.events("reach-smoke");
         List<String> seen = new ArrayList<>();

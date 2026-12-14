@@ -43,6 +43,15 @@ public interface Server {
      */
     BossBar bossBar(String id);
 
+    /**
+     * Floating text for vanilla clients (see {@link Holograms}). Each mod gets its own view, with its own cap.
+     *
+     * @since 0.8.0
+     */
+    default Holograms holograms() {
+        throw new UnsupportedOperationException("Server.holograms needs Arbor 0.8.0 or later");
+    }
+
     /** The live entity with this uuid in any dimension (loaded chunks only), or empty. */
     default Optional<EntityHandle> entity(UUID uuid) {
         return Optional.empty();

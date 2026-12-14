@@ -168,6 +168,7 @@ final class ModLoader {
                 infos.remove(info);
                 bus.modRegistry().remove(id);
                 services.removeAll(id);
+                bus.removeHolograms(id);
                 failed.add(id);
                 ModFailures.report(id, "onLoad", t);
                 bus.modRegistry().notLoaded(id, "failed while loading: " + t);
@@ -344,7 +345,7 @@ final class ModLoader {
                 String v = ArborAgent.GAME_VERSION.get();
                 return v == null ? "unknown" : v;
             }
-            @Override public dev.danielstephenson.arbor.api.Server server() { return bus.server(); }
+            @Override public dev.danielstephenson.arbor.api.Server server() { return bus.server(id); }
             @Override public dev.danielstephenson.arbor.api.Scheduler scheduler() { return scheduler; }
             @Override public dev.danielstephenson.arbor.api.DataStore serverData() {
                 return store(modData.resolve("server.properties"));
