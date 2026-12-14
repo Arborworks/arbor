@@ -4,6 +4,8 @@ import dev.danielstephenson.arbor.api.BlockInteractEvent;
 import dev.danielstephenson.arbor.api.BlockPos;
 import dev.danielstephenson.arbor.api.CancellableBlockEvent;
 import dev.danielstephenson.arbor.api.Events;
+import dev.danielstephenson.arbor.api.ExplosionEvent;
+import dev.danielstephenson.arbor.api.PistonMoveEvent;
 import dev.danielstephenson.arbor.api.ItemHandle;
 import dev.danielstephenson.arbor.api.ItemView;
 import dev.danielstephenson.arbor.api.Location;
@@ -277,6 +279,37 @@ public final class VirtualBlocksTest {
         Cancel stalebrk = new Cancel(player(null, false), new BlockPos(20, 64, 20));
         VirtualBlocksTest.<CancellableBlockEvent>listener("onBeforeBlockBreak").accept(stalebrk);
         check(!stalebrk.cancelled && !vault.isAt(low), "stale record at break: vanilla goes ahead, record dropped");
+
+        // explosions and pistons cannot launder a virtual block into its stand-in
+        vault.place(low, null, false);
+        List<BlockPos> blast = new ArrayList<>(List.of(new BlockPos(20, 64, 20), new BlockPos(21, 64, 20)));
+        ExplosionEvent boom = (ExplosionEvent) Proxy.newProxyInstance(ExplosionEvent.class.getClassLoader(), new Class<?>[] {ExplosionEvent.class},
+                (px, mm, a) -> switch (mm.getName()) {
+                    case "blocks" -> blast;
+                    case "dimension" -> "minecraft:overworld";
+                    default -> throw new UnsupportedOperationException(mm.getName());
+                });
+        VirtualBlocksTest.<ExplosionEvent>listener("onBeforeExplosion").accept(boom);
+        check(blast.equals(List.of(new BlockPos(21, 64, 20))), "an explosion keeps the virtual block off its list, plain blocks stay on it: " + blast);
+        boolean[] cancelled = {false};
+        PistonMoveEvent push = (PistonMoveEvent) Proxy.newProxyInstance(PistonMoveEvent.class.getClassLoader(), new Class<?>[] {PistonMoveEvent.class},
+                (px, mm, a) -> switch (mm.getName()) {
+                    case "moved" -> List.of(new BlockPos(20, 64, 20));
+                    case "destroyed" -> List.<BlockPos>of();
+                    case "dimension" -> "minecraft:overworld";
+                    case "cancel" -> {
+                        cancelled[0] = true;
+                        yield null;
+                    }
+                    default -> throw new UnsupportedOperationException(mm.getName());
+                });
+        VirtualBlocksTest.<PistonMoveEvent>listener("onBeforePistonMove").accept(push);
+        check(cancelled[0], "a piston that would move a virtual block is cancelled");
+        cancelled[0] = false;
+        WORLD.put(key(low), "minecraft:dirt");   // a stale record protects nothing
+        VirtualBlocksTest.<PistonMoveEvent>listener("onBeforePistonMove").accept(push);
+        check(!cancelled[0] && !vault.isAt(low), "a stale record does not stop a piston");
+        vault.place(low, null, false);
 
         // persistence: flush on world save, a new VirtualBlocks on the same folder sees the records; a chunk that is not loaded is not judged
         vault.place(low, null, false);

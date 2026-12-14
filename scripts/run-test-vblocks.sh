@@ -9,7 +9,8 @@
 # 1. Placing from the mod's items with real use-item-on-block packets (stand-in state + record; a handler picks the
 #    spinner's facing from the yaw), use dispatch, breaking (mod item dropped, not the stand-in's; creative: none unless
 #    the spec says so), the records file on disk.
-# 2. Stale records: /setblock, a piston pushing a block: the record is dropped and the block left alone.
+# 2. Stale records: /setblock: the record is dropped and the block left alone. A piston does not move a virtual block and TNT does
+#    not destroy one (no laundering into the stand-in, no stand-in item).
 #    Also the world-API calls the mod uses (blockState, setBlockState onlyIfReplaceable, isContainer).
 # 3. kill -9 with unsaved blocks and a burst of placements: every records file still parses, records whose block was
 #    lost with the unsaved chunk are dropped, records of saved blocks are kept.
@@ -108,15 +109,27 @@ grep -q 'virtual block record vblock-demo:crate at minecraft:overworld 6, -60, 1
 c "setblock 6 -60 10 minecraft:diamond_block"; sleep 1
 ask "execute if block 6 -60 10 minecraft:diamond_block run say LEFT-ALONE" 'LEFT-ALONE' 10
 echo "proof: /setblock replaced a virtual block: the record was dropped on the next look, the new block left alone"
-# a piston pushes a crate: the old position is stale, the pushed block is a plain emerald block
+# a piston cannot push a virtual block (it would leave a plain stand-in that mines as vanilla)
 ask "vbtest place 11 -60 10" 'VB place true' 10
 c "setblock 10 -60 10 minecraft:piston[facing=east]"
 c "setblock 9 -60 10 minecraft:redstone_block"
 sleep 4
-ask "execute if block 12 -60 10 minecraft:emerald_block run say PUSHED" 'PUSHED' 10
-ask "vbtest at 11 -60 10" 'VB at none' 10
-ask "vbtest at 12 -60 10" 'VB at none' 10
-echo "proof: a piston pushed a crate: no record follows it (plain stand-in), none is left behind"
+ask "execute if block 11 -60 10 minecraft:emerald_block run say STAYED" 'STAYED' 10
+ask "execute if block 12 -60 10 minecraft:air run say NOT-PUSHED" 'NOT-PUSHED' 10
+ask "vbtest at 11 -60 10" 'VB at vblock-demo:crate' 10
+echo "proof: a piston did not move a crate: block and record stayed"
+# TNT: a plain block next to it is blasted away (the control), the crate and its record survive, no stand-in item drops
+c "kill @e[type=item]"
+c "setblock 22 -60 20 minecraft:emerald_block"
+ask "vbtest place 24 -60 20" 'VB place true' 10
+c "summon tnt 23.5 -60 20.5 {fuse:1}"
+sleep 4
+ask "execute if block 22 -60 20 minecraft:air run say CONTROL-BLASTED" 'CONTROL-BLASTED' 10
+ask "execute if block 24 -60 20 minecraft:emerald_block run say CRATE-SURVIVED" 'CRATE-SURVIVED' 10
+ask "vbtest at 24 -60 20" 'VB at vblock-demo:crate' 10
+c "execute if entity @e[type=item,nbt={Item:{id:\"minecraft:emerald_block\"}},x=20,y=-62,z=17,dx=10,dy=6,dz=8] run say VB-STANDIN-DROP"; sleep 2
+echo "proof: TNT blasted a plain emerald block next to a crate; the crate and its record survived"
+if grep -q 'VB-STANDIN-DROP$' "$LOG"; then echo "a virtual block was blasted into its stand-in item" >&2; exit 1; fi
 # world API used by the mod
 ask "vbtest set 20 -60 20" 'VB set true' 10
 ask "vbtest state 20 -60 20" 'VB state minecraft:chest' 10
@@ -156,8 +169,8 @@ sleep 8   # the sweep judges every record within a few seconds
 for i in 0 1 2 3; do ask "vbtest at $((40 + i)) -60 30" 'VB at none' 10; done
 LEFT=$(ask "vbtest count" 'VB count' 10; since 0 | grep -o 'VB count [0-9]*' | tail -1 | grep -o '[0-9]*$')
 echo "records after the restart: $LEFT"
-[ "$LEFT" = 8 ] || { echo "expected exactly the 8 saved crates, got $LEFT" >&2; exit 1; }
-echo "proof: records of blocks lost with the unsaved chunks (4 + the burst) were dropped, none points at a missing block; exactly the 8 saved crates remain"
+[ "$LEFT" = "$SAVED" ] || { echo "expected exactly the $SAVED saved records, got $LEFT" >&2; exit 1; }
+echo "proof: records of blocks lost with the unsaved chunks (4 + the burst) were dropped, none points at a missing block; exactly the records saved before the kill remain"
 c "save-all flush"; wait_for 'Saved the game' 60
 sleep 2
 stop_server

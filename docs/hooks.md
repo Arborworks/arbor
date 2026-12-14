@@ -377,8 +377,14 @@ block state, so every saved byte is a valid vanilla value (design section 5).
 - **Stale records.** Compared on every use, break and query, and by a sweep over the loaded chunks (64 records every 10 ticks, so a
   large factory is covered within seconds). A record is stale when the block id differs or a recorded property differs, except those
   the spec lists with `ignoring(...)` (a button's `powered`). A block in a chunk that is not loaded (`blockState` is empty) is not
-  judged and the record stays. Stale means dropped and the block left alone: a piston that pushed a virtual block leaves a plain stand-in
-  at the new position and nothing at the old one.
+  judged and the record stays. Stale means dropped and the block left alone (a `/setblock`, a block removed by another mod).
+- **Blast-proof and immovable.** A piston that pushed a virtual block would leave a plain stand-in that mines as vanilla, and an
+  explosion makes the game drop the stand-in's own item: either launders the block into its stand-in (a dupe whenever the stand-in
+  is worth more than the mod's recipe). So `before_explosion` removes every live virtual block from the blocks the explosion destroys
+  (`ExplosionEvent.blocks()` edited in place) and `before_piston_move` is cancelled when `moved()` or `destroyed()` holds one (immovable
+  like a block entity). A stale record protects nothing; chunks that are not loaded are not judged. Other vanilla ways to destroy a
+  stand-in (water washing a button away, a command) still leave a plain stand-in; a mod whose stand-in is worth more than its
+  recipe should not rely on that.
 - **Identity records.** `arbor-data/<mod>/blocks/<dimension>/r.<rx>.<rz>.json`, one file per 512 x 512 block region, beside the world
   and never in it (the dimension id with `:` replaced by `_`). Format 1:
 

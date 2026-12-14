@@ -4,6 +4,8 @@ import dev.danielstephenson.arbor.api.BlockInteractEvent;
 import dev.danielstephenson.arbor.api.BlockPos;
 import dev.danielstephenson.arbor.api.CancellableBlockEvent;
 import dev.danielstephenson.arbor.api.Events;
+import dev.danielstephenson.arbor.api.ExplosionEvent;
+import dev.danielstephenson.arbor.api.PistonMoveEvent;
 import dev.danielstephenson.arbor.api.ItemHandle;
 import dev.danielstephenson.arbor.api.Location;
 import dev.danielstephenson.arbor.api.ModLogger;
@@ -140,6 +142,8 @@ final class VirtualBlocks {
         events.onBeforeBlockPlace(this::onBeforePlace);
         events.onBeforeBlockBreak(this::onBeforeBreak);
         events.onBeforeBlockInteract(this::onBeforeInteract);
+        events.onBeforeExplosion(this::onBeforeExplosion);
+        events.onBeforePistonMove(this::onBeforePiston);
         events.onTick(s -> onTick());
         events.onWorldSaved(w -> flush());
         events.onServerStopping(s -> flush());
@@ -339,6 +343,39 @@ final class VirtualBlocks {
             @Override public void cancel() { ev.cancel(); }
             @Override public boolean isCancelled() { return ev.isCancelled(); }
         });
+    }
+
+    /** A record of a defined block that the world still backs (a stale one is dropped by the look and protects nothing). */
+    private boolean live(String dimension, BlockPos p) {
+        VirtualBlockRecord r = store.get(dimension, p.x(), p.y(), p.z());
+        return r != null && defs.containsKey(r.id()) && judge(r) != Judge.STALE;
+    }
+
+    /**
+     * Virtual blocks are blast-proof: an explosion that would destroy the stand-in makes the game drop the stand-in's own
+     * item, which would turn a virtual block into a plain, vanilla one (a dupe whenever the stand-in is worth more than the
+     * mod's recipe). They are taken off the list of blocks the explosion destroys.
+     */
+    private void onBeforeExplosion(ExplosionEvent ev) {
+        ensureLoaded();
+        ev.blocks().removeIf(p -> live(ev.dimension(), p));
+    }
+
+    /** For the same reason virtual blocks are immovable (like block entities): a piston that would push, pull or crush one does not move. */
+    private void onBeforePiston(PistonMoveEvent ev) {
+        ensureLoaded();
+        for (BlockPos p : ev.moved()) {
+            if (live(ev.dimension(), p)) {
+                ev.cancel();
+                return;
+            }
+        }
+        for (BlockPos p : ev.destroyed()) {
+            if (live(ev.dimension(), p)) {
+                ev.cancel();
+                return;
+            }
+        }
     }
 
     private void putRecord(VirtualBlockRecord r) {

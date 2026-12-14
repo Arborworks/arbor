@@ -23,7 +23,7 @@
   Also `place`, `adopt`, `remove`, `isAt`, `recordAt`, `Content.virtualBlockAt` and `virtualBlockRecords`. Names are kept apart from the
   experimental registered `BlockSpec`/`BlockHandle`. Default methods throw "needs Arbor 0.8.0 or later". No new game names (docs/hooks.md,
   "Virtual blocks"). Proof: `scripts/run-test-vblocks.sh` (kill -9, world copies, mod removal on scratch worlds) and `VirtualBlocksTest`.
-  Showcases: the `conveyors` and `economy` mods.
+  Virtual blocks are blast-proof and immovable (`before_explosion` / `before_piston_move`), so they cannot be laundered into their stand-in. Showcases: the `conveyors` and `economy` mods.
 - **Conveyor API (virtual blocks, item entities, containers):** new default methods, each throwing "needs Arbor 0.8.0 or later" on an older Arbor.
   `Server.isLoaded(Location)`, `blockState(Location)` / `setBlockState(Location, String, boolean onlyIfReplaceable)` (vanilla state strings,
   never loads a chunk), `entitiesInBox(dimension, ...)`, `isContainer`, `takeItem(container, face, count, dropAt)` and `insertItem(entity,
