@@ -224,6 +224,12 @@ The Mods screen lists them next to the example mod:
 ![The kdr top list floating in the world as a hologram: the title K/D leaderboard and five ranked lines on a dark panel, seen from a player standing four blocks away](docs/media/gallery-hologram-leaderboard.png)
 *kdr: `/kdrholo set` floats the top list where an operator stands. It is a hologram, made of packets only (`Server.holograms()`): the world save holds nothing of it.*
 
+### Gallery: virtual blocks
+
+![The bank screen opened by right-clicking the Coin Vault, a virtual block (a gold block plus an Arbor identity record), in front of the player](docs/media/gallery-virtual-block-vault.png)
+
+*economy: right-clicking the Coin Vault opens the bank screen. The block is a plain gold block in the world; Arbor keeps its identity record beside the world (`scripts/run-test-vblocks.sh` proves removal, kill -9 and world copies). Taken with `scripts/client-steps-vault.sh` from the economy repository.*
+
 ### Gallery: more mods and the client UI
 
 The Mods screen, now with the client mods (the minimap and the example mod) and the five server mods of this test server. The HUD shows the minimap with its coordinate panel in the top-left corner, the economy mod's balance sidebar on the right and the example mod's labels in the other corners:
