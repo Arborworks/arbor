@@ -134,6 +134,23 @@
   title-screen draw hooks. On by default; the Mods screen has a "Tree theme: On/Off" button (applies at once,
   `theme=false` in `config/arbor.properties`) that restores the vanilla look completely. See docs/theme.md.
   `scripts/run-test-client.sh` gets `ARBOR_TITLE_ONLY=1` (no server, title-screen screenshot) and `ARBOR_THEME=off`.
+- **More client events, world drawing and mouse polling.** `ClientEvents.onChatReceived`, `onScreenOpened`,
+  `onScreenClosed`, `onDimensionChanged`, `onPlayerListJoin`, `onPlayerListLeave` (new hooks on the chat component, `Gui.setScreen`,
+  the respawn and player-info handlers). `ClientEvents.onWorldDraw(WorldCanvas)`: block and box outlines, filled boxes,
+  lines and camera-facing labels in the 3D world, drawn through the game's gizmos (depth-tested, optional see-through),
+  immediate-mode, 512 shapes a frame per mod (a canvas kept past its callback draws nothing), off when a server sets the feature policy `worlddraw=off`.
+  `Client.isMouseDown(button)` (left, right, middle). Default methods throw "needs Arbor 0.8.0 or later". Proof: transform
+  checks of the new hooks and reflected members against the 26.3 client jar, `WorldShapesChecks`; no in-game run yet.
+  See docs/hooks.md.
+- **Sounds, particles and name tags a vanilla client shows (L3).** `Player.playSound(id, volume, pitch)`,
+  `Player.playSound(Location, ...)`, `Player.spawnParticle(Location, id, count, spread, speed)` and the same two on
+  `Server` (nearby players: 16 blocks for sounds, 32 for particles; sound volume is capped at 10; name tags of offline players are kept and sent on join). Vanilla ids such as
+  `minecraft:block.note_block.pling`; an unknown id fails with an `IllegalArgumentException`. Only particles without extra
+  data (flame, heart, smoke...) are supported. `Server.nameTags()` sets a prefix, suffix and colour on a player (tab and
+  above the head), sent as packets only: nothing is written to the world's scoreboard data, so a world loads the same
+  without Arbor. Default methods throw "needs Arbor 0.8.0 or later" on an older Arbor. No new hook points.
+  Proof: `scripts/run-test-server.sh` (join bot decodes the sound, particle and team packets and the saved scoreboard is
+  checked for any `arbor_` team).
 - **Chat formatting, mounting and breeding events (A10, A11).** `Events.onChatFormat` (replace how a message is shown, e.g. a
   nation tag or colour; the signed message and its signature are kept, only the unsigned content changes, so vanilla clients
   are not kicked and see the "modified" marker), `onBeforeMount` (cancellable; ordinary `startRiding`, not `/ride` or chunk

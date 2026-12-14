@@ -336,6 +336,7 @@ final class EventBus implements ArborBridge.Sink {
     private final java.util.Map<Object, String> playerNames = new java.util.HashMap<>();
     private final java.util.Map<String, CanvasBudget> worldBudgets = new java.util.HashMap<>();
     private volatile String lastDimension;
+    private boolean worldDrawFailed;
 
     /** Runs every listener of {@code event} with {@code value}; one that throws is reported and skipped. */
     private void fanOut(String event, Object value) {
@@ -413,24 +414,35 @@ final class EventBus implements ArborBridge.Sink {
                 || network.serverPolicy(dev.danielstephenson.arbor.api.WorldCanvas.POLICY_KEY).filter("off"::equals).isPresent()) {
             return;
         }
-        AutoCloseable frame = GameAccess.unchecked("LevelRenderer.collectPerFrameRenderThreadGizmos",
-                () -> (AutoCloseable) Reflect.call(levelRenderer, "collectPerFrameRenderThreadGizmos"));
+        AutoCloseable frame = null;
         try {
+            frame = GameAccess.unchecked("LevelRenderer.collectPerFrameRenderThreadGizmos",
+                    () -> (AutoCloseable) Reflect.call(levelRenderer, "collectPerFrameRenderThreadGizmos"));
             for (Listener l : ls) {
                 CanvasBudget budget = worldBudgets.computeIfAbsent(l.modId(), id -> new CanvasBudget(
                         dev.danielstephenson.arbor.api.WorldCanvas.MAX_SHAPES, "world drawing of " + id, System.err::println));
                 budget.newFrame();
+                GameWorldCanvas canvas = new GameWorldCanvas(gameClient, budget);
                 try {
-                    l.callback().accept(new GameWorldCanvas(gameClient, budget));
+                    l.callback().accept(canvas);
                 } catch (Throwable t) {
                     ModFailures.report(l.modId(), HookPoint.WORLD_DRAW, t);
+                } finally {
+                    canvas.close();
                 }
             }
+        } catch (Throwable t) {
+            if (!worldDrawFailed) {
+                worldDrawFailed = true;
+                System.err.println("[arbor] world drawing failed (not repeated): " + t);
+            }
         } finally {
-            try {
-                frame.close();
-            } catch (Exception e) {
-                System.err.println("[arbor] closing the world gizmo collection failed: " + e);
+            if (frame != null) {
+                try {
+                    frame.close();
+                } catch (Throwable t) {
+                    System.err.println("[arbor] closing the world gizmo collection failed: " + t);
+                }
             }
         }
     }
