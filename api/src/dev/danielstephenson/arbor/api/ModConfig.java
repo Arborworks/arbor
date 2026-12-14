@@ -3,8 +3,8 @@ package dev.danielstephenson.arbor.api;
 import java.nio.file.Path;
 
 /**
- * The mod's config file, {@code config/<mod id>.properties} (java.util.Properties format), read once
- * at load. If the file does not exist, the loader writes it after {@code onLoad} with every key the
+ * The mod's config file, {@code config/<mod id>.properties} (java.util.Properties format), read at
+ * load and again on {@link #reload()}. If the file does not exist, the loader writes it after {@code onLoad} with every key the
  * mod asked for and its default. A value that does not parse is logged and the default is used.
  */
 public interface ModConfig {
@@ -16,4 +16,27 @@ public interface ModConfig {
 
     /** Where the file is (or will be written). */
     Path file();
+
+    /**
+     * Reads the file again, so {@code get}, {@code getInt} and {@code getBoolean} return the new values (a
+     * key removed from the file falls back to its default), then calls the callbacks of {@link #onReload}
+     * and the mod's {@link ArborMod#onConfigChanged}. Also what the operator command {@code /arbor reload <mod>}
+     * runs. Returns false, keeping the old values, if the file could not be read. A failing callback is logged
+     * like any other mod failure and does not stop the others.
+     *
+     * @since 0.8.0
+     */
+    default boolean reload() {
+        throw new UnsupportedOperationException("ModConfig.reload needs Arbor 0.8.0 or later");
+    }
+
+    /**
+     * Calls {@code callback} with this config after every successful {@link #reload}, so a mod can apply new
+     * values it had copied into fields.
+     *
+     * @since 0.8.0
+     */
+    default void onReload(java.util.function.Consumer<ModConfig> callback) {
+        throw new UnsupportedOperationException("ModConfig.onReload needs Arbor 0.8.0 or later");
+    }
 }

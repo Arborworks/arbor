@@ -350,6 +350,9 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   echo "kill ArborBot" >&3
   wait_for 'ArborBot died: .*(minecraft:generic_kill), killer none' 60
   sleep 1
+  echo 'execute if entity @e[type=minecraft:item,nbt={Item:{id:"minecraft:paper",count:2}}]' >&3
+  wait_for 'Test passed' 60
+  echo "proof: PlayerDeath.addDrop dropped 2 berry pies as an item entity at the death"
   cue respawn
   wait_for 'ArborBot respawned at minecraft:overworld' 60
   # PlayerDeath.killer: the damage source's causing entity is a player (here the bot itself)
@@ -385,7 +388,7 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   echo "arborgive ArborBot 3 minecraft:diamond" >&3
   wait_for 'gave ArborBot 3 minecraft:diamond' 60
   echo "arborhand ArborBot" >&3
-  wait_for 'hand of ArborBot: ItemView\[id=minecraft:diamond, count=3, arborId=Optional.empty\]' 60
+  wait_for 'hand of ArborBot: ItemView\[id=minecraft:diamond, count=3, arborId=Optional.empty, slot=-1\]' 60
   echo "arbortake ArborBot 2 minecraft:diamond" >&3
   wait_for 'took 2 of minecraft:diamond from ArborBot' 60
   echo "arbortake ArborBot 5 minecraft:diamond" >&3
@@ -397,7 +400,7 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   echo 'give ArborBot minecraft:stick[custom_data={arbor_id:"demo:wand"}] 1' >&3
   sleep 1
   echo "arborhand ArborBot" >&3
-  wait_for 'hand of ArborBot: ItemView\[id=minecraft:stick, count=1, arborId=Optional\[demo:wand\]\]' 60
+  wait_for 'hand of ArborBot: ItemView\[id=minecraft:stick, count=1, arborId=Optional\[demo:wand\], slot=-1\]' 60
   cue use
   wait_for 'ArborBot uses minecraft:stick x1 (MAIN_HAND), arbor id demo:wand' 60
   # Arbor-id items: take/count by arbor_id never touch plain stand-ins; shrinkHeld; offline name lookup
@@ -424,6 +427,49 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   wait_for 'shrank held by 3' 60
   echo "arborhand ArborBot" >&3
   wait_for 'hand of ArborBot: ItemView\[id=minecraft:stone, count=1, ' 60
+  # Player.inventory / shrinkSlot / dropItem, ItemHandle.matches
+  echo "clear ArborBot" >&3
+  echo 'give ArborBot minecraft:gold_nugget[custom_data={arbor_id:"demo:coin"}] 3' >&3
+  echo "pie ArborBot" >&3
+  echo "give ArborBot minecraft:stone 5" >&3
+  sleep 1
+  echo "arborinv ArborBot" >&3
+  wait_for 'inventory done: 3 stack(s)' 60
+  expect 'inventory slot [0-9]*: minecraft:gold_nugget x3 arbor demo:coin pie false' "$LOG" "inventory: the virtual coin stack with its arbor id"
+  expect 'inventory slot [0-9]*: minecraft:paper x1 arbor hello-arbor:pie pie true' "$LOG" "inventory: ItemHandle.matches true for the pie"
+  SLOT=$(grep -o 'inventory slot [0-9]*: minecraft:stone x5' "$LOG" | tail -1 | sed 's/inventory slot \([0-9]*\):.*/\1/')
+  echo "arborshrinkslot ArborBot $SLOT 2" >&3
+  wait_for 'shrank slot by 2' 60
+  echo "arborshrinkslot ArborBot $SLOT 99" >&3
+  wait_for 'shrank slot by 3' 60
+  echo "arborshrinkslot ArborBot $SLOT 1" >&3
+  wait_for 'shrank slot by 0' 60
+  echo "arborshrinkslot ArborBot 40 1" >&3
+  wait_for 'shrinkSlot refused: slot must be 0-35: 40' 60
+  echo "proof: shrinkSlot removed 2 then the last 3 from one slot, 0 from an empty one, refused slot 40"
+  echo "kill @e[type=minecraft:item]" >&3
+  echo "arbordrop ArborBot 70" >&3
+  wait_for 'dropped pies at ArborBot' 60
+  PASSED=$(grep -c 'Test passed' "$LOG" || true)
+  echo 'execute if entity @e[type=minecraft:item,nbt={Item:{id:"minecraft:paper",count:64}}]' >&3
+  echo 'execute if entity @e[type=minecraft:item,nbt={Item:{id:"minecraft:paper",count:6}}]' >&3
+  for _ in $(seq 1 60); do [ "$(grep -c 'Test passed' "$LOG" || true)" -ge $((PASSED + 2)) ] && break; sleep 1; done
+  [ "$(grep -c 'Test passed' "$LOG" || true)" -ge $((PASSED + 2)) ] || { echo "dropItem did not make a 64 and a 6 stack" >&2; exit 1; }
+  echo "proof: Player.dropItem dropped 70 pies as item entities of 64 and 6"
+  echo "clear ArborBot" >&3
+  echo "kill @e[type=minecraft:item]" >&3
+  # ModConfig.reload and /arbor reload
+  echo "arborconfig" >&3
+  wait_for 'config now: report-every-seconds=30' 60
+  sed -i 's/^report-every-seconds=30/report-every-seconds=45/' "$DIR/config/hello-arbor.properties"
+  echo "arbor reload hello-arbor" >&3
+  wait_for 'config reloaded: report-every-seconds=45 greeting=Hi there' 60
+  wait_for 'reloaded config/hello-arbor.properties for hello-arbor' 60
+  echo "arborconfig" >&3
+  wait_for 'config now: report-every-seconds=45' 60
+  echo "arbor reload no-such-mod" >&3
+  wait_for "Unknown mod 'no-such-mod', expected one of" 60
+  echo "proof: /arbor reload re-read the config file, onReload fired, getInt returns the new value"
   echo "arborknown arborbot" >&3
   wait_for 'known player arborbot: Optional\[[0-9a-f-]*\]' 60
   echo "arborknown OLDTIMER" >&3
