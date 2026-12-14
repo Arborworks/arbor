@@ -79,7 +79,11 @@ function Get-BackupSet([string]$appDir) {
     $set = Join-Path $root (Get-Date -Format 'yyyyMMdd-HHmmss-fff')
     New-Item -ItemType Directory -Force -Path $set | Out-Null
     $script:BackupSet = $set
-    $old = @(Get-ChildItem -LiteralPath $root -Directory | Sort-Object Name -Descending | Select-Object -Skip $KeepBackupSets)
+    # The newest set that holds the launcher's installation list is never rotated away, however many mod-only sets
+    # came after it, so -RestoreBackup always has a list to go back to.
+    $sets = @(Get-ChildItem -LiteralPath $root -Directory | Sort-Object Name -Descending)
+    $profilesSet = $sets | Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'launcher_profiles.json') } | Select-Object -First 1
+    $old = @($sets | Select-Object -Skip $KeepBackupSets | Where-Object { -not $profilesSet -or $_.FullName -ne $profilesSet.FullName })
     foreach ($d in $old) { Remove-Item -LiteralPath $d.FullName -Recurse -Force -ErrorAction SilentlyContinue }
     return $set
 }
@@ -145,9 +149,18 @@ function Restore-Profiles([string]$appDir, [string]$path) {
             Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'launcher_profiles.json') } | Select-Object -First 1
     }
     if (-not $set) { Say "There is no backup of the launcher's installation list in $root." 'Warning'; return $false }
-    if (Test-Path -LiteralPath $path) { Copy-Item -LiteralPath $path -Destination "$path.before-restore" -Force }
-    Copy-Item -LiteralPath (Join-Path $set.FullName 'launcher_profiles.json') -Destination $path -Force
-    Say "Restored the launcher's installation list from $($set.Name). The list as it was a moment ago is saved as $path.before-restore."
+    $source = Join-Path $set.FullName 'launcher_profiles.json'
+    try { $null = [IO.File]::ReadAllText($source, $Utf8) | ConvertFrom-Json }
+    catch { Say "The backup in $($set.Name) does not parse as JSON, so nothing was changed." 'Warning'; return $false }
+    # The current list is copied aside first; an earlier .before-restore is never overwritten.
+    $aside = "$path.before-restore"
+    if (Test-Path -LiteralPath $aside) { $aside = "$path.before-restore-" + (Get-Date -Format 'yyyyMMdd-HHmmss') }
+    if (Test-Path -LiteralPath $path) { Copy-Item -LiteralPath $path -Destination $aside -Force }
+    # Through a temp file and one rename, so a crash never leaves the launcher's file half-written.
+    $tmp = "$path.arbor-tmp"
+    Copy-Item -LiteralPath $source -Destination $tmp -Force
+    Move-Item -LiteralPath $tmp -Destination $path -Force
+    Say "Restored the launcher's installation list from $($set.Name). The list as it was a moment ago is saved as $aside."
     return $true
 }
 
@@ -533,7 +546,8 @@ try {
         $links = @()
         if ($rec -and $rec.shortcuts) { $links = @($rec.shortcuts) }
         else { foreach ($d in $ShortcutDirs) { if ($d) { $links += (Join-Path $d 'Arbor.lnk') } } }
-        foreach ($l in $links) { Remove-Item -LiteralPath $l -ErrorAction SilentlyContinue }
+        # Only shortcuts: a hand-edited or damaged record can never make the uninstall delete anything else.
+        foreach ($l in $links) { if ("$l" -like '*.lnk') { Remove-Item -LiteralPath $l -ErrorAction SilentlyContinue } }
         Say "Arbor's launcher installation and shortcuts are removed. Your Arbor folder ($InstallTo, with its worlds and mod data) is kept; delete it yourself if you no longer want it."
     } elseif ($RestoreBackup) {
         if (Test-LauncherRunning) { Say 'Close the Minecraft Launcher first, then run the restore again.' 'Warning'; exit 3 }
