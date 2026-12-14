@@ -105,6 +105,36 @@ public interface Events {
     default void onBeforeEntityInteract(Consumer<EntityInteractEvent> listener) {}
 
     /**
+     * A player's chat message is about to be shown to everyone: a mod may change the displayed text (a nation tag,
+     * colours) without touching the signed original (see {@link ChatFormatEvent} for what clients see). Needs Arbor
+     * 0.8.0 or later.
+     */
+    default void onChatFormat(Consumer<ChatFormatEvent> listener) {
+        throw new UnsupportedOperationException("onChatFormat needs Arbor 0.8.0 or later");
+    }
+
+    /**
+     * An entity is about to ride another (see {@link EntityMountEvent}); {@code event.cancel()} refuses. Needs Arbor
+     * 0.8.0 or later.
+     */
+    default void onBeforeMount(Consumer<EntityMountEvent> listener) {
+        throw new UnsupportedOperationException("onBeforeMount needs Arbor 0.8.0 or later");
+    }
+
+    /**
+     * Two animals are about to breed (see {@link EntityBreedEvent}); {@code event.cancel()} stops the baby. Needs
+     * Arbor 0.8.0 or later.
+     */
+    default void onBeforeEntityBreed(Consumer<EntityBreedEvent> listener) {
+        throw new UnsupportedOperationException("onBeforeEntityBreed needs Arbor 0.8.0 or later");
+    }
+
+    /** Two animals have bred; the baby exists (see {@link EntityBreed}). Observe only. Needs Arbor 0.8.0 or later. */
+    default void onEntityBreed(Consumer<EntityBreed> listener) {
+        throw new UnsupportedOperationException("onEntityBreed needs Arbor 0.8.0 or later");
+    }
+
+    /**
      * An explosion is about to destroy blocks (see {@link ExplosionEvent}): cancel it, or remove blocks from
      * {@code event.blocks()}. Needs Arbor 0.6.0 or later.
      */

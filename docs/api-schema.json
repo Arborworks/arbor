@@ -8,16 +8,20 @@
     {"register": "onBeforeBlockPlace", "payload": "CancellableBlockEvent", "cancellable": true, "default": false},
     {"register": "onBeforeChat", "payload": "CancellableChat", "cancellable": true, "default": false},
     {"register": "onBeforeContainerOpen", "payload": "ContainerOpenEvent", "cancellable": true, "default": false},
+    {"register": "onBeforeEntityBreed", "payload": "EntityBreedEvent", "cancellable": true, "default": true},
     {"register": "onBeforeEntityDamage", "payload": "DamageEvent", "cancellable": true, "default": false},
     {"register": "onBeforeEntityInteract", "payload": "EntityInteractEvent", "cancellable": true, "default": true},
     {"register": "onBeforeExplosion", "payload": "ExplosionEvent", "cancellable": true, "default": true},
     {"register": "onBeforeFireSpread", "payload": "FireSpreadEvent", "cancellable": true, "default": true},
     {"register": "onBeforeItemUse", "payload": "ItemUseEvent", "cancellable": true, "default": false},
+    {"register": "onBeforeMount", "payload": "EntityMountEvent", "cancellable": true, "default": true},
     {"register": "onBeforePistonMove", "payload": "PistonMoveEvent", "cancellable": true, "default": true},
     {"register": "onBlockBreak", "payload": "BlockEvent", "cancellable": false, "default": false},
     {"register": "onBlockUse", "payload": "BlockEvent", "cancellable": false, "default": false},
     {"register": "onChat", "payload": "ChatMessage", "cancellable": false, "default": false},
+    {"register": "onChatFormat", "payload": "ChatFormatEvent", "cancellable": false, "default": true},
     {"register": "onContainerOpen", "payload": "ContainerOpen", "cancellable": false, "default": false},
+    {"register": "onEntityBreed", "payload": "EntityBreed", "cancellable": false, "default": true},
     {"register": "onEntityDeath", "payload": "EntityDeath", "cancellable": false, "default": false},
     {"register": "onEntityInteract", "payload": "EntityInteract", "cancellable": false, "default": false},
     {"register": "onPlayerDeath", "payload": "PlayerDeath", "cancellable": false, "default": false},
@@ -105,6 +109,12 @@
     ]},
     {"name": "CancellableBlockEvent", "kind": "interface", "extends": ["BlockEvent", "Cancellable"]},
     {"name": "CancellableChat", "kind": "interface", "extends": ["ChatMessage", "Cancellable"]},
+    {"name": "ChatFormatEvent", "kind": "interface", "methods": [
+      {"name": "content", "params": [], "returns": "Text", "default": false, "static": false},
+      {"name": "original", "params": [], "returns": "String", "default": false, "static": false},
+      {"name": "player", "params": [], "returns": "Player", "default": false, "static": false},
+      {"name": "setContent", "params": [{"name": "content", "type": "Text"}], "returns": "void", "default": false, "static": false}
+    ]},
     {"name": "ChatMessage", "kind": "interface", "methods": [
       {"name": "player", "params": [], "returns": "Player", "default": false, "static": false},
       {"name": "text", "params": [], "returns": "String", "default": false, "static": false}
@@ -232,6 +242,15 @@
       {"name": "set", "params": [{"name": "key", "type": "String"}, {"name": "value", "type": "String"}], "returns": "void", "default": false, "static": false},
       {"name": "setAll", "params": [{"name": "changes", "type": "Map<String, String>"}], "returns": "void", "default": true, "static": false}
     ]},
+    {"name": "EntityBreed", "kind": "record", "components": [{"name": "parent", "type": "EntityHandle"}, {"name": "partner", "type": "EntityHandle"}, {"name": "child", "type": "EntityHandle"}], "methods": [
+      {"name": "equals", "params": [{"name": "o", "type": "Object"}], "returns": "boolean", "default": false, "static": false},
+      {"name": "hashCode", "params": [], "returns": "int", "default": false, "static": false},
+      {"name": "toString", "params": [], "returns": "String", "default": false, "static": false}
+    ]},
+    {"name": "EntityBreedEvent", "kind": "interface", "extends": ["Cancellable"], "methods": [
+      {"name": "parent", "params": [], "returns": "EntityHandle", "default": false, "static": false},
+      {"name": "partner", "params": [], "returns": "EntityHandle", "default": false, "static": false}
+    ]},
     {"name": "EntityDeath", "kind": "record", "components": [{"name": "entity", "type": "EntityRef"}, {"name": "killer", "type": "Optional<Player>"}, {"name": "damageType", "type": "String"}], "methods": [
       {"name": "equals", "params": [{"name": "o", "type": "Object"}], "returns": "boolean", "default": false, "static": false},
       {"name": "hashCode", "params": [], "returns": "int", "default": false, "static": false},
@@ -239,23 +258,30 @@
     ]},
     {"name": "EntityHandle", "kind": "interface", "extends": ["EntityRef"], "methods": [
       {"name": "addTag", "params": [{"name": "tag", "type": "String"}], "returns": "boolean", "default": false, "static": false},
+      {"name": "ageTicks", "params": [], "returns": "int", "default": true, "static": false},
       {"name": "aiEnabled", "params": [], "returns": "boolean", "default": false, "static": false},
       {"name": "alive", "params": [], "returns": "boolean", "default": false, "static": false},
       {"name": "clearCustomName", "params": [], "returns": "void", "default": false, "static": false},
       {"name": "customName", "params": [], "returns": "Optional<String>", "default": false, "static": false},
       {"name": "customNameVisible", "params": [], "returns": "boolean", "default": false, "static": false},
+      {"name": "extendItemLifetime", "params": [], "returns": "boolean", "default": true, "static": false},
       {"name": "hasTag", "params": [{"name": "tag", "type": "String"}], "returns": "boolean", "default": true, "static": false},
       {"name": "invulnerable", "params": [], "returns": "boolean", "default": false, "static": false},
+      {"name": "itemStack", "params": [], "returns": "Optional<ItemView>", "default": true, "static": false},
       {"name": "location", "params": [], "returns": "Location", "default": false, "static": false},
+      {"name": "onGround", "params": [], "returns": "boolean", "default": true, "static": false},
       {"name": "persistent", "params": [], "returns": "boolean", "default": false, "static": false},
+      {"name": "remove", "params": [], "returns": "void", "default": true, "static": false},
       {"name": "removeTag", "params": [{"name": "tag", "type": "String"}], "returns": "boolean", "default": false, "static": false},
       {"name": "setAiEnabled", "params": [{"name": "enabled", "type": "boolean"}], "returns": "boolean", "default": false, "static": false},
       {"name": "setCustomName", "params": [{"name": "name", "type": "String"}], "returns": "void", "default": false, "static": false},
       {"name": "setCustomNameVisible", "params": [{"name": "visible", "type": "boolean"}], "returns": "void", "default": false, "static": false},
       {"name": "setInvulnerable", "params": [{"name": "invulnerable", "type": "boolean"}], "returns": "void", "default": false, "static": false},
       {"name": "setPersistent", "params": [{"name": "persistent", "type": "boolean"}], "returns": "boolean", "default": false, "static": false},
+      {"name": "setVelocity", "params": [{"name": "velocity", "type": "Vec3"}], "returns": "void", "default": true, "static": false},
       {"name": "tags", "params": [], "returns": "Set<String>", "default": false, "static": false},
-      {"name": "teleport", "params": [{"name": "to", "type": "Location"}], "returns": "boolean", "default": false, "static": false}
+      {"name": "teleport", "params": [{"name": "to", "type": "Location"}], "returns": "boolean", "default": false, "static": false},
+      {"name": "velocity", "params": [], "returns": "Vec3", "default": true, "static": false}
     ]},
     {"name": "EntityInteract", "kind": "record", "components": [{"name": "player", "type": "Player"}, {"name": "entity", "type": "EntityRef"}], "methods": [
       {"name": "equals", "params": [{"name": "o", "type": "Object"}], "returns": "boolean", "default": false, "static": false},
@@ -267,6 +293,11 @@
       {"name": "item", "params": [], "returns": "ItemView", "default": false, "static": false},
       {"name": "player", "params": [], "returns": "Player", "default": false, "static": false},
       {"name": "target", "params": [], "returns": "EntityHandle", "default": false, "static": false}
+    ]},
+    {"name": "EntityMountEvent", "kind": "interface", "extends": ["Cancellable"], "methods": [
+      {"name": "player", "params": [], "returns": "Optional<Player>", "default": true, "static": false},
+      {"name": "rider", "params": [], "returns": "EntityHandle", "default": false, "static": false},
+      {"name": "vehicle", "params": [], "returns": "EntityHandle", "default": false, "static": false}
     ]},
     {"name": "EntityRef", "kind": "interface", "methods": [
       {"name": "handle", "params": [], "returns": "Object", "default": false, "static": false},
@@ -282,17 +313,21 @@
       {"name": "onBeforeBlockPlace", "params": [{"name": "listener", "type": "Consumer<CancellableBlockEvent>"}], "returns": "void", "default": false, "static": false},
       {"name": "onBeforeChat", "params": [{"name": "listener", "type": "Consumer<CancellableChat>"}], "returns": "void", "default": false, "static": false},
       {"name": "onBeforeContainerOpen", "params": [{"name": "listener", "type": "Consumer<ContainerOpenEvent>"}], "returns": "void", "default": false, "static": false},
+      {"name": "onBeforeEntityBreed", "params": [{"name": "listener", "type": "Consumer<EntityBreedEvent>"}], "returns": "void", "default": true, "static": false},
       {"name": "onBeforeEntityDamage", "params": [{"name": "listener", "type": "Consumer<DamageEvent>"}], "returns": "void", "default": false, "static": false},
       {"name": "onBeforeEntityInteract", "params": [{"name": "listener", "type": "Consumer<EntityInteractEvent>"}], "returns": "void", "default": true, "static": false},
       {"name": "onBeforeExplosion", "params": [{"name": "listener", "type": "Consumer<ExplosionEvent>"}], "returns": "void", "default": true, "static": false},
       {"name": "onBeforeFireSpread", "params": [{"name": "listener", "type": "Consumer<FireSpreadEvent>"}], "returns": "void", "default": true, "static": false},
       {"name": "onBeforeItemUse", "params": [{"name": "listener", "type": "Consumer<ItemUseEvent>"}], "returns": "void", "default": false, "static": false},
+      {"name": "onBeforeMount", "params": [{"name": "listener", "type": "Consumer<EntityMountEvent>"}], "returns": "void", "default": true, "static": false},
       {"name": "onBeforePistonMove", "params": [{"name": "listener", "type": "Consumer<PistonMoveEvent>"}], "returns": "void", "default": true, "static": false},
       {"name": "onBlockBreak", "params": [{"name": "listener", "type": "Consumer<BlockEvent>"}], "returns": "void", "default": false, "static": false},
       {"name": "onBlockUse", "params": [{"name": "listener", "type": "Consumer<BlockEvent>"}], "returns": "void", "default": false, "static": false},
       {"name": "onChat", "params": [{"name": "listener", "type": "Consumer<ChatMessage>"}], "returns": "void", "default": false, "static": false},
+      {"name": "onChatFormat", "params": [{"name": "listener", "type": "Consumer<ChatFormatEvent>"}], "returns": "void", "default": true, "static": false},
       {"name": "onContainerOpen", "params": [{"name": "listener", "type": "Consumer<ContainerOpen>"}], "returns": "void", "default": false, "static": false},
       {"name": "onEnterArea", "params": [{"name": "name", "type": "String"}, {"name": "dimension", "type": "String"}, {"name": "box", "type": "Box"}, {"name": "listener", "type": "Consumer<Player>"}], "returns": "void", "default": true, "static": false},
+      {"name": "onEntityBreed", "params": [{"name": "listener", "type": "Consumer<EntityBreed>"}], "returns": "void", "default": true, "static": false},
       {"name": "onEntityDeath", "params": [{"name": "listener", "type": "Consumer<EntityDeath>"}], "returns": "void", "default": false, "static": false},
       {"name": "onEntityInteract", "params": [{"name": "listener", "type": "Consumer<EntityInteract>"}], "returns": "void", "default": false, "static": false},
       {"name": "onLeaveArea", "params": [{"name": "name", "type": "String"}, {"name": "dimension", "type": "String"}, {"name": "box", "type": "Box"}, {"name": "listener", "type": "Consumer<Player>"}], "returns": "void", "default": true, "static": false},
@@ -337,8 +372,10 @@
       {"name": "width", "params": [], "returns": "int", "default": false, "static": false}
     ]},
     {"name": "ItemHandle", "kind": "interface", "methods": [
+      {"name": "drop", "params": [{"name": "at", "type": "Location"}, {"name": "count", "type": "int"}], "returns": "Optional<EntityHandle>", "default": true, "static": false},
       {"name": "give", "params": [{"name": "player", "type": "Player"}, {"name": "count", "type": "int"}], "returns": "boolean", "default": false, "static": false},
       {"name": "id", "params": [], "returns": "String", "default": false, "static": false},
+      {"name": "matches", "params": [{"name": "stack", "type": "ItemView"}], "returns": "boolean", "default": true, "static": false},
       {"name": "spec", "params": [], "returns": "ItemSpec", "default": false, "static": false}
     ]},
     {"name": "ItemSpec", "kind": "record", "components": [{"name": "standIn", "type": "String"}, {"name": "name", "type": "String"}, {"name": "customName", "type": "String"}, {"name": "model", "type": "String"}, {"name": "lore", "type": "List<String>"}, {"name": "maxStack", "type": "int"}, {"name": "food", "type": "Food"}, {"name": "profileTexture", "type": "String"}], "methods": [
@@ -365,7 +402,7 @@
       {"name": "item", "params": [], "returns": "ItemView", "default": false, "static": false},
       {"name": "player", "params": [], "returns": "Player", "default": false, "static": false}
     ]},
-    {"name": "ItemView", "kind": "record", "components": [{"name": "id", "type": "String"}, {"name": "count", "type": "int"}, {"name": "arborId", "type": "Optional<String>"}], "methods": [
+    {"name": "ItemView", "kind": "record", "components": [{"name": "id", "type": "String"}, {"name": "count", "type": "int"}, {"name": "arborId", "type": "Optional<String>"}, {"name": "slot", "type": "int"}], "methods": [
       {"name": "equals", "params": [{"name": "o", "type": "Object"}], "returns": "boolean", "default": false, "static": false},
       {"name": "hashCode", "params": [], "returns": "int", "default": false, "static": false},
       {"name": "isEmpty", "params": [], "returns": "boolean", "default": false, "static": false},
@@ -408,7 +445,9 @@
       {"name": "file", "params": [], "returns": "Path", "default": false, "static": false},
       {"name": "get", "params": [{"name": "key", "type": "String"}, {"name": "defaultValue", "type": "String"}], "returns": "String", "default": false, "static": false},
       {"name": "getBoolean", "params": [{"name": "key", "type": "String"}, {"name": "defaultValue", "type": "boolean"}], "returns": "boolean", "default": false, "static": false},
-      {"name": "getInt", "params": [{"name": "key", "type": "String"}, {"name": "defaultValue", "type": "int"}], "returns": "int", "default": false, "static": false}
+      {"name": "getInt", "params": [{"name": "key", "type": "String"}, {"name": "defaultValue", "type": "int"}], "returns": "int", "default": false, "static": false},
+      {"name": "onReload", "params": [{"name": "callback", "type": "Consumer<ModConfig>"}], "returns": "void", "default": true, "static": false},
+      {"name": "reload", "params": [], "returns": "boolean", "default": true, "static": false}
     ]},
     {"name": "ModContext", "kind": "interface", "methods": [
       {"name": "arborVersion", "params": [], "returns": "String", "default": true, "static": false},
@@ -501,12 +540,15 @@
     {"name": "Player", "kind": "interface", "methods": [
       {"name": "awardRecipes", "params": [{"name": "recipeIds", "type": "String[]"}], "returns": "int", "default": true, "static": false},
       {"name": "countArbor", "params": [{"name": "arborId", "type": "String"}], "returns": "int", "default": false, "static": false},
+      {"name": "creative", "params": [], "returns": "boolean", "default": true, "static": false},
+      {"name": "dropItem", "params": [{"name": "item", "type": "ItemHandle"}, {"name": "count", "type": "int"}], "returns": "void", "default": true, "static": false},
       {"name": "give", "params": [{"name": "itemId", "type": "String"}, {"name": "count", "type": "int"}], "returns": "void", "default": false, "static": false},
       {"name": "handle", "params": [], "returns": "Object", "default": false, "static": false},
       {"name": "hasPermission", "params": [{"name": "node", "type": "String"}], "returns": "boolean", "default": true, "static": false},
       {"name": "hasPermission", "params": [{"name": "node", "type": "String"}, {"name": "defaultLevel", "type": "int"}], "returns": "boolean", "default": true, "static": false},
       {"name": "hasPermission", "params": [{"name": "level", "type": "int"}], "returns": "boolean", "default": true, "static": false},
       {"name": "heldItem", "params": [], "returns": "ItemView", "default": false, "static": false},
+      {"name": "inventory", "params": [], "returns": "List<ItemView>", "default": true, "static": false},
       {"name": "location", "params": [], "returns": "Location", "default": false, "static": false},
       {"name": "name", "params": [], "returns": "String", "default": false, "static": false},
       {"name": "openScreen", "params": [{"name": "screen", "type": "UiScreen"}, {"name": "events", "type": "ScreenEvents"}], "returns": "ScreenSession", "default": true, "static": false},
@@ -518,14 +560,17 @@
       {"name": "sendMessage", "params": [{"name": "message", "type": "Text"}], "returns": "void", "default": true, "static": false},
       {"name": "sendTitle", "params": [{"name": "title", "type": "String"}, {"name": "subtitle", "type": "String"}], "returns": "void", "default": false, "static": false},
       {"name": "shrinkHeld", "params": [{"name": "count", "type": "int"}], "returns": "int", "default": false, "static": false},
+      {"name": "shrinkSlot", "params": [{"name": "slot", "type": "int"}, {"name": "count", "type": "int"}], "returns": "int", "default": true, "static": false},
       {"name": "sidebar", "params": [], "returns": "Sidebar", "default": false, "static": false},
+      {"name": "sneaking", "params": [], "returns": "boolean", "default": true, "static": false},
       {"name": "spawnParticle", "params": [{"name": "at", "type": "Location"}, {"name": "particleId", "type": "String"}, {"name": "count", "type": "int"}, {"name": "spread", "type": "double"}, {"name": "speed", "type": "double"}], "returns": "void", "default": true, "static": false},
       {"name": "take", "params": [{"name": "itemId", "type": "String"}, {"name": "count", "type": "int"}], "returns": "int", "default": false, "static": false},
       {"name": "takeArbor", "params": [{"name": "arborId", "type": "String"}, {"name": "count", "type": "int"}], "returns": "int", "default": false, "static": false},
       {"name": "teleport", "params": [{"name": "to", "type": "Location"}], "returns": "boolean", "default": false, "static": false},
       {"name": "uuid", "params": [], "returns": "UUID", "default": false, "static": false}
     ]},
-    {"name": "PlayerDeath", "kind": "record", "components": [{"name": "player", "type": "Player"}, {"name": "message", "type": "String"}, {"name": "damageType", "type": "String"}, {"name": "killer", "type": "Optional<Player>"}], "methods": [
+    {"name": "PlayerDeath", "kind": "record", "components": [{"name": "player", "type": "Player"}, {"name": "message", "type": "String"}, {"name": "damageType", "type": "String"}, {"name": "killer", "type": "Optional<Player>"}, {"name": "drops", "type": "List<Drop>"}], "methods": [
+      {"name": "addDrop", "params": [{"name": "item", "type": "ItemHandle"}, {"name": "count", "type": "int"}], "returns": "void", "default": false, "static": false},
       {"name": "equals", "params": [{"name": "o", "type": "Object"}], "returns": "boolean", "default": false, "static": false},
       {"name": "hashCode", "params": [], "returns": "int", "default": false, "static": false},
       {"name": "toString", "params": [], "returns": "String", "default": false, "static": false}
@@ -574,12 +619,17 @@
     ]},
     {"name": "Server", "kind": "interface", "methods": [
       {"name": "blockAt", "params": [{"name": "location", "type": "Location"}], "returns": "Optional<String>", "default": false, "static": false},
+      {"name": "blockState", "params": [{"name": "location", "type": "Location"}], "returns": "Optional<String>", "default": true, "static": false},
       {"name": "bossBar", "params": [{"name": "id", "type": "String"}], "returns": "BossBar", "default": false, "static": false},
       {"name": "broadcast", "params": [{"name": "message", "type": "String"}], "returns": "void", "default": false, "static": false},
       {"name": "broadcast", "params": [{"name": "message", "type": "Text"}], "returns": "void", "default": true, "static": false},
+      {"name": "entitiesInBox", "params": [{"name": "dimension", "type": "String"}, {"name": "minX", "type": "double"}, {"name": "minY", "type": "double"}, {"name": "minZ", "type": "double"}, {"name": "maxX", "type": "double"}, {"name": "maxY", "type": "double"}, {"name": "maxZ", "type": "double"}], "returns": "List<EntityHandle>", "default": true, "static": false},
       {"name": "entitiesNear", "params": [{"name": "center", "type": "Location"}, {"name": "radius", "type": "double"}], "returns": "List<EntityHandle>", "default": true, "static": false},
       {"name": "entity", "params": [{"name": "uuid", "type": "UUID"}], "returns": "Optional<EntityHandle>", "default": true, "static": false},
       {"name": "handle", "params": [], "returns": "Object", "default": false, "static": false},
+      {"name": "insertItem", "params": [{"name": "itemEntity", "type": "EntityHandle"}, {"name": "container", "type": "Location"}, {"name": "face", "type": "String"}, {"name": "max", "type": "int"}], "returns": "int", "default": true, "static": false},
+      {"name": "isContainer", "params": [{"name": "location", "type": "Location"}], "returns": "boolean", "default": true, "static": false},
+      {"name": "isLoaded", "params": [{"name": "location", "type": "Location"}], "returns": "boolean", "default": true, "static": false},
       {"name": "nameTags", "params": [], "returns": "NameTags", "default": true, "static": false},
       {"name": "playSound", "params": [{"name": "at", "type": "Location"}, {"name": "soundId", "type": "String"}, {"name": "volume", "type": "float"}, {"name": "pitch", "type": "float"}], "returns": "void", "default": true, "static": false},
       {"name": "player", "params": [{"name": "name", "type": "String"}], "returns": "Optional<Player>", "default": false, "static": false},
@@ -587,10 +637,12 @@
       {"name": "playerId", "params": [{"name": "name", "type": "String"}], "returns": "Optional<UUID>", "default": false, "static": false},
       {"name": "players", "params": [], "returns": "List<Player>", "default": false, "static": false},
       {"name": "playersOnline", "params": [], "returns": "int", "default": true, "static": false},
+      {"name": "setBlockState", "params": [{"name": "location", "type": "Location"}, {"name": "state", "type": "String"}, {"name": "onlyIfReplaceable", "type": "boolean"}], "returns": "boolean", "default": true, "static": false},
       {"name": "sidebar", "params": [], "returns": "Sidebar", "default": false, "static": false},
       {"name": "spawn", "params": [{"name": "entityTypeId", "type": "String"}, {"name": "at", "type": "Location"}], "returns": "Optional<EntityHandle>", "default": true, "static": false},
       {"name": "spawnParticle", "params": [{"name": "at", "type": "Location"}, {"name": "particleId", "type": "String"}, {"name": "count", "type": "int"}, {"name": "spread", "type": "double"}, {"name": "speed", "type": "double"}], "returns": "void", "default": true, "static": false},
       {"name": "stats", "params": [], "returns": "ServerStats", "default": false, "static": false},
+      {"name": "takeItem", "params": [{"name": "container", "type": "Location"}, {"name": "face", "type": "String"}, {"name": "count", "type": "int"}, {"name": "dropAt", "type": "Location"}], "returns": "Optional<EntityHandle>", "default": true, "static": false},
       {"name": "tickCount", "params": [], "returns": "long", "default": false, "static": false}
     ]},
     {"name": "ServerStats", "kind": "record", "components": [{"name": "tps", "type": "double"}, {"name": "mspt", "type": "double"}, {"name": "playersOnline", "type": "int"}, {"name": "playersMax", "type": "int"}, {"name": "uptimeSeconds", "type": "long"}], "methods": [
@@ -715,6 +767,11 @@
       {"name": "setNumber", "params": [{"name": "id", "type": "String"}, {"name": "value", "type": "double"}], "returns": "void", "default": true, "static": false},
       {"name": "snapshot", "params": [], "returns": "Map<String, String>", "default": false, "static": false},
       {"name": "text", "params": [{"name": "id", "type": "String"}], "returns": "String", "default": false, "static": false}
+    ]},
+    {"name": "Vec3", "kind": "record", "components": [{"name": "x", "type": "double"}, {"name": "y", "type": "double"}, {"name": "z", "type": "double"}], "methods": [
+      {"name": "equals", "params": [{"name": "o", "type": "Object"}], "returns": "boolean", "default": false, "static": false},
+      {"name": "hashCode", "params": [], "returns": "int", "default": false, "static": false},
+      {"name": "toString", "params": [], "returns": "String", "default": false, "static": false}
     ]},
     {"name": "WorldSaved", "kind": "record", "components": [{"name": "shutdown", "type": "boolean"}], "methods": [
       {"name": "equals", "params": [{"name": "o", "type": "Object"}], "returns": "boolean", "default": false, "static": false},

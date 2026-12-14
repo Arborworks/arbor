@@ -45,6 +45,10 @@ A release candidate may be dry-run but is never listed as supported.
 | `packs_discovered` | `net.minecraft.server.packs.repository.PackRepository` | `discoverAvailable()Map` | before its call to `ImmutableMap.copyOf(Map)` | local 1 (the `TreeMap` of pack id -> `Pack` being built) and `this`; Arbor puts `arbor/<mod>` into the map, so `/reload` rediscovers it and `/datapack` lists it |
 | `entity_interact` | `net.minecraft.world.entity.player.Player` | `interactOn(Entity, InteractionHand, Vec3)InteractionResult` | method entry (`ServerGamePacketListenerImpl.handleInteract` calls it for the right-click packet; attacks are another packet) | `this` and local 1 (the target `Entity`) |
 | `before_entity_interact` (cancellable) | `net.minecraft.world.entity.player.Player` | `interactOn(Entity, InteractionHand, Vec3)InteractionResult` (the method `entity_interact` hooks; `ServerPlayer` does not override it) | method entry: `if (ArborBridge.cancel(...)) return InteractionResult.FAIL;`, after `entity_interact` | `this` (the player) and `Object[] {local 1 Entity, local 2 InteractionHand}`; the held stack is `getItemInHand(hand)`. `FAIL` is returned before `Entity.interact` and `ItemStack.interactLivingEntity`, so nothing is milked, sheared, named, saddled or traded |
+| `chat_format` (value) | `net.minecraft.server.network.ServerGamePacketListenerImpl` | `lambda$handleChat$1(PlayerChatMessage, Component, FilteredText)V` (the callback `handleChat` queues after `ChatDecorator.decorate`) | method entry: `ArborBridge.rewriteArgs(...)`; the decorated `Component` (local 2) may be replaced before `message.withUnsignedContent(component)` | `Object[] {this, local 1 PlayerChatMessage, local 2 Component}`. Only the unsigned content changes: the signed text and signature are untouched, so vanilla clients accept the message and show it with the "modified" marker. The `<name>` frame is not changed |
+| `before_mount` (cancellable) | `net.minecraft.world.entity.Entity` | `startRiding(Entity)Z` (final; the form players, mobs, horses, boats and minecarts use) | method entry: `if (ArborBridge.cancel(...)) return false;` | `this` (the rider) and local 1 (the vehicle). Forced rides (`/ride`, passengers loaded with a chunk) call the three-argument form and are not hooked, so saved passengers are never dropped |
+| `before_breed` (cancellable) | `net.minecraft.world.entity.animal.Animal` | `spawnChildFromBreeding(ServerLevel, Animal)V` (called by `BreedGoal.breed`) | method entry: `if (ArborBridge.cancel(...)) return;` | `this` (a parent) and local 2 (the partner). No baby, no xp; on cancel Arbor calls `resetLove()` on both parents so the breed goal does not retry every tick (no breeding cooldown is set) |
+| `entity_bred` | `net.minecraft.world.entity.animal.Animal` | `finalizeSpawnChildFromBreeding(ServerLevel, Animal, AgeableMob)V` | method entry (observe only; `ArborBridge.cancel` result is ignored: the event is not cancellable) | `this` (a parent) and `Object[] {local 2 partner, local 3 child}`; the child is not yet added to the world |
 | `before_block_interact` (cancellable) | `net.minecraft.server.level.ServerPlayerGameMode` | `useItemOn(ServerPlayer, Level, ItemStack, InteractionHand, BlockHitResult)InteractionResult` (the method `block_use` hooks) | method entry: `if (ArborBridge.cancel(...)) return InteractionResult.FAIL;`, before `block_use` | local 1 (`ServerPlayer`) and `Object[] {local 2 Level, local 4 InteractionHand, local 5 BlockHitResult}` |
 | `before_container_open` (cancellable) | `net.minecraft.server.level.ServerPlayer` | `openMenu(MenuProvider)OptionalInt` | method entry: `if (ArborBridge.cancel(...)) return OptionalInt.empty();` | `this` and local 1 (`MenuProvider`; `getDisplayName().getString()` is the title, `getBlockPos()` exists when it is a `BlockEntity`) |
 | `container_open` | `net.minecraft.server.level.ServerPlayer` | `openMenu(MenuProvider)OptionalInt` | before its call to `initMenu(AbstractContainerMenu)`, after `ClientboundOpenScreenPacket` was sent | `this` and local 2 (the menu; `getType()` looked up in `BuiltInRegistries.MENU`); the provider is the one seen by `before_container_open` |
@@ -268,6 +272,49 @@ No hook: all reflection on the entity or level object, every name read with `jav
   `Mob.persistenceRequired` field (true is not undone by any game method). Entities that are not a `Mob` never despawn on their own
   (and are not "persistence required" in the game's sense): `setPersistent` and `setAiEnabled` return false and do nothing.
 - Proven by `check.sh`: the example mod's `arborentity` command logs each step (`entity test: ...`).
+
+### Block states, containers, item entities and velocity (conveyor API, needs Arbor 0.8.0)
+
+No hook: reflection, every name read with `javap -public` on the 26.3 server jar. Built for virtual blocks (design A0): a mod puts
+a vanilla stand-in block state in the world and keeps its own identity record (the `Conveyors` mod: belts and inserters).
+
+- **Blocks.** `Server.isLoaded(Location)` is `Level.hasChunkAt(BlockPos)`. `Server.blockState(Location)` is
+  `BlockStateParser.serialize(Level.getBlockState(pos))` (`minecraft:crimson_button[face=floor,facing=north,powered=false]`,
+  properties sorted) and is empty for a chunk that is not loaded; it never loads one (`blockAt` still does).
+  `Server.setBlockState(Location, String, boolean onlyIfReplaceable)` parses with `BlockStateParser.parseForBlock(BuiltInRegistries.BLOCK,
+  string, false).blockState()` and calls `Level.setBlock(pos, state, 3)`. With `onlyIfReplaceable` the old state must pass
+  `canBeReplaced()` and the new one `canSurvive(level, pos)` (a button needs a floor), as for a player's placement. A world saved with
+  such blocks holds ordinary block states only. Without `onlyIfReplaceable` any block is replaced (a chest's
+  contents are lost), so a mod removing its own stand-in should check `blockState` first. Like every world call here, use these on
+  the server thread, not from an async task.
+- **Entities.** `Server.entitiesInBox(dimension, min x/y/z, max x/y/z)` is `Level.getEntities(null, AABB)`. `EntityHandle.velocity()` /
+  `setVelocity(Vec3)` are `getDeltaMovement` / `setDeltaMovement`, and `setVelocity` also sends `ClientboundSetEntityMotionPacket(id, vec)` with
+  `ServerChunkCache.sendToTrackingPlayersAndSelf`: the game's own entity tracker only sends a motion packet when the velocity changed from the
+  last one it sent, but a client moves an item entity by its last velocity and applies friction every tick, so a belt must resend the
+  velocity every tick to keep the movement smooth. `onGround()` = `Entity.onGround()`, `ageTicks()` = `Entity.tickCount`, `remove()` =
+  `Entity.discard()`. For an `ItemEntity`: `itemStack()` = `getItem()` as an `ItemView` (with `arborId`) and `extendItemLifetime()` =
+  `setExtendedLifetime()` (age is set so the item despawns after about 27 minutes instead of 5; saved as the vanilla `Age`).
+- **Containers.** `Server.isContainer`, `takeItem`, `insertItem` use what hoppers use: `HopperBlockEntity.getContainerAt(Level, BlockPos)` (a
+  double chest is one container), `WorldlyContainer.getSlotsForFace(Direction)` with `canTakeItemThroughFace` for taking, and
+  `HopperBlockEntity.addItem(null, Container, ItemStack, Direction)` for inserting (stacking, slot rules: a furnace takes fuel through its sides
+  and input through the top, gives its output through `down`). `takeItem` removes up to `count` of one stack with `Container.removeItem`,
+  calls `setChanged` and spawns an `ItemEntity(level, x, y, z, stack, 0, 0, 0)` carrying the same `ItemStack` (all components kept); if the
+  game refuses to add the entity the items are put back. `insertItem` offers `copyWithCount(n)`, shrinks the entity by what was accepted
+  and `discard`s it when empty.
+- **Items.** `ItemHandle.drop(Location, count)` builds the virtual stack (as `give` does) and adds an `ItemEntity` with the usual toss.
+  `Player.creative()` = `Player.isCreative()`, `Player.sneaking()` = `Entity.isShiftKeyDown()`.
+- All of these are default methods that throw "needs Arbor 0.8.0 or later" on an older Arbor. Proven on a real server by the check of
+  the Arborworks `conveyors` mod (`check.sh` there builds against this agent): placement through the game, belts moving item entities along
+  lines, corners and side-loads, inserters moving items between chests, furnaces and belts with the item counts conserved, and the plain game
+  loading the world afterwards.
+
+What the API makes possible, as seen in the real 26.3 client: the [Conveyors mod](https://github.com/Arborworks/conveyors) moves dropped items by velocity along virtual-block belts (`setVelocity`), places its blocks with `setBlockState`, and moves items between chests, belts and furnaces with `takeItem` / `insertItem`.
+
+![Items gliding along a belt](media/conveyors/belt.gif)
+
+![Chest, inserter, belt, inserter, chest](media/conveyors/inserters.png)
+
+![Three belt tiers carrying items](media/conveyors/three-tiers.png)
 
 ### Virtual items (no hook; design A0)
 

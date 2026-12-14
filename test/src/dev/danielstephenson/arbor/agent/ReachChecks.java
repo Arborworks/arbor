@@ -165,6 +165,21 @@ final class ReachChecks {
                 e.cancel();
             }
         });
+        events.onBeforeMount(e -> {
+            seen.add("mount " + e.rider().typeId() + " " + e.vehicle().typeId() + " " + e.player().isPresent());
+            if (e.vehicle().hasTag("no_ride")) {
+                e.cancel();
+            }
+        });
+        events.onBeforeEntityBreed(e -> {
+            seen.add("breed " + e.parent().typeId() + " " + e.partner().typeId());
+            if (e.parent().hasTag("no_breed")) {
+                e.cancel();
+            }
+        });
+        events.onEntityBreed(e -> seen.add("bred " + e.parent().typeId() + " " + e.partner().typeId() + " " + e.child().typeId()));
+        List<String> chats = new ArrayList<>();
+        events.onChatFormat(e -> chats.add(e.player().name() + " " + e.original() + " -> " + e.content().plain()));
         List<PlayerMove> moves = new ArrayList<>();
         events.onPlayerMove(moves::add);
         Box area = Box.of(10, -64, 10, 5, 320, 5);   // corners in any order
@@ -194,6 +209,35 @@ final class ReachChecks {
         check(seen.equals(List.of("entity Steve minecraft:pig MAIN_HAND 0 tagged false",
                 "entity Steve minecraft:pig OFF_HAND 0 tagged true")), "entity interaction facade: " + seen);
         seen.clear();
+
+        // Mounting: the rider is the subject, the vehicle the second argument; a tagged vehicle refuses
+        DispatchSmokeTest.FakeEntity boat = new DispatchSmokeTest.FakeEntity();
+        check(!ArborBridge.cancel(HookPoint.BEFORE_MOUNT, cow, boat), "mount allowed");
+        boat.addTag("no_ride");
+        check(ArborBridge.cancel(HookPoint.BEFORE_MOUNT, cow, boat), "tagged vehicle: mount cancelled");
+        check(seen.equals(List.of("mount minecraft:pig minecraft:pig false", "mount minecraft:pig minecraft:pig false")),
+                "mount facade: " + seen);
+        seen.clear();
+        // Breeding: cancel resets love on both parents (else the breed goal retries every tick); observe sees the child
+        DispatchSmokeTest.FakeEntity mate = new DispatchSmokeTest.FakeEntity();
+        DispatchSmokeTest.FakeEntity baby = new DispatchSmokeTest.FakeEntity();
+        check(!ArborBridge.cancel(HookPoint.BEFORE_BREED, cow, mate), "breeding allowed");
+        check(cow.loveResets == 0 && mate.loveResets == 0, "an allowed breeding keeps love");
+        cow.addTag("no_breed");
+        check(ArborBridge.cancel(HookPoint.BEFORE_BREED, cow, mate), "tagged parent: breeding cancelled");
+        check(cow.loveResets == 1 && mate.loveResets == 1, "a cancelled breeding resets love on both parents");
+        ArborBridge.cancel(HookPoint.ENTITY_BRED, cow, new Object[] {mate, baby});
+        check(seen.equals(List.of("breed minecraft:pig minecraft:pig", "breed minecraft:pig minecraft:pig",
+                "bred minecraft:pig minecraft:pig minecraft:pig")), "breed facade: " + seen);
+        check(cow.loveResets == 1, "the observe-only hook never resets love");
+        seen.clear();
+        // Chat formatting: unchanged content leaves the arguments alone (the signed message is never touched)
+        Object[] chatArgs = {new DispatchSmokeTest.FakeListener(), new DispatchSmokeTest.FakeChat("hello"),
+                new DispatchSmokeTest.FakeComponent("hello")};
+        Object keep = chatArgs[2];
+        ArborBridge.rewriteArgs(HookPoint.CHAT_FORMAT, chatArgs);
+        check(chats.size() == 1 && chats.get(0).endsWith("hello -> hello"), "chat format facade: " + chats);
+        check(chatArgs[2] == keep, "unchanged chat: the component is not replaced");
 
         check(!ArborBridge.cancel(HookPoint.BEFORE_CONTAINER_OPEN, steve, new Prov("Chest")), "chest allowed");
         check(ArborBridge.cancel(HookPoint.BEFORE_CONTAINER_OPEN, steve, new Prov("Barrel")), "barrel cancelled by title");
