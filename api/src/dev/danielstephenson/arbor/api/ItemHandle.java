@@ -15,4 +15,14 @@ public interface ItemHandle {
      * is not a vanilla item.
      */
     boolean give(Player player, int count);
+
+    /**
+     * Whether the stack is this item: not empty and its {@code arbor_id} ({@link ItemView#arborId()}) equals
+     * {@link #id()}. Plain stacks of the stand-in item never match.
+     *
+     * @since 0.8.0
+     */
+    default boolean matches(ItemView stack) {
+        return stack != null && !stack.isEmpty() && stack.arborId().filter(id()::equals).isPresent();
+    }
 }

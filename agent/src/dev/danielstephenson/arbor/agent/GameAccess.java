@@ -453,6 +453,43 @@ final class GameAccess {
         });
     }
 
+    /** The occupied stacks of the 36 main slots, each as a view carrying its slot index. */
+    static java.util.List<dev.danielstephenson.arbor.api.ItemView> inventory(Object player) {
+        return unchecked("inventory", () -> {
+            java.util.List<dev.danielstephenson.arbor.api.ItemView> out = new java.util.ArrayList<>();
+            int slot = 0;
+            for (Object stack : (Iterable<?>) Reflect.call(Reflect.call(player, "getInventory"), "getNonEquipmentItems")) {
+                if (slot < 36 && !(Boolean) Reflect.call(stack, "isEmpty")) {
+                    dev.danielstephenson.arbor.api.ItemView v = itemView(stack);
+                    out.add(new dev.danielstephenson.arbor.api.ItemView(v.id(), v.count(), v.arborId(), slot));
+                }
+                slot++;
+            }
+            return out;
+        });
+    }
+
+    /** Removes up to {@code count} from one main slot (0-35); returns how many. */
+    static int shrinkSlot(Object player, int slot, int count) {
+        if (slot < 0 || slot > 35) {
+            throw new IllegalArgumentException("slot must be 0-35: " + slot);
+        }
+        if (count < 1) {
+            return 0;
+        }
+        return unchecked("shrinkSlot", () -> {
+            Object inventory = Reflect.call(player, "getInventory");
+            Object stack = Reflect.call(Reflect.call(inventory, "getNonEquipmentItems"), "get", slot);
+            if ((Boolean) Reflect.call(stack, "isEmpty")) {
+                return 0;
+            }
+            int n = Math.min(count, (Integer) Reflect.call(stack, "getCount"));
+            Reflect.call(stack, "shrink", n);
+            Reflect.call(inventory, "setChanged");
+            return n;
+        });
+    }
+
     private static boolean hasArborId(Object stack, String arborId) {
         return arborId.equals(arborId(stack, dev.danielstephenson.arbor.api.ItemView.ARBOR_ID_KEY).orElse(null));
     }

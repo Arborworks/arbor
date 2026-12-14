@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Player inventory, extra death drops, config reload.** `Player.inventory()` (occupied main slots as `ItemView`, now with
+  a `slot`), `Player.shrinkSlot(slot, n)`, `ItemHandle.matches(ItemView)` (#33); `PlayerDeath.addDrop(item, count)` and
+  `Player.dropItem(item, count)` (#34); `ModConfig.reload()`, `ModConfig.onReload(callback)` and the operator command
+  `/arbor reload <mod>` (#35, permission level 3; `onConfigChanged` also fires). Default methods throw "needs Arbor 0.8.0
+  or later" on an older Arbor.
+
 - **Live images and key polling; a Strata game inside Minecraft.** `Client.liveImage` (a texture a mod refills from any
   thread, uploaded on the render thread; 512 px a side, 8 open, 30 updates a second), `UiCanvas.liveImage` and
   `Client.isKeyDown`. New example `examples/strata-arcade` renders a Strata game headless and shows it in a UI screen
