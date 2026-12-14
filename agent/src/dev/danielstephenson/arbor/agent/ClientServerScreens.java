@@ -25,6 +25,8 @@ final class ClientServerScreens {
     private UiHandle handle;
     private long session;
     private long lastServerSeq;
+    /** The title the server gave in Open, kept for its Replace messages (which carry none). */
+    private String title = "Server screen";
     private long clientSeq;
     private Map<String, Node.Kind> ids = Map.of();
     private long windowStart;
@@ -86,6 +88,7 @@ final class ClientServerScreens {
         handle = null;
         session = 0;
         lastServerSeq = 0;
+        title = "Server screen";
         ids = Map.of();
     }
 
@@ -117,6 +120,7 @@ final class ClientServerScreens {
         reset();
         session = o.session();
         lastServerSeq = o.seq();
+        title = o.screenKey();
         ids = UiScreen.validate(root);
         handle = client.screens().ui().open(mc, spec, client::client, client::onClientThread);
         ModLoader.log("ui-client: opened server screen " + o.screenKey());
@@ -145,7 +149,7 @@ final class ClientServerScreens {
         }
         Node root = UiTrees.fromWire(r.root());
         Map<String, Node.Kind> newIds = UiScreen.validate(root);
-        UiScreen spec = spec(r.session(), "Server screen", root);
+        UiScreen spec = spec(r.session(), title, root); // the wire's Replace has no title: keep the one from Open
         ids = newIds;
         client.screens().ui().respec(handle, spec);
     }
