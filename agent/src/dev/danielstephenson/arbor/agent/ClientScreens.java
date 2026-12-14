@@ -60,13 +60,25 @@ final class ClientScreens {
         return ui;
     }
 
-    /** Whether a server screen may open now: no screen is showing, or the one showing is the server's own. */
+    /**
+     * Whether a server screen may open now: no screen is showing, the one showing is the server's own, or it is
+     * the chat box (a clicked "[Open ...]" link or a typed command runs while chat is still up). The chat box is
+     * closed first, so closing the server screen returns to the game, not to a stale chat box.
+     */
     boolean freeForServerScreen(Object minecraft, dev.danielstephenson.arbor.api.UiHandle own) {
         return GameAccess.unchecked("current screen", () -> {
-            Object current = Reflect.call(Facades.field(minecraft, "gui"), "screen");
+            Object gui = Facades.field(minecraft, "gui");
+            Object current = Reflect.call(gui, "screen");
+            if (current != null && current.getClass().getName().equals(CHAT)) {
+                Reflect.call(gui, "setScreen", (Object) null);
+                return true;
+            }
             return current == null || (own != null && ui.presence(own) == UiScreens.Presence.SHOWING);
         });
     }
+
+    /** The plain chat box only: not InBedChatScreen, whose closing would wake a sleeping player. */
+    private static final String CHAT = "net.minecraft.client.gui.screens.ChatScreen";
 
     /** Closes {@code handle}'s screen, and only that one: false when it is not the screen showing now. */
     boolean closeUi(Object minecraft, dev.danielstephenson.arbor.api.UiHandle handle) {

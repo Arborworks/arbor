@@ -47,6 +47,10 @@ import java.util.function.Function;
 final class UiScreens {
     private static final int SPACING = 4;
     private static final int DEFAULT_BUTTON_WIDTH = 150;
+    /** Room kept free at each side of the screen when fitting rows and wrapping labels. */
+    private static final int EDGE = 10;
+    /** Narrowest a default-width button or field gets when a row is shrunk to fit the screen. */
+    private static final int MIN_FIT_WIDTH = 40;
     private static final int FIELD_HEIGHT = 20;
 
     private final ClientScreens base;
@@ -436,6 +440,9 @@ final class UiScreens {
         final int screenHeight;
         final Class<?> component;
         final Class<?> stringWidget;
+        final Class<?> multiLineText;
+        /** Width of buttons and fields that set none: {@link #DEFAULT_BUTTON_WIDTH}, less inside a row that would overflow. */
+        int defaultWidth = DEFAULT_BUTTON_WIDTH;
         final Class<?> editBox;
         final Class<?> linear;
         final Class<?> grid;
@@ -460,6 +467,7 @@ final class UiScreens {
             this.loader = screen.getClass().getClassLoader();
             this.component = Class.forName("net.minecraft.network.chat.Component", false, loader);
             this.stringWidget = Class.forName("net.minecraft.client.gui.components.StringWidget", false, loader);
+            this.multiLineText = Class.forName("net.minecraft.client.gui.components.MultiLineTextWidget", false, loader);
             this.editBox = Class.forName("net.minecraft.client.gui.components.EditBox", false, loader);
             this.linear = Class.forName("net.minecraft.client.gui.layouts.LinearLayout", false, loader);
             this.grid = Class.forName("net.minecraft.client.gui.layouts.GridLayout", false, loader);
@@ -523,6 +531,32 @@ final class UiScreens {
         }));
     }
 
+    /**
+     * The width for this row's buttons and fields that set none: the usual {@link #DEFAULT_BUTTON_WIDTH}, or less
+     * when that many of them would run past the screen's edges (four 150 px buttons do on a 512 px wide GUI).
+     */
+    private static int fitWidth(Ctx c, Node row) throws ReflectiveOperationException {
+        int fixed = SPACING * Math.max(0, row.children().size() - 1);
+        int flexible = 0;
+        for (Node child : row.children()) {
+            boolean sized = child.kind() == Node.Kind.BUTTON || child.kind() == Node.Kind.TEXT_FIELD;
+            if (sized && child.width() <= 0) {
+                flexible++;
+            } else if (sized || child.kind() == Node.Kind.SPACER) {
+                fixed += child.width();
+            } else if (child.kind() == Node.Kind.LABEL) {
+                fixed += (Integer) Reflect.call(c.font, "width", child.text());
+            } else {
+                return c.defaultWidth; // nested containers and other widgets: leave the row as it is
+            }
+        }
+        int available = c.screenWidth - 2 * EDGE - fixed;
+        if (flexible == 0 || flexible * c.defaultWidth <= available) {
+            return c.defaultWidth;
+        }
+        return Math.max(MIN_FIT_WIDTH, available / flexible);
+    }
+
     private Object plainElement(Ctx c, Node n) throws ReflectiveOperationException {
         switch (n.kind()) {
             case COLUMN, ROW -> {
@@ -534,8 +568,16 @@ final class UiScreens {
                 } else {
                     Reflect.call(cell, "alignVerticallyMiddle");
                 }
-                for (Node child : n.children()) {
-                    Reflect.call(layout, "addChild", element(c, child));
+                int outer = c.defaultWidth;
+                if (n.kind() == Node.Kind.ROW) {
+                    c.defaultWidth = fitWidth(c, n);
+                }
+                try {
+                    for (Node child : n.children()) {
+                        Reflect.call(layout, "addChild", element(c, child));
+                    }
+                } finally {
+                    c.defaultWidth = outer;
                 }
                 return layout;
             }
@@ -561,18 +603,25 @@ final class UiScreens {
             }
             case LABEL -> {
                 int w = Math.max(1, (Integer) Reflect.call(c.font, "width", n.text()));
+                int max = Math.max(MIN_FIT_WIDTH, c.screenWidth - 2 * EDGE);
+                if (w > max) { // a long status line wraps instead of running off both edges
+                    Object text = Reflect.create(c.multiLineText, c.literal(n.text()), c.font);
+                    Reflect.call(text, "setMaxWidth", max);
+                    Reflect.call(text, "setCentered", true);
+                    return text;
+                }
                 return Reflect.create(c.stringWidget, 0, 0, w, c.lineHeight, c.literal(n.text()), c.font);
             }
             case BUTTON -> {
                 Session s = c.session;
                 String id = n.id();
-                return ClientScreens.button(c.screen, n.text(), 0, 0, n.width() > 0 ? n.width() : DEFAULT_BUTTON_WIDTH,
+                return ClientScreens.button(c.screen, n.text(), 0, 0, n.width() > 0 ? n.width() : c.defaultWidth,
                         n.height() > 0 ? n.height() : FIELD_HEIGHT, () -> fire(s, s.spec.clickHandler(id), "click " + id));
             }
             case TEXT_FIELD -> {
                 Session s = c.session;
                 String id = n.id();
-                Object box = Reflect.create(c.editBox, c.font, 0, 0, n.width() > 0 ? n.width() : DEFAULT_BUTTON_WIDTH,
+                Object box = Reflect.create(c.editBox, c.font, 0, 0, n.width() > 0 ? n.width() : c.defaultWidth,
                         n.height() > 0 ? n.height() : FIELD_HEIGHT, c.literal(n.id()));
                 Reflect.call(box, "setMaxLength", dev.danielstephenson.arbor.api.UiLimits.MAX_FIELD_VALUE);
                 Reflect.call(box, "setValue", s.values.getOrDefault(id, n.text()));
