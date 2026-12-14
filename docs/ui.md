@@ -213,6 +213,28 @@ crashes in those cases; a chat fallback is a later step (U3c).
 
 ![A server screen on a real client, after Say hello](media/ui-server-screen.png)
 
+### How server screens fit and open (real client)
+
+These shots come from the real 26.3 client with the screens of the [homes](https://github.com/Arborworks/homes), [economy](https://github.com/Arborworks/economy) and [kdr](https://github.com/Arborworks/kdr) mods, at the harness window of 854x480 pixels (GUI scale 2, so the screen is 427x240 GUI pixels wide, narrower than a typical desktop).
+
+A screen built for a wide window used to run off the edge. Before: the Delete buttons of the `/homes` screen are cut off at the right and the row names at the left:
+
+![Before: the Homes screen with the right-hand Delete buttons running past the edge of the window and the home names cut off on the left](media/ui-server-screen-rows-overflow-before.png)
+
+Now default-width buttons share the available width when a row would overflow, so the same rows fit:
+
+![After: the Homes screen with every row (name, Go, Delete) fully inside the window, a name field, Set home here and Done](media/ui-server-screen-rows-fit.png)
+
+A label wider than the screen wraps onto a second line instead of running off, as with the result line of the economy `/bank` screen after Withdraw 10:
+
+![The Coinpurse screen where the result line "Withdrew 10 coins. 40 coins left in your coinpurse. (What does not fit in your inventory drops at your feet.)" is wrapped onto two centred lines](media/ui-server-screen-label-wrap.png)
+
+A screen opened by the server while the chat box is open (for example from a clickable chat link) now opens instead of being refused, and the title the server gave it is kept. First the chat box open, then the same moment after the server ran `/bank`:
+
+![The chat box open at the bottom of the screen with the chat history above it](media/ui-chat-open-before-screen.png)
+
+![The Coinpurse screen opened on top of the game while the chat box had been open](media/ui-server-screen-over-chat.png)
+
 The example server mod has `/hello-ui`; `scripts/client-steps-server-screen.sh` runs it on a real client (type, press,
 replace, close) and `scripts/join_bot.py --forge-ui` sends forged events that the server must drop.
 

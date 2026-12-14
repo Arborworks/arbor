@@ -28,7 +28,7 @@ Environment: ARBOR_BOT_PLACE_AFTER (seconds before --place places, default 4), A
 With --events the bot only joins and then does what the console tells it, by system messages of the form
 "arbor-cue <name>" (tellraw): respawn (client command PERFORM_RESPAWN), use (use-item, main hand), interact
 (interact with the last entity added), leave, `useon <dx> <dy> <dz>` (right-click the block at that offset
-from the bot's feet, top face). With --events the bot also prints boss bar, scoreboard objective, display
+from the bot's feet, top face), `break <dx> <dy> <dz> [seconds]` (break the block at that offset; the seconds hold the dig for a survival break). With --events the bot also prints boss bar, scoreboard objective, display
 slot and score packets (title, progress, lines) and open-screen packets (menu type, title).
 
 Usage: python3 -I join_bot.py <port> [name] [seconds] [--act] [--place] [--mark] [--back] [--events]
@@ -88,16 +88,6 @@ def varint(n):
             return out
 
 
-def read_varint(read):
-    value = shift = 0
-    while True:
-        b = read(1)[0]
-        value |= (b & 0x7F) << shift
-        if not b & 0x80:
-            return value
-        shift += 7
-
-
 def string(s):
     data = s.encode()
     return varint(len(data)) + data
@@ -107,15 +97,15 @@ class Conn:
     def __init__(self, port):
         self.sock = socket.create_connection(("127.0.0.1", port), timeout=30)
         self.threshold = -1
+        self.buf = bytearray()
 
-    def _read(self, n):
-        buf = b""
-        while len(buf) < n:
-            chunk = self.sock.recv(n - len(buf))
+    def _fill(self, n):
+        """Buffer at least n bytes. A timeout keeps what arrived so far in self.buf (never drops part of a packet)."""
+        while len(self.buf) < n:
+            chunk = self.sock.recv(65536)
             if not chunk:
                 raise EOFError("server closed the connection")
-            buf += chunk
-        return buf
+            self.buf += chunk
 
     def send(self, packet_id, payload=b""):
         body = varint(packet_id) + payload
@@ -124,8 +114,21 @@ class Conn:
         self.sock.sendall(varint(len(body)) + body)
 
     def recv(self):
-        length = read_varint(self._read)
-        data = self._read(length)
+        # The caller polls with a 1 s socket timeout. A packet can arrive in pieces when the machine is busy, so
+        # nothing is consumed from self.buf until the whole packet is there; a timeout in between loses no bytes
+        # (the old per-read approach dropped the half-read packet, desynchronised the stream and stopped keepalive
+        # answers, so the server kicked the bot with "Timed out").
+        n = 1
+        while True:
+            self._fill(n)
+            try:
+                length, pos = _varint_at(self.buf, 0)
+                break
+            except IndexError:
+                n = len(self.buf) + 1
+        self._fill(pos + length)
+        data = bytes(self.buf[pos:pos + length])
+        del self.buf[:pos + length]
         if self.threshold >= 0:
             pos = 0
             data_len, pos = _varint_at(data, pos)
@@ -456,6 +459,21 @@ def run_cue(c, cue, entities, args=(), pos=None):
         c.send(SB_USE_ITEM_ON, varint(0) + block_pos(x, y, z) + varint(1) + struct.pack(">fff", 0.5, 1.0, 0.5)
                + b"\x00\x00" + varint(use_sequence))
         print("bot: used the block at %d, %d, %d" % (x, y, z), flush=True)
+    elif cue == "stopbreak":
+        # `stopbreak <dx> <dy> <dz>`: STOP_DESTROY_BLOCK at that offset (a survival break is `break`, a pause, then this)
+        x, y, z = (int(v // 1) + int(d.strip("\"'")) for v, d in zip(pos, args[:3]))
+        c.send(SB_PLAYER_ACTION, varint(2) + block_pos(x, y, z) + b"\x01" + varint(41))
+        print("bot: finished the dig at %d, %d, %d" % (x, y, z), flush=True)
+    elif cue == "break":
+        # `break <dx> <dy> <dz> [seconds]`: break the block at that offset from the bot's feet (ServerboundPlayerActionPacket:
+        # START_DESTROY_BLOCK 0, then STOP_DESTROY_BLOCK 2 after the given seconds, for a survival break that takes time)
+        x, y, z = (int(v // 1) + int(d.strip("\"'")) for v, d in zip(pos, args[:3]))
+        wait = float(args[3].strip("\"'")) if len(args) > 3 else 0.0
+        c.send(SB_PLAYER_ACTION, varint(0) + block_pos(x, y, z) + b"\x01" + varint(40))
+        if wait > 0:
+            time.sleep(wait)
+            c.send(SB_PLAYER_ACTION, varint(2) + block_pos(x, y, z) + b"\x01" + varint(41))
+        print("bot: broke the block at %d, %d, %d" % (x, y, z), flush=True)
     elif cue == "cmd":
         # a chat command typed as the player: `arbor-cue cmd pets rename Fido` runs /pets rename Fido
         line = " ".join(args).strip("\"'")

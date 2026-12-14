@@ -7,6 +7,20 @@
   are not kicked and see the "modified" marker), `onBeforeMount` (cancellable; ordinary `startRiding`, not `/ride` or chunk
   loading), `onBeforeEntityBreed` (cancellable; both parents have `resetLove()` called, no baby, no xp) and `onEntityBreed`
   (parents and child, observe only). Default methods throw "needs Arbor 0.8.0 or later". See docs/hooks.md.
+- **Conveyor API (virtual blocks, item entities, containers):** new default methods, each throwing "needs Arbor 0.8.0 or later" on an older Arbor.
+  `Server.isLoaded(Location)`, `blockState(Location)` / `setBlockState(Location, String, boolean onlyIfReplaceable)` (vanilla state strings,
+  never loads a chunk), `entitiesInBox(dimension, ...)`, `isContainer`, `takeItem(container, face, count, dropAt)` and `insertItem(entity,
+  container, face, max)` (hopper slot rules, components kept, nothing lost); `EntityHandle.velocity()` / `setVelocity(Vec3)` (also sent to
+  tracking clients) / `onGround()` / `ageTicks()` / `itemStack()` / `extendItemLifetime()` / `remove()`; `ItemHandle.drop(Location, count)`;
+  `Player.creative()` and `sneaking()`; new record `Vec3`. See docs/hooks.md, "Block states, containers, item entities and velocity".
+  Built for the Arborworks `conveyors` mod, which proves them on a real server in its `check.sh`.
+- **Test bot:** a `break <dx> <dy> <dz> [seconds]` cue (`--events`) breaks the block at that offset, holding the dig for a survival break.
+- **Player inventory, extra death drops, config reload.** `Player.inventory()` (occupied main slots as `ItemView`, now with
+  a `slot`), `Player.shrinkSlot(slot, n)`, `ItemHandle.matches(ItemView)` (#33); `PlayerDeath.addDrop(item, count)` and
+  `Player.dropItem(item, count)` (#34); `ModConfig.reload()`, `ModConfig.onReload(callback)` and the operator command
+  `/arbor reload <mod>` (#35, permission level 3; `onConfigChanged` also fires). Default methods throw "needs Arbor 0.8.0
+  or later" on an older Arbor.
+
 - **Live images and key polling; a Strata game inside Minecraft.** `Client.liveImage` (a texture a mod refills from any
   thread, uploaded on the render thread; 512 px a side, 8 open, 30 updates a second), `UiCanvas.liveImage` and
   `Client.isKeyDown`. New example `examples/strata-arcade` renders a Strata game headless and shows it in a UI screen
