@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Dynamic tab completion.** `CommandBuilder.suggests(SuggestionProvider)` after `argument(...)` / `optionalArgument(...)`: the
+  callback gets the sender and the partial word and returns candidates (known offline players, a mod's own names). Works for
+  unmodified vanilla clients (the command tree says `ask_server`). Results are filtered by the typed prefix, de-duplicated and
+  capped at 100; an exception is logged once and gives no suggestions; a slow callback is logged (it runs on the server thread).
+  New `Server.knownPlayerNames()` (the user cache's names, online or not). New `SuggestionProvider`. Default methods throw
+  "needs Arbor 0.8.0 or later". No new hook points. Proof: unit checks plus `scripts/run-test-server.sh` (the join bot asks for
+  completions of `/suggestdemo` and `/suggestboom`). See docs/hooks.md, "Subcommands, aliases and choices".
 - **Fixed: a crash no longer leaves Arbor's sidebar in the world.** A server killed while a mod showed a sidebar kept the
   `arbor_sidebar` objective in `scoreboard.dat`; the next start removes it before any mod runs (one log line), and the plain
   game no longer lists it. Proved by `scripts/run-test-sidebar-crash.sh` (SIGKILL, restart, clean stop), part of `check.sh`.

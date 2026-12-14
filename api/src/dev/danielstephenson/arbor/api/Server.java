@@ -26,6 +26,15 @@ public interface Server {
      */
     Optional<UUID> playerId(String name);
 
+    /**
+     * The names of players who have joined this server before (online or not), as the server's user cache
+     * spells them, in no particular order; empty before the server has started. For tab completion
+     * ({@link CommandBuilder#suggests}) and name checks. Does not ask Mojang.
+     */
+    default java.util.List<String> knownPlayerNames() {
+        throw new UnsupportedOperationException("knownPlayerNames needs Arbor 0.8.0 or later");
+    }
+
     /** A system line in every player's chat (and the server log). */
     void broadcast(String message);
 

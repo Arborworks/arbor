@@ -283,6 +283,12 @@ public final class DispatchSmokeTest {
             check(commands.execute("hello", new FakeSource(), Map.of()) == 1, "/hello ran");
             check(commands.execute("hello", new FakeSource(), Map.of("name", "Alex")) == 1, "/hello Alex ran");
             check(commands.execute("poke", new FakeSource(), Map.of("target", new FakePlayer(), "times", 3)) == 1, "/poke ran");
+            // Dynamic tab completion: prefix (any case), no blanks/spaces/duplicates/nulls, at most 100
+            check(CommandRegistry.filterSuggestions(java.util.Arrays.asList("Bob", "bobby", "Alice", "bob", null, " ", "bo b", "Bob"), "BO")
+                    .equals(List.of("Bob", "bobby", "bob")), "suggestions filtered by prefix and cleaned");
+            check(CommandRegistry.filterSuggestions(null, "x").isEmpty(), "null suggestions are none");
+            check(CommandRegistry.filterSuggestions(java.util.stream.IntStream.range(0, 500).mapToObj(i -> "n" + i).toList(), "")
+                    .size() == 100, "suggestions capped at 100");
             ArborBridge.fire(HookPoint.SERVER_STOPPING, server);
 
             Object client = new Object();

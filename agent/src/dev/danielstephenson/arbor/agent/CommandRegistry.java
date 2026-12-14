@@ -41,7 +41,15 @@ final class CommandRegistry {
     private static final String[] LEVELS = {"LEVEL_ALL", "LEVEL_MODERATORS", "LEVEL_GAMEMASTERS", "LEVEL_ADMINS", "LEVEL_OWNERS"};
 
     /** {@code choices} is null unless the argument is a {@link Choice} (then its type is WORD). */
-    record Arg(String name, ArgType type, boolean optional, List<String> choices) {}
+    record Arg(String name, ArgType type, boolean optional, List<String> choices, dev.danielstephenson.arbor.api.SuggestionProvider provider) {
+        Arg(String name, ArgType type, boolean optional, List<String> choices) {
+            this(name, type, optional, choices, null);
+        }
+
+        Arg withProvider(dev.danielstephenson.arbor.api.SuggestionProvider p) {
+            return new Arg(name, type, optional, choices, p);
+        }
+    }
 
     /** One command or subcommand: arguments or literal children, a handler, a permission level. */
     private static final class Node {
@@ -131,6 +139,25 @@ final class CommandRegistry {
 
         @Override public CommandBuilder optionalArgument(String argName, ArgType type) {
             node.args.add(new Arg(argName, type, true, null));
+            return this;
+        }
+
+        @Override public CommandBuilder suggests(dev.danielstephenson.arbor.api.SuggestionProvider provider) {
+            if (provider == null) {
+                return fail("has suggests(null)");
+            }
+            if (node.args.isEmpty()) {
+                return fail("calls suggests before any argument");
+            }
+            int last = node.args.size() - 1;
+            Arg a = node.args.get(last);
+            if (a.provider() != null) {
+                return fail("has two suggests on argument " + a.name());
+            }
+            if (a.choices() != null || a.type() == ArgType.PLAYER) {
+                return fail("has suggests on argument " + a.name() + ", which already has its own completion");
+            }
+            node.args.set(last, a.withProvider(provider));
             return this;
         }
 
@@ -328,6 +355,8 @@ final class CommandRegistry {
             Object arg = g.argument.invoke(null, a.name(), g.type(a.type()));
             if (a.choices() != null) {
                 g.suggests.invoke(arg, g.suggestions(a.choices()));
+            } else if (a.provider() != null) {
+                g.suggests.invoke(arg, g.dynamicSuggestions(label, modId, a.provider()));
             }
             nodes.add(arg);
         }
@@ -430,6 +459,45 @@ final class CommandRegistry {
             });
         }
 
+        /**
+         * A Brigadier {@code SuggestionProvider} that asks the mod's provider on each tab press. It runs on the
+         * server thread (the game handles suggestion requests there), so it is not run on a thread of its own; a
+         * provider that takes over 50 ms is logged once. Exceptions are logged once and mean no suggestions.
+         */
+        Object dynamicSuggestions(String label, String modId, dev.danielstephenson.arbor.api.SuggestionProvider mod) throws ReflectiveOperationException {
+            Class<?> provider = cls("com.mojang.brigadier.suggestion.SuggestionProvider");
+            Class<?> builder = cls("com.mojang.brigadier.suggestion.SuggestionsBuilder");
+            Method remaining = builder.getMethod("getRemaining");
+            Method suggest = builder.getMethod("suggest", String.class);
+            Method build = builder.getMethod("buildFuture");
+            java.util.concurrent.atomic.AtomicBoolean warned = new java.util.concurrent.atomic.AtomicBoolean();
+            return Proxy.newProxyInstance(game, new Class<?>[] {provider}, (proxy, method, args) -> switch (method.getName()) {
+                case "getSuggestions" -> {
+                    String typed = (String) remaining.invoke(args[1]);
+                    long start = System.nanoTime();
+                    try {
+                        CommandSender sender = sender(Facades.call(args[0], "getSource"), Map.of());
+                        for (String w : filterSuggestions(mod.suggest(sender, typed), typed)) {
+                            suggest.invoke(args[1], w);
+                        }
+                    } catch (Throwable t) {
+                        if (warned.compareAndSet(false, true)) {
+                            ModFailures.report(modId, "tab completion of /" + label, t);
+                        }
+                    }
+                    if (System.nanoTime() - start > 50_000_000L && warned.compareAndSet(false, true)) {
+                        System.err.println("[arbor] " + modId + ": tab completion of /" + label
+                                + " took over 50 ms; it runs on the server thread, keep it fast");
+                    }
+                    yield build.invoke(args[1]);
+                }
+                case "hashCode" -> System.identityHashCode(proxy);
+                case "equals" -> proxy == args[0];
+                case "toString" -> "arbor suggestions of /" + label;
+                default -> throw new UnsupportedOperationException(method.getName());
+            });
+        }
+
         /** The listed spelling of the word typed (case ignored), or the game's red error naming the choices. */
         String choose(Arg a, String typed) throws Throwable {
             for (String c : a.choices()) {
@@ -509,6 +577,29 @@ final class CommandRegistry {
             }
             return values;
         }
+    }
+
+    /** Maximum words one tab press sends. */
+    static final int MAX_SUGGESTIONS = 100;
+
+    /** The provider's words that start with what was typed (ignoring case): no blanks, spaces or duplicates, at most 100. */
+    static List<String> filterSuggestions(List<String> words, String typed) {
+        List<String> out = new ArrayList<>();
+        if (words == null) {
+            return out;
+        }
+        String prefix = typed == null ? "" : typed.toLowerCase(java.util.Locale.ROOT);
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (String w : words) {
+            if (out.size() >= MAX_SUGGESTIONS) {
+                break;
+            }
+            if (w != null && !w.isBlank() && w.indexOf(' ') < 0 && w.toLowerCase(java.util.Locale.ROOT).startsWith(prefix)
+                    && seen.add(w)) {
+                out.add(w);
+            }
+        }
+        return out;
     }
 
     /** Runs a registered command for a game command source with already resolved arguments (tests). */

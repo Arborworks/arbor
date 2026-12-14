@@ -855,6 +855,20 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   cue "suggest arbortree config set~"
   wait_bot 'bot: suggestions: color,speed$' 30
   echo "proof: tab completion of Choice arguments: sit, tame, wild (sorted by the game); the prefix S gives sit; config set gives color, speed"
+  # Tab completion from a mod callback (SuggestionProvider): known (offline) players from the user cache plus a fixed
+  # word, duplicates dropped, filtered by the typed prefix; a throwing provider gives no suggestions and logs once.
+  cue "suggest suggestdemo~"
+  wait_bot 'bot: suggestions: ArborBot,OldTimer,Zeta$' 30
+  cue "suggest suggestdemo old"
+  wait_bot 'bot: suggestions: OldTimer$' 30
+  cue "suggest suggestdemo q"
+  wait_bot 'bot: suggestions: $' 30
+  cue "suggest suggestboom~"
+  wait_bot 'bot: suggestions: $' 30
+  cue "suggest suggestboom~"
+  sleep 2
+  [ "$(grep -c 'tab completion of /suggestboom' "$LOG")" = 1 ] || { echo "the failing suggestion provider was not logged exactly once" >&2; exit 1; }
+  echo "proof: dynamic tab completion: a mod callback offered known players (online and offline) and its own word, filtered by prefix; a failing callback logs once and suggests nothing"
   # Operator: the same literal now shows in the tree and runs.
   echo "op ArborBot" >&3
   for _ in $(seq 1 30); do cue "tree admin wipe"; sleep 1; grep -q 'bot: command tree has admin,wipe$' bot4.log && break; done

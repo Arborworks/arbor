@@ -254,6 +254,18 @@ public final class HelloArbor implements ArborMod {
                 .alias("atree")
                 .executes(sender -> cmdTest(log, sender, "root, no subcommand"));
         commands.alias("at", "arbortree");
+        // /suggestdemo <who>: dynamic tab completion (SuggestionProvider): known players plus two fixed words;
+        // /suggestboom <x>: a provider that throws (logged once, no suggestions)
+        commands.command("suggestdemo").argument("who", ArgType.WORD)
+                .suggests((sender, partial) -> {
+                    java.util.List<String> names = new java.util.ArrayList<>(context.server().knownPlayerNames());
+                    names.add("Zeta");
+                    names.add("Zeta");
+                    return names;
+                }).executes(sender -> cmdTest(log, sender, "suggestdemo " + sender.args().string("who")));
+        commands.command("suggestboom").argument("x", ArgType.WORD)
+                .suggests((sender, partial) -> { throw new IllegalStateException("suggestion test failure"); })
+                .executes(sender -> cmdTest(log, sender, "suggestboom " + sender.args().string("x")));
         // /poke <target> [times]: game masters (operator level 2) and the console only
         commands.command("poke").permission(2).argument("target", ArgType.PLAYER)
                 .optionalArgument("times", ArgType.INTEGER).executes(sender -> {

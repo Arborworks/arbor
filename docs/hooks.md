@@ -171,6 +171,20 @@ when the command runs, before the mod's handler: a word not in the set (case ign
 throws a `CommandSyntaxException` that the game prints in red. It is not in the parser because a custom `ArgumentType`
 has no entry in the game's argument type registry and could not be sent to clients.
 
+Dynamic suggestions (`CommandBuilder.suggests(SuggestionProvider)`) reuse that mechanism for any WORD/TEXT/INTEGER
+argument: the same `Proxy` over `com.mojang.brigadier.suggestion.SuggestionProvider` (so the tree says
+`minecraft:ask_server` and an unmodified client asks on tab), but `getSuggestions(CommandContext, SuggestionsBuilder)`
+calls the mod's callback with the sender (from `CommandContext.getSource`) and `SuggestionsBuilder.getRemaining` (the
+partial word, original case), then `SuggestionsBuilder.suggest(String)` for each word and `buildFuture()`. The game
+handles the suggestion request on the server thread, so the callback runs there: it is not moved to another
+thread (it could not finish before the reply), a callback over 50 ms is logged once, and an exception is logged
+once per argument and means no suggestions. Arbor keeps words that start with the partial (case ignored), drops blanks,
+spaces, nulls and duplicates, and sends at most 100. Suggestions never restrict input. Game names touched:
+`SuggestionProvider.getSuggestions`, `SuggestionsBuilder.getRemaining/suggest/buildFuture`, `CommandContext.getSource`
+(all already used above except `getRemaining`). `Server.knownPlayerNames()` reads the user cache like `playerId`:
+`MinecraftServer.services()` -> `nameToIdCache()` -> the `profilesByName` map values -> `nameAndId().name()`
+(the map is copied before it is read).
+
 ### Server reach: block interaction, containers, moves, boss bars, sidebar
 
 - **Block interaction (`before_block_interact`).** `ServerPlayerGameMode.useItemOn` (javap -c) begins

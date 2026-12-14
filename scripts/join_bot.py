@@ -19,6 +19,8 @@ mod with /sethome and /home, reuses this bot that way).
 With --items it prints every item stack the server sends (container content, single slots, cursor):
 count, item, and the component patch (custom_data, item_name, custom_name, item_model, lore,
 max_stack_size are decoded; any other component stops the decode of that stack and says so).
+--suggest="LINE" asks the server for tab completions of that command line (no leading slash; `~` stands for a
+trailing space) once, 3 s after spawning, and prints "bot: suggestions: a,b,c".
 --run="CMD ARGS" sends that command once, 2 s after spawning. In the configuration state the bot
 answers a resource pack push (accepted, downloaded, loaded), prints url and sha1, and with
 --fetch-pack downloads the pack from the URL and checks its sha1.
@@ -664,7 +666,12 @@ def main():
     home, going_home, asked_again, home_again_at, changed_dimension = None, False, False, None, False
     run_cmd, ran_at = options.get("run"), None
     forged = "--forge-ui" not in flags
+    suggest_line, suggested = options.get("suggest"), False
     while time.time() < end:
+        if suggest_line and pos and not suggested and time.time() > loaded_at + 3:
+            c.send(SB_COMMAND_SUGGESTION, varint(7) + string(suggest_line.replace("~", " ")))
+            suggested = True
+            print("bot: asked for suggestions of '%s'" % suggest_line.replace("~", " "), flush=True)
         if run_cmd and pos and ran_at is None and time.time() > loaded_at + 2:
             c.send(SB_CHAT_COMMAND, string(run_cmd))
             ran_at = time.time()

@@ -177,7 +177,8 @@
       {"name": "optionalArgument", "params": [{"name": "name", "type": "String"}, {"name": "choice", "type": "Choice"}], "returns": "CommandBuilder", "default": true, "static": false},
       {"name": "permission", "params": [{"name": "node", "type": "String"}, {"name": "defaultLevel", "type": "int"}], "returns": "CommandBuilder", "default": true, "static": false},
       {"name": "permission", "params": [{"name": "level", "type": "int"}], "returns": "CommandBuilder", "default": false, "static": false},
-      {"name": "register", "params": [], "returns": "void", "default": true, "static": false}
+      {"name": "register", "params": [], "returns": "void", "default": true, "static": false},
+      {"name": "suggests", "params": [{"name": "provider", "type": "SuggestionProvider"}], "returns": "CommandBuilder", "default": true, "static": false}
     ]},
     {"name": "CommandHandler", "kind": "interface", "methods": [
       {"name": "run", "params": [{"name": "sender", "type": "CommandSender"}], "returns": "void", "default": false, "static": false}
@@ -533,40 +534,6 @@
       {"name": "rows", "params": [], "returns": "List<Row>", "default": false, "static": false},
       {"name": "title", "params": [], "returns": "String", "default": false, "static": false}
     ]},
-    {"name": "Model", "kind": "interface", "methods": [
-      {"name": "interpolation", "params": [{"name": "ticks", "type": "int"}], "returns": "Model", "default": false, "static": false},
-      {"name": "location", "params": [], "returns": "Location", "default": false, "static": false},
-      {"name": "moveTo", "params": [{"name": "to", "type": "Location"}], "returns": "Model", "default": false, "static": false},
-      {"name": "part", "params": [{"name": "name", "type": "String"}], "returns": "Optional<ModelPart>", "default": false, "static": false},
-      {"name": "partNames", "params": [], "returns": "List<String>", "default": false, "static": false},
-      {"name": "remove", "params": [], "returns": "void", "default": false, "static": false},
-      {"name": "removePart", "params": [{"name": "name", "type": "String"}], "returns": "Model", "default": false, "static": false},
-      {"name": "removed", "params": [], "returns": "boolean", "default": false, "static": false},
-      {"name": "rotate", "params": [{"name": "yaw", "type": "float"}], "returns": "Model", "default": false, "static": false},
-      {"name": "setPart", "params": [{"name": "name", "type": "String"}, {"name": "part", "type": "ModelPart"}], "returns": "Model", "default": false, "static": false}
-    ]},
-    {"name": "ModelPart", "kind": "record", "components": [{"name": "kind", "type": "Kind"}, {"name": "id", "type": "String"}, {"name": "handle", "type": "ItemHandle"}, {"name": "x", "type": "float"}, {"name": "y", "type": "float"}, {"name": "z", "type": "float"}, {"name": "sx", "type": "float"}, {"name": "sy", "type": "float"}, {"name": "sz", "type": "float"}, {"name": "rx", "type": "float"}, {"name": "ry", "type": "float"}, {"name": "rz", "type": "float"}, {"name": "context", "type": "String"}], "methods": [
-      {"name": "at", "params": [{"name": "x", "type": "float"}, {"name": "y", "type": "float"}, {"name": "z", "type": "float"}], "returns": "ModelPart", "default": false, "static": false},
-      {"name": "block", "params": [{"name": "state", "type": "String"}], "returns": "ModelPart", "default": false, "static": true},
-      {"name": "context", "params": [{"name": "context", "type": "String"}], "returns": "ModelPart", "default": false, "static": false},
-      {"name": "equals", "params": [{"name": "o", "type": "Object"}], "returns": "boolean", "default": false, "static": false},
-      {"name": "hashCode", "params": [], "returns": "int", "default": false, "static": false},
-      {"name": "item", "params": [{"name": "item", "type": "ItemHandle"}], "returns": "ModelPart", "default": false, "static": true},
-      {"name": "item", "params": [{"name": "itemId", "type": "String"}], "returns": "ModelPart", "default": false, "static": true},
-      {"name": "rotation", "params": [{"name": "rx", "type": "float"}, {"name": "ry", "type": "float"}, {"name": "rz", "type": "float"}], "returns": "ModelPart", "default": false, "static": false},
-      {"name": "scale", "params": [{"name": "s", "type": "float"}], "returns": "ModelPart", "default": false, "static": false},
-      {"name": "scale", "params": [{"name": "sx", "type": "float"}, {"name": "sy", "type": "float"}, {"name": "sz", "type": "float"}], "returns": "ModelPart", "default": false, "static": false},
-      {"name": "toString", "params": [], "returns": "String", "default": false, "static": false}
-    ]},
-    {"name": "ModelSpec", "kind": "class", "methods": [
-      {"name": "builder", "params": [], "returns": "Builder", "default": false, "static": true},
-      {"name": "parts", "params": [], "returns": "Map<String, ModelPart>", "default": false, "static": false},
-      {"name": "validName", "params": [{"name": "name", "type": "String"}], "returns": "boolean", "default": false, "static": true}
-    ]},
-    {"name": "Models", "kind": "interface", "methods": [
-      {"name": "create", "params": [{"name": "at", "type": "Location"}, {"name": "spec", "type": "ModelSpec"}], "returns": "Model", "default": false, "static": false},
-      {"name": "list", "params": [], "returns": "List<Model>", "default": false, "static": false}
-    ]},
     {"name": "Network", "kind": "interface", "methods": [
       {"name": "clearFeaturePolicy", "params": [{"name": "key", "type": "String"}], "returns": "void", "default": true, "static": false},
       {"name": "hasArbor", "params": [{"name": "player", "type": "Player"}], "returns": "boolean", "default": false, "static": false},
@@ -695,7 +662,7 @@
       {"name": "insertItem", "params": [{"name": "itemEntity", "type": "EntityHandle"}, {"name": "container", "type": "Location"}, {"name": "face", "type": "String"}, {"name": "max", "type": "int"}], "returns": "int", "default": true, "static": false},
       {"name": "isContainer", "params": [{"name": "location", "type": "Location"}], "returns": "boolean", "default": true, "static": false},
       {"name": "isLoaded", "params": [{"name": "location", "type": "Location"}], "returns": "boolean", "default": true, "static": false},
-      {"name": "models", "params": [], "returns": "Models", "default": true, "static": false},
+      {"name": "knownPlayerNames", "params": [], "returns": "List<String>", "default": true, "static": false},
       {"name": "player", "params": [{"name": "name", "type": "String"}], "returns": "Optional<Player>", "default": false, "static": false},
       {"name": "player", "params": [{"name": "uuid", "type": "UUID"}], "returns": "Optional<Player>", "default": false, "static": false},
       {"name": "playerId", "params": [{"name": "name", "type": "String"}], "returns": "Optional<UUID>", "default": false, "static": false},
@@ -726,6 +693,9 @@
       {"name": "lines", "params": [{"name": "lines", "type": "List<String>"}], "returns": "Sidebar", "default": false, "static": false},
       {"name": "lines", "params": [{"name": "lines", "type": "String[]"}], "returns": "Sidebar", "default": true, "static": false},
       {"name": "title", "params": [{"name": "title", "type": "String"}], "returns": "Sidebar", "default": false, "static": false}
+    ]},
+    {"name": "SuggestionProvider", "kind": "interface", "methods": [
+      {"name": "suggest", "params": [{"name": "sender", "type": "CommandSender"}, {"name": "partial", "type": "String"}], "returns": "List<String>", "default": false, "static": false}
     ]},
     {"name": "Tab", "kind": "record", "components": [{"name": "id", "type": "String"}, {"name": "title", "type": "String"}, {"name": "content", "type": "Node"}], "methods": [
       {"name": "equals", "params": [{"name": "o", "type": "Object"}], "returns": "boolean", "default": false, "static": false},
