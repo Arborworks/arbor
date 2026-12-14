@@ -82,7 +82,9 @@ final class ModLoader {
             @Override public int reload() {
                 int changed = 0;
                 for (PropertiesConfig c : configs.values()) {
-                    changed += c.reload() ? 1 : 0;
+                    java.util.Map<String, String> before = c.sharedValues();
+                    c.reload();
+                    changed += before.equals(c.sharedValues()) ? 0 : 1;
                 }
                 log("settings: re-read " + configs.size() + " config file(s), " + changed + " mod(s) with a changed shared value");
                 return changed;
@@ -240,9 +242,10 @@ final class ModLoader {
                 continue;
             }
             ModLogger logger = logger(id);
-            PropertiesConfig config = new PropertiesConfig(configDir.resolve(id + ".properties"), logger);
-            loaded.add(id);
+            PropertiesConfig config = new PropertiesConfig(configDir.resolve(id + ".properties"), logger, id);
+            config.changedHook(mod::onConfigChanged);
             configs.put(id, config);
+            loaded.add(id);
             modsById.put(id, mod);
             infos.add(info);
             bus.modRegistry().add(info(mod, info, mod.getClass()));
@@ -265,6 +268,21 @@ final class ModLoader {
             }
         }
         return loadedMods();
+    }
+
+    /**
+     * {@code /arbor reload <mod>}: re-reads the mod's config file and tells the mod. A one-line result for the
+     * operator; the mod's {@code onReload} and {@code onConfigChanged} run on the calling (server) thread.
+     */
+    String reloadConfig(String id) {
+        PropertiesConfig config = configs.get(id);
+        if (config == null) {
+            return "no loaded mod called " + id + " (loaded: " + String.join(", ", loadedMods()) + ")";
+        }
+        boolean ok = config.reload();
+        log("reloaded config of " + id + ": " + (ok ? "ok" : "failed"));
+        return ok ? "reloaded config/" + config.file().getFileName() + " for " + id
+                : "could not read config/" + config.file().getFileName() + "; kept the old values (see the log)";
     }
 
     /** Data mods (docs/data-mods.md): {@code mods/<folder>/arbor-mod.json} and {@code arbor-mod.json} inside a jar. */

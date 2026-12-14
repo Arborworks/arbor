@@ -77,6 +77,16 @@ final class Facades {
             @Override public int takeArbor(String arborId, int count) { return GameAccess.takeArbor(handle, arborId, count); }
             @Override public int countArbor(String arborId) { return GameAccess.countArbor(handle, arborId); }
             @Override public int shrinkHeld(int count) { return GameAccess.shrinkHeld(handle, count); }
+            @Override public java.util.List<dev.danielstephenson.arbor.api.ItemView> inventory() { return GameAccess.inventory(handle); }
+            @Override public int shrinkSlot(int slot, int count) { return GameAccess.shrinkSlot(handle, slot, count); }
+            @Override public void dropItem(dev.danielstephenson.arbor.api.ItemHandle item, int count) {
+                if (item == null || count < 1) {
+                    throw new IllegalArgumentException("dropItem needs an item and a count of at least 1");
+                }
+                ItemAccess.drop(handle, item.spec(), item.id(), count);
+            }
+            @Override public boolean creative() { return Boolean.TRUE.equals(call(handle, "isCreative")); }
+            @Override public boolean sneaking() { return Boolean.TRUE.equals(call(handle, "isShiftKeyDown")); }
             @Override public dev.danielstephenson.arbor.api.Sidebar sidebar() { return SIDEBARS.of(handle); }
             @Override public int awardRecipes(String... recipeIds) { return GameAccess.awardRecipes(handle, recipeIds); }
             @Override public dev.danielstephenson.arbor.api.ScreenSession openScreen(dev.danielstephenson.arbor.api.UiScreen screen,
@@ -171,6 +181,13 @@ final class Facades {
             }
             @Override public boolean addTag(String tag) { return Boolean.TRUE.equals(callWith(handle, "addTag", tag)); }
             @Override public boolean removeTag(String tag) { return Boolean.TRUE.equals(callWith(handle, "removeTag", tag)); }
+            @Override public dev.danielstephenson.arbor.api.Vec3 velocity() { return WorldAccess.velocity(handle); }
+            @Override public void setVelocity(dev.danielstephenson.arbor.api.Vec3 velocity) { WorldAccess.setVelocity(handle, velocity); }
+            @Override public boolean onGround() { return WorldAccess.onGround(handle); }
+            @Override public int ageTicks() { return WorldAccess.ageTicks(handle); }
+            @Override public Optional<dev.danielstephenson.arbor.api.ItemView> itemStack() { return WorldAccess.itemStack(handle); }
+            @Override public boolean extendItemLifetime() { return WorldAccess.extendItemLifetime(handle); }
+            @Override public void remove() { WorldAccess.remove(handle); }
             private boolean isMob() {
                 for (Class<?> c = handle.getClass(); c != null; c = c.getSuperclass()) {
                     if (c.getName().equals("net.minecraft.world.entity.Mob")) {

@@ -82,18 +82,24 @@ public final class ArborAgent {
         return ClassLoader.getSystemResource(CLIENT_MAIN) != null ? Side.CLIENT : Side.SERVER;
     }
 
-    /** {@code /arbor}: lists the loaded mods. */
-    static void registerBuiltins(CommandRegistry commands, List<String> mods) {
-        registerBuiltins(commands, mods, null);
-    }
-
     /**
-     * {@code /arbor} lists the mods; with {@code admin}: {@code /arbor settings} lists the shared config values,
-     * {@code /arbor settings resend} pushes them to joined Arbor clients, {@code /arbor settings reload} re-reads the
+     * {@code /arbor} lists the mods; {@code /arbor reload <mod>} (level 3) re-reads a mod's config file;
+     * {@code /arbor report} (level 2) saves a support report. With {@code admin}: {@code /arbor settings} lists the shared
+     * config values, {@code settings resend} pushes them to joined Arbor clients, {@code settings reload} re-reads the
      * config files first (operators, level 3; the console always may).
      */
-    static void registerBuiltins(CommandRegistry commands, List<String> mods, SettingsAdmin admin) {
+    static void registerBuiltins(CommandRegistry commands, List<String> mods, java.util.function.Function<String, String> reload,
+                                 SettingsAdmin admin, ModRegistry registry, Side side) {
         dev.danielstephenson.arbor.api.CommandBuilder builder = commands.forMod("arbor").command("arbor");
+        builder.literal("reload", sub -> {
+            sub.permission(3);
+            if (mods.isEmpty()) {
+                sub.argument("mod", dev.danielstephenson.arbor.api.ArgType.WORD);
+            } else {
+                sub.argument("mod", dev.danielstephenson.arbor.api.ArgType.choice(mods.toArray(String[]::new)));
+            }
+            sub.executes(sender -> sender.reply(reload.apply(sender.args().string("mod"))));
+        });
         if (admin != null) {
             builder.literal("settings", c -> {
                 c.permission(3);
@@ -113,6 +119,6 @@ public final class ArborAgent {
                 });
             });
         }
-        builder.executes(sender -> sender.reply("arbor: " + mods.size() + " mod(s) loaded: " + String.join(", ", mods)));
+        builder.executes(sender -> sender.reply("arbor: " + mods.size() + " mod(s) loaded: " + String.join(", ", mods))); // also registers the tree
     }
 }

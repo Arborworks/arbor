@@ -272,17 +272,17 @@ final class EventBus implements ArborBridge.Sink {
     private Object dispatch(String event, Object a, Object b) {
         switch (event) {
             case HookPoint.SERVER_STARTED -> {
-                gameServer = a;
+                gameServer = WorldAccess.server = a;
                 startedNanos = System.nanoTime();
             }
-            case HookPoint.WORLD_SAVED -> gameServer = a;
+            case HookPoint.WORLD_SAVED -> gameServer = WorldAccess.server = a;
             case HookPoint.SERVER_STOPPING -> {
-                gameServer = a;
+                gameServer = WorldAccess.server = a;
                 stopping = true;
                 clearSidebar();
             }
             case HookPoint.SERVER_TICK -> {
-                gameServer = a;
+                gameServer = WorldAccess.server = a;
                 serverTicks++;
                 scheduler.tick();
                 checkMoves(a);
@@ -414,7 +414,21 @@ final class EventBus implements ArborBridge.Sink {
                 }
             }
         }
+        if (value instanceof PlayerDeath death) {
+            dropExtra(death);
+        }
         return value;
+    }
+
+    /** The drops listeners added with {@link PlayerDeath#addDrop}, spawned where the player died. */
+    private static void dropExtra(PlayerDeath death) {
+        for (PlayerDeath.Drop d : death.drops()) {
+            try {
+                death.player().dropItem(d.item(), d.count());
+            } catch (RuntimeException e) {
+                System.err.println("[arbor] could not drop " + d.count() + " x " + d.item().id() + " on death: " + e);
+            }
+        }
     }
 
     /**
@@ -614,6 +628,47 @@ final class EventBus implements ArborBridge.Sink {
             Object s = gameServer;
             return s == null || entityTypeId == null || at == null ? java.util.Optional.empty()
                     : java.util.Optional.ofNullable(GameAccess.spawnEntity(s, entityTypeId, at)).map(Facades::entityHandle);
+        }
+
+        @Override public boolean isLoaded(dev.danielstephenson.arbor.api.Location at) {
+            Object s = gameServer;
+            return s != null && at != null && WorldAccess.isLoaded(s, at);
+        }
+
+        @Override public java.util.Optional<String> blockState(dev.danielstephenson.arbor.api.Location at) {
+            Object s = gameServer;
+            return s == null || at == null ? java.util.Optional.empty() : WorldAccess.blockState(s, at);
+        }
+
+        @Override public boolean setBlockState(dev.danielstephenson.arbor.api.Location at, String state, boolean onlyIfReplaceable) {
+            Object s = gameServer;
+            return s != null && at != null && WorldAccess.setBlockState(s, at, state, onlyIfReplaceable);
+        }
+
+        @Override public List<dev.danielstephenson.arbor.api.EntityHandle> entitiesInBox(String dimension, double minX, double minY,
+                double minZ, double maxX, double maxY, double maxZ) {
+            Object s = gameServer;
+            return s == null || dimension == null ? List.of()
+                    : WorldAccess.entitiesInBox(s, dimension, minX, minY, minZ, maxX, maxY, maxZ).stream().map(Facades::entityHandle).toList();
+        }
+
+        @Override public boolean isContainer(dev.danielstephenson.arbor.api.Location at) {
+            Object s = gameServer;
+            return s != null && at != null && WorldAccess.isContainer(s, at);
+        }
+
+        @Override public java.util.Optional<dev.danielstephenson.arbor.api.EntityHandle> takeItem(
+                dev.danielstephenson.arbor.api.Location container, String face, int count, dev.danielstephenson.arbor.api.Location dropAt) {
+            Object s = gameServer;
+            return s == null || container == null || dropAt == null ? java.util.Optional.empty()
+                    : java.util.Optional.ofNullable(WorldAccess.takeItem(s, container, face, count, dropAt)).map(Facades::entityHandle);
+        }
+
+        @Override public int insertItem(dev.danielstephenson.arbor.api.EntityHandle itemEntity,
+                dev.danielstephenson.arbor.api.Location container, String face, int max) {
+            Object s = gameServer;
+            return s == null || itemEntity == null || container == null ? 0
+                    : WorldAccess.insertItem(s, itemEntity.handle(), container, face, max);
         }
 
         @Override public String toString() { return "Server(tick " + serverTicks + ")"; }
