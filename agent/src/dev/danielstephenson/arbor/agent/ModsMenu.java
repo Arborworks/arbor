@@ -93,7 +93,6 @@ final class ModsMenu {
         } else {
             b.line(GRAY + "Not connected to an Arbor server");
         }
-        b.button(themeLabel(), this::toggleTheme);
         for (ModRegistry.Info m : mods) {
             Supplier<ModScreen> config = registry.configScreen(m.id());
             if (config != null) {
@@ -107,6 +106,8 @@ final class ModsMenu {
         if (dir != null) {
             b.button("Open mods folder", c -> openFolder(dir));
         }
+        // Last, so the mod rows and their Configure buttons keep their places
+        b.button(themeLabel(), this::toggleTheme);
         b.footerButton("Done", Client::closeScreen);
         return b.build();
     }
