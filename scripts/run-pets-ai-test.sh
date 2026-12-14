@@ -43,7 +43,8 @@ sleep 3
 # ---- a pig and a wolf at spawn; data in the side file ----
 in_overworld 0 0 "summon minecraft:pig ~ ~ ~ $TAGGED"
 in_overworld 3 0 "summon minecraft:wolf ~ ~ ~ $TAGGED"
-sleep 3
+wait_for 'ai load minecraft:pig' 60
+wait_for 'ai load minecraft:wolf' 60
 echo arboraidata >&3
 wait_for 'ai data set minecraft:wolf' 30
 wait_for 'ai known 2' 30
@@ -86,8 +87,11 @@ echo "proof: the pig's live NBT carries no Arbor key and no mod data"
 echo "forceload add 1000 1000" >&3
 wait_for 'Marked chunk' 30
 sleep 2
+PIG_LOADS=$(grep -c 'ai load minecraft:pig' console.log || true)
 in_overworld 1000 1000 "summon minecraft:pig ~ ~ ~ $TAGGED"
-sleep 2
+# wait for the new pig's load event (the chunk at 1000,1000 may still be generating on a busy machine)
+for _ in $(seq 1 60); do [ "$(grep -c 'ai load minecraft:pig' console.log || true)" -gt "$PIG_LOADS" ] && break; sleep 1; done
+[ "$(grep -c 'ai load minecraft:pig' console.log || true)" -gt "$PIG_LOADS" ] || { echo "FAIL: the pig at 1000,1000 never loaded" >&2; exit 1; }
 echo arboraidata >&3
 wait_for 'ai known 3' 30
 FAR=$(grep 'ai data set minecraft:pig' console.log | tail -1 | sed -E 's/.*pig ([0-9a-f-]{36}).*/\1/')
