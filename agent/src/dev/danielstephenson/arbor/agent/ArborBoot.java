@@ -24,7 +24,7 @@ final class ArborBoot {
             TreeTheme.shared().init(modsDir.toAbsolutePath().normalize().resolveSibling("config"));
         }
         List<String> mods = loader.loadAll();
-        ArborAgent.registerBuiltins(commands, mods);
+        ArborAgent.registerBuiltins(commands, mods, loader::reloadConfig);
         ArborBridge.install(bus);
 
         // The hook table depends on the game version (version.json in the game jar). The system loader

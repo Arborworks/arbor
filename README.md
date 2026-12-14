@@ -228,6 +228,37 @@ The Mods screen lists them next to the example mod:
 ![The kdr sidebar on the right of the screen](docs/media/gallery-kdr-sidebar.png)
 *kdr: `/kdrboard` turns on a server-driven sidebar.*
 
+### Gallery: more mods and the client UI
+
+The Mods screen, now with the client mods (the minimap and the example mod) and the five server mods of this test server. The HUD shows the minimap with its coordinate panel in the top-left corner, the economy mod's balance sidebar on the right and the example mod's labels in the other corners:
+
+![The Mods screen listing client mods Minimap and Hello Arbor, and on this server economy, hello-arbor, homes, kdr and mailboxes, with Configure buttons](docs/media/gallery-mods-screen-servermods.png)
+
+![The HUD: the round minimap and its coordinate panel top left, the Coinpurse sidebar on the right, and the example mod's TOP RIGHT, BOTTOM LEFT and BOTTOM RIGHT labels](docs/media/gallery-hud-minimap-coords.png)
+
+Screens and text from the other mods (each repo's README has more):
+
+![The kdr leaderboard screen with eight example players ranked by K/D](docs/media/gallery-kdrtop-screen.png)
+*kdr: `/kdrtop` opens a table screen.*
+
+![The Homes screen with three homes, each with Go and Delete buttons](docs/media/ui-server-screen-rows-fit.png)
+*homes: `/homes` lists the homes with Go and Delete.*
+
+![The Mailbox screen with three new messages from AliceBot, each with Read and Delete](docs/media/gallery-mailbox-inbox.png)
+*mailboxes: `/mail` opens the inbox.*
+
+![The text map from /nations map with the legend "+ you # your nation . wilderness"](docs/media/gallery-nations-map.png)
+*nations: `/nations map` prints the chunks around the player.*
+
+![The title "Rivermark, Your nation" shown on entering claimed land](docs/media/gallery-nations-title.png)
+*nations: a title shows the owner of the chunk the player walks into.*
+
+![/pets list in the chat with two tamed pets, Bessie the cow and Truffle the pig, and the pig in front of the player](docs/media/gallery-pets-list.png)
+*pets: `/pets list` shows the tamed mobs, their mode and which one is selected.*
+
+![The minimap in the top-left corner at its default size](docs/media/gallery-minimap-corner.png)
+*minimap: a client mod that draws a corner map from the loaded chunks.*
+
 The screenshots are retaken with `scripts/client-steps-doc-shots-gallery.sh` (the header explains how).
 
 ## Install
