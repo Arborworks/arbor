@@ -1,6 +1,6 @@
 # Design: registries, blocks and items (Minecraft Java Edition 26.3)
 
-Status: design; **phase 0 for items done, phase 1a (A0 virtual items) implemented, and registered items (A1, items only, server and client) implemented and proven in lane R** (`docs/registries-phase0.md`, "Phase 2-4"; blocks: experimental prototype, phase 0 measured) (`docs/registries-phase0.md`; blocks, 1b onward and the rest of phase 0 are not started). Target: the official, unmodified 26.3 jars loaded
+Status: design; **phase 0 for items done, phase 1a (A0 virtual items) and phase 1b (A0 virtual blocks, `docs/hooks.md` "Virtual blocks") implemented, and registered items (A1, items only, server and client) implemented and proven in lane R** (`docs/registries-phase0.md`, "Phase 2-4"; blocks: experimental prototype, phase 0 measured) (`docs/registries-phase0.md`; blocks, 1b onward and the rest of phase 0 are not started). Target: the official, unmodified 26.3 jars loaded
 through the Arbor agent (`docs/hooks.md`). Game claims were checked with `javap` on the 26.3 jars
 unless marked **UNVERIFIED**. Class and method names only; no game code. Section 10 lists sources.
 
@@ -323,7 +323,7 @@ names to those static fields.
 |-------|-------------|-------|
 | 0 | Gating research, no feature code. Javap scans: all callers of `Block.getId`, `BLOCK_STATE_REGISTRY.getId`, `PalettedContainer.write`, every `holderRegistry` stream codec, recipe/level-event/particle packets. Probes on a throwaway world: vanilla client behaviour on an out-of-range block-state or item id; on an unanswered login custom query; chunk/container loading after an unknown key; whether `Bootstrap.validate` / `CreativeModeTabs.validate` throw for a mod entry without lang keys; the `PackRepository` source hook; a vanilla-client test that `item_model` renders a pack definition; whether vanilla tolerates an extra file/key beside the world | notes in `docs/hooks.md` |
 | 1a | A0 items: `ItemHandle.give`, component patch, `item_model` | real server, vanilla bot, then a real vanilla client |
-| 1b | A0 blocks: `BlockHandle.place`, identity records (section 5), `block_use`/`block_break` dispatch | removal and kill -9 tests, copy tests (section 5 rules) |
+| 1b (done) | A0 blocks: `VirtualBlock.place` (the api names are `VirtualBlock`/`VirtualBlockSpec`, apart from the experimental `BlockHandle`), identity records (section 5), `block_use`/`block_break` dispatch | removal and kill -9 tests, copy tests (section 5 rules) |
 | 1c | Resource pack push and mod data pack source | needs the phase-0 `PackRepository` result |
 | 2 | Manifest, backups, `--arbor-scan` | scratch-world runs |
 | later | A1 (real entries with substitution) only if phase-0 scans prove the encode and save seams; B is a separate client-agent project | separate design |

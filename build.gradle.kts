@@ -73,10 +73,18 @@ val clientTestMods by tasks.registering(Sync::class) {
     into(layout.buildDirectory.dir("client-test-mods"))
 }
 
+/** The virtual block demo mod (scripts/run-test-vblocks.sh). */
+val vblockTestMods by tasks.registering(Sync::class) {
+    group = "build"
+    description = "Builds the virtual block demo mod into build/vblock-test-mods."
+    from(project(":tests:mods:vblock-demo").tasks.named("jar"))
+    into(layout.buildDirectory.dir("vblock-test-mods"))
+}
+
 tasks.register("check") {
     group = "verification"
     description = "Builds the jars and runs the smoke test (plus TransformCheck when the game jars are given)."
-    dependsOn(jars, testMods, clientTestMods, ":examples:getting-started:jar", ":examples:grove:jar", ":examples:grove:groveTest", ":examples:strata-arcade:jar", ":examples:strata-arcade:strataArcadeTest", ":test:smokeTest", ":test:robustnessTest", ":test:uiWireTest", ":test:serverScreensTest", ":test:transformCheck")
+    dependsOn(jars, testMods, clientTestMods, vblockTestMods, ":examples:getting-started:jar", ":examples:grove:jar", ":examples:grove:groveTest", ":examples:strata-arcade:jar", ":examples:strata-arcade:strataArcadeTest", ":test:smokeTest", ":test:robustnessTest", ":test:uiWireTest", ":test:serverScreensTest", ":test:virtualBlocksTest", ":test:transformCheck")
 }
 
 /**

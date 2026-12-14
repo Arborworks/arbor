@@ -214,7 +214,11 @@
       {"name": "registeredBlockIds", "params": [], "returns": "List<String>", "default": false, "static": false},
       {"name": "registeredItemIds", "params": [], "returns": "List<String>", "default": false, "static": false},
       {"name": "shaped", "params": [{"name": "id", "type": "String"}, {"name": "result", "type": "String"}, {"name": "count", "type": "int"}, {"name": "pattern", "type": "List<String>"}, {"name": "key", "type": "Map<Character, String>"}], "returns": "void", "default": true, "static": false},
-      {"name": "shapeless", "params": [{"name": "id", "type": "String"}, {"name": "result", "type": "String"}, {"name": "count", "type": "int"}, {"name": "ingredients", "type": "String[]"}], "returns": "void", "default": true, "static": false}
+      {"name": "shapeless", "params": [{"name": "id", "type": "String"}, {"name": "result", "type": "String"}, {"name": "count", "type": "int"}, {"name": "ingredients", "type": "String[]"}], "returns": "void", "default": true, "static": false},
+      {"name": "virtualBlock", "params": [{"name": "id", "type": "String"}], "returns": "Optional<VirtualBlock>", "default": true, "static": false},
+      {"name": "virtualBlock", "params": [{"name": "id", "type": "String"}, {"name": "spec", "type": "VirtualBlockSpec"}], "returns": "VirtualBlock", "default": true, "static": false},
+      {"name": "virtualBlockAt", "params": [{"name": "at", "type": "Location"}], "returns": "Optional<VirtualBlockRecord>", "default": true, "static": false},
+      {"name": "virtualBlockRecords", "params": [], "returns": "List<VirtualBlockRecord>", "default": true, "static": false}
     ]},
     {"name": "DamageEvent", "kind": "interface", "extends": ["Cancellable"], "methods": [
       {"name": "amount", "params": [], "returns": "float", "default": false, "static": false},
@@ -772,6 +776,54 @@
       {"name": "equals", "params": [{"name": "o", "type": "Object"}], "returns": "boolean", "default": false, "static": false},
       {"name": "hashCode", "params": [], "returns": "int", "default": false, "static": false},
       {"name": "toString", "params": [], "returns": "String", "default": false, "static": false}
+    ]},
+    {"name": "VirtualBlock", "kind": "interface", "methods": [
+      {"name": "adopt", "params": [{"name": "at", "type": "Location"}, {"name": "state", "type": "String"}], "returns": "boolean", "default": false, "static": false},
+      {"name": "id", "params": [], "returns": "String", "default": false, "static": false},
+      {"name": "isAt", "params": [{"name": "at", "type": "Location"}], "returns": "boolean", "default": false, "static": false},
+      {"name": "onBreak", "params": [{"name": "handler", "type": "Consumer<VirtualBlockBreak>"}], "returns": "VirtualBlock", "default": false, "static": false},
+      {"name": "onPlace", "params": [{"name": "handler", "type": "Function<VirtualBlockPlace, String>"}], "returns": "VirtualBlock", "default": false, "static": false},
+      {"name": "onStale", "params": [{"name": "handler", "type": "Consumer<VirtualBlockRecord>"}], "returns": "VirtualBlock", "default": false, "static": false},
+      {"name": "onUse", "params": [{"name": "handler", "type": "Consumer<VirtualBlockUse>"}], "returns": "VirtualBlock", "default": false, "static": false},
+      {"name": "place", "params": [{"name": "at", "type": "Location"}, {"name": "state", "type": "String"}, {"name": "onlyIfReplaceable", "type": "boolean"}], "returns": "boolean", "default": false, "static": false},
+      {"name": "recordAt", "params": [{"name": "at", "type": "Location"}], "returns": "Optional<VirtualBlockRecord>", "default": false, "static": false},
+      {"name": "records", "params": [], "returns": "List<VirtualBlockRecord>", "default": false, "static": false},
+      {"name": "remove", "params": [{"name": "at", "type": "Location"}, {"name": "clearBlock", "type": "boolean"}], "returns": "boolean", "default": false, "static": false},
+      {"name": "spec", "params": [], "returns": "VirtualBlockSpec", "default": false, "static": false}
+    ]},
+    {"name": "VirtualBlockBreak", "kind": "interface", "extends": ["CancellableBlockEvent"], "methods": [
+      {"name": "block", "params": [], "returns": "VirtualBlock", "default": false, "static": false},
+      {"name": "record", "params": [], "returns": "VirtualBlockRecord", "default": false, "static": false}
+    ]},
+    {"name": "VirtualBlockPlace", "kind": "interface", "methods": [
+      {"name": "block", "params": [], "returns": "VirtualBlock", "default": false, "static": false},
+      {"name": "dimension", "params": [], "returns": "String", "default": false, "static": false},
+      {"name": "player", "params": [], "returns": "Player", "default": false, "static": false},
+      {"name": "pos", "params": [], "returns": "BlockPos", "default": false, "static": false},
+      {"name": "state", "params": [], "returns": "String", "default": false, "static": false},
+      {"name": "yaw", "params": [], "returns": "float", "default": false, "static": false}
+    ]},
+    {"name": "VirtualBlockRecord", "kind": "record", "components": [{"name": "id", "type": "String"}, {"name": "dimension", "type": "String"}, {"name": "x", "type": "int"}, {"name": "y", "type": "int"}, {"name": "z", "type": "int"}, {"name": "state", "type": "String"}], "methods": [
+      {"name": "equals", "params": [{"name": "o", "type": "Object"}], "returns": "boolean", "default": false, "static": false},
+      {"name": "hashCode", "params": [], "returns": "int", "default": false, "static": false},
+      {"name": "location", "params": [], "returns": "Location", "default": false, "static": false},
+      {"name": "pos", "params": [], "returns": "BlockPos", "default": false, "static": false},
+      {"name": "toString", "params": [], "returns": "String", "default": false, "static": false}
+    ]},
+    {"name": "VirtualBlockSpec", "kind": "record", "components": [{"name": "standIn", "type": "String"}, {"name": "name", "type": "String"}, {"name": "item", "type": "String"}, {"name": "dropInCreative", "type": "boolean"}, {"name": "ignoredProperties", "type": "List<String>"}], "methods": [
+      {"name": "dropInCreative", "params": [{"name": "drop", "type": "boolean"}], "returns": "VirtualBlockSpec", "default": false, "static": false},
+      {"name": "equals", "params": [{"name": "o", "type": "Object"}], "returns": "boolean", "default": false, "static": false},
+      {"name": "hashCode", "params": [], "returns": "int", "default": false, "static": false},
+      {"name": "ignoring", "params": [{"name": "properties", "type": "String[]"}], "returns": "VirtualBlockSpec", "default": false, "static": false},
+      {"name": "item", "params": [{"name": "itemId", "type": "String"}], "returns": "VirtualBlockSpec", "default": false, "static": false},
+      {"name": "name", "params": [{"name": "text", "type": "String"}], "returns": "VirtualBlockSpec", "default": false, "static": false},
+      {"name": "stand", "params": [{"name": "vanillaBlock", "type": "String"}], "returns": "VirtualBlockSpec", "default": false, "static": true},
+      {"name": "standInBlock", "params": [], "returns": "String", "default": false, "static": false},
+      {"name": "toString", "params": [], "returns": "String", "default": false, "static": false}
+    ]},
+    {"name": "VirtualBlockUse", "kind": "interface", "extends": ["BlockInteractEvent"], "methods": [
+      {"name": "block", "params": [], "returns": "VirtualBlock", "default": false, "static": false},
+      {"name": "record", "params": [], "returns": "VirtualBlockRecord", "default": false, "static": false}
     ]},
     {"name": "WorldSaved", "kind": "record", "components": [{"name": "shutdown", "type": "boolean"}], "methods": [
       {"name": "equals", "params": [{"name": "o", "type": "Object"}], "returns": "boolean", "default": false, "static": false},

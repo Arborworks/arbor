@@ -4,8 +4,8 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Virtual content (design A0): things a mod adds without touching the game's registries. Today
- * only items; blocks come next.
+ * Virtual content (design A0): things a mod adds without touching the game's registries. Items
+ * ({@link #item}) and blocks ({@link #virtualBlock}).
  */
 public interface Content {
     /**
@@ -48,6 +48,32 @@ public interface Content {
 
     /** The ids of the blocks registered with {@link #registerBlock}, sorted. */
     List<String> registeredBlockIds();
+
+    /**
+     * Defines a virtual block (design A0): an ordinary vanilla stand-in block plus an identity record Arbor keeps beside
+     * the world. {@code id} is {@code <mod>:<name>} with this mod's id as the namespace, same rules as {@link #item}.
+     * Behaviour comes from the handlers on the returned {@link VirtualBlock}. Removing the mod leaves a valid vanilla
+     * world with the stand-in blocks. Defining the same id twice replaces the first. Server side only is useful: on a
+     * client the handle exists but never fires. Needs Arbor 0.8.0 or later.
+     */
+    default VirtualBlock virtualBlock(String id, VirtualBlockSpec spec) {
+        throw new UnsupportedOperationException("virtual blocks need Arbor 0.8.0 or later");
+    }
+
+    /** The virtual block of this mod with that id, if defined. */
+    default Optional<VirtualBlock> virtualBlock(String id) {
+        throw new UnsupportedOperationException("virtual blocks need Arbor 0.8.0 or later");
+    }
+
+    /** The valid record at the location, for any of this mod's virtual blocks. A stale record is dropped by the look. */
+    default Optional<VirtualBlockRecord> virtualBlockAt(Location at) {
+        throw new UnsupportedOperationException("virtual blocks need Arbor 0.8.0 or later");
+    }
+
+    /** A snapshot of every record of this mod (for a mod that builds its own in-memory index at load). */
+    default List<VirtualBlockRecord> virtualBlockRecords() {
+        throw new UnsupportedOperationException("virtual blocks need Arbor 0.8.0 or later");
+    }
 
     /** A defined item (of any mod), by full id. */
     Optional<ItemHandle> item(String id);

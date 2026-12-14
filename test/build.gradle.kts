@@ -95,6 +95,12 @@ val serverScreensTest by tasks.registering(JavaExec::class) {
     classpath = sourceSets.main.get().runtimeClasspath
     mainClass.set("dev.danielstephenson.arbor.agent.ServerScreensTest")
 }
+val virtualBlocksTest by tasks.registering(JavaExec::class) {
+    group = "verification"
+    description = "Virtual block records (atomic files, stale handling) and the place/use/break flow against a fake world (no game)."
+    classpath = sourceSets.main.get().runtimeClasspath
+    mainClass.set("dev.danielstephenson.arbor.agent.VirtualBlocksTest")
+}
 // The language-neutral API schema (docs/api-schema.json), generated from the compiled api module by reflection.
 // `./gradlew apiSchema` rewrites the checked-in copy; `apiSchemaCheck` (part of `check`) fails when it is stale.
 val apiSchemaFile = rootProject.layout.projectDirectory.file("docs/api-schema.json").asFile

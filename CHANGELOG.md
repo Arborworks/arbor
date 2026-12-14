@@ -16,6 +16,14 @@
   player. Nothing is saved to the world. New hook point `custom_click`. Default method throws "needs Arbor 0.8.0 or later" on an
   older Arbor. See docs/dialogs.md and docs/hooks.md. Proof: `scripts/run-test-server.sh` (join bot answers a dialog, replays and
   forges answers) and `scripts/client-steps-dialog.sh` (real client).
+- **Virtual blocks (design A0, phase 1b).** `Content.virtualBlock(id, VirtualBlockSpec)` returns a `VirtualBlock`: an ordinary vanilla
+  stand-in block plus an identity record Arbor keeps in `arbor-data/<mod>/blocks/` (atomic per-region JSON), never in the world. The mod gets
+  `onPlace` (pick the final state or refuse), `onUse`, `onBreak` and `onStale`; breaking drops the mod's virtual item instead of the stand-in's
+  vanilla drop; a record whose block was changed by anything else (piston, explosion, `/setblock`, another mod) is dropped, never applied.
+  Also `place`, `adopt`, `remove`, `isAt`, `recordAt`, `Content.virtualBlockAt` and `virtualBlockRecords`. Names are kept apart from the
+  experimental registered `BlockSpec`/`BlockHandle`. Default methods throw "needs Arbor 0.8.0 or later". No new game names (docs/hooks.md,
+  "Virtual blocks"). Proof: `scripts/run-test-vblocks.sh` (kill -9, world copies, mod removal on scratch worlds) and `VirtualBlocksTest`.
+  Showcases: the `conveyors` and `economy` mods.
 - **Conveyor API (virtual blocks, item entities, containers):** new default methods, each throwing "needs Arbor 0.8.0 or later" on an older Arbor.
   `Server.isLoaded(Location)`, `blockState(Location)` / `setBlockState(Location, String, boolean onlyIfReplaceable)` (vanilla state strings,
   never loads a chunk), `entitiesInBox(dimension, ...)`, `isContainer`, `takeItem(container, face, count, dropAt)` and `insertItem(entity,
