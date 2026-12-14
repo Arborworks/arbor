@@ -144,7 +144,7 @@ public interface Player {
 
     /**
      * Plays a vanilla sound (such as {@code minecraft:block.note_block.pling}) to this player only, at their
-     * position. {@code volume} 1 is normal (above 1 carries further); {@code pitch} 0.5 to 2 (1 is normal).
+     * position. {@code volume} 1 is normal (above 1 carries further, up to 10; higher is lowered to 10); {@code pitch} 0.5 to 2 (1 is normal).
      * Throws IllegalArgumentException for an unknown sound id. Needs no client mod.
      *
      * @since 0.8.0

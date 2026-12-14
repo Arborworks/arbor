@@ -98,6 +98,7 @@ final class Facades {
             }
             @Override public void playSound(dev.danielstephenson.arbor.api.Location at, String soundId, float volume, float pitch) {
                 GameEffects.checkSoundArgs(volume, pitch);
+                volume = GameEffects.clampVolume(volume);
                 if (at == null) {
                     throw new IllegalArgumentException("a location is required");
                 }

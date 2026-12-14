@@ -67,7 +67,8 @@ public interface Server {
 
     /**
      * Plays a vanilla sound at the location to every player in that dimension who is close enough to hear it
-     * (16 blocks, more when {@code volume} is above 1). Throws IllegalArgumentException for an unknown sound id
+     * (16 blocks, more when {@code volume} is above 1; a volume above 10 is lowered to 10, so the range is at most
+     * 160 blocks). Throws IllegalArgumentException for an unknown sound id
      * or dimension. Needs no client mod.
      *
      * @since 0.8.0
@@ -79,7 +80,9 @@ public interface Server {
     /**
      * Shows a vanilla particle to every player within 32 blocks of the location. See
      * {@link Player#spawnParticle} for the arguments and limits. Throws IllegalArgumentException for an unknown
-     * particle id or dimension.
+     * particle id or dimension. Each call may send up to 1000 particles to every player in range and there is no
+     * per-mod budget: a mod that calls this every tick with large counts can flood clients, so keep counts small
+     * and calls infrequent.
      *
      * @since 0.8.0
      */

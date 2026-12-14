@@ -651,6 +651,7 @@ final class EventBus implements ArborBridge.Sink {
 
         @Override public void playSound(dev.danielstephenson.arbor.api.Location at, String soundId, float volume, float pitch) {
             GameEffects.checkSoundArgs(volume, pitch);
+            volume = GameEffects.clampVolume(volume);
             Object s = effectsServer(at);
             Object holder = GameEffects.soundHolder(s, soundId);
             double range = GameEffects.HEAR_BLOCKS * Math.max(1f, volume);

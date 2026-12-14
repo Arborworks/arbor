@@ -4,7 +4,7 @@
 
 - **Sounds, particles and name tags a vanilla client shows (L3).** `Player.playSound(id, volume, pitch)`,
   `Player.playSound(Location, ...)`, `Player.spawnParticle(Location, id, count, spread, speed)` and the same two on
-  `Server` (nearby players: 16 blocks for sounds, 32 for particles). Vanilla ids such as
+  `Server` (nearby players: 16 blocks for sounds, 32 for particles; sound volume is capped at 10; name tags of offline players are kept and sent on join). Vanilla ids such as
   `minecraft:block.note_block.pling`; an unknown id fails with an `IllegalArgumentException`. Only particles without extra
   data (flame, heart, smoke...) are supported. `Server.nameTags()` sets a prefix, suffix and colour on a player (tab and
   above the head), sent as packets only: nothing is written to the world's scoreboard data, so a world loads the same
