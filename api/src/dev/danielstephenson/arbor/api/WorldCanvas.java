@@ -9,7 +9,8 @@ package dev.danielstephenson.arbor.api;
  * way the game's own debug shapes treat it. At most {@link #MAX_SHAPES} shapes a frame per mod are drawn, the rest are
  * ignored with one log line. A server can turn world drawing off with the feature policy {@link #POLICY_KEY}
  * ({@code "off"}, see {@link Client#serverPolicy}): the listener is then not called at all. A mod that draws something
- * the player relies on should check that policy and say so when it is off.
+ * the player relies on should check that policy and say so when it is off. A canvas is valid only inside the
+ * callback that received it: calls made on a kept reference after the callback returned are ignored.
  *
  * @since 0.8.0
  */

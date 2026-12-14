@@ -11,17 +11,29 @@ final class GameWorldCanvas implements WorldCanvas {
     private final Object game;
     private final CanvasBudget budget;
     private boolean seeThrough;
+    private boolean closed;
 
     GameWorldCanvas(Object game, CanvasBudget budget) {
         this.game = game;
         this.budget = budget;
     }
 
+    /** Ends the frame: later calls on this canvas (a kept reference) draw nothing. */
+    void close() {
+        closed = true;
+    }
+
     @Override public void seeThrough(boolean seeThrough) {
+        if (closed) {
+            return;
+        }
         this.seeThrough = seeThrough;
     }
 
     @Override public void blockOutline(int x, int y, int z, int color) {
+        if (closed) {
+            return;
+        }
         if (!budget.take()) {
             return;
         }
@@ -30,6 +42,9 @@ final class GameWorldCanvas implements WorldCanvas {
     }
 
     @Override public void box(double x1, double y1, double z1, double x2, double y2, double z2, int color) {
+        if (closed) {
+            return;
+        }
         WorldShapes.finite(x1, y1, z1, x2, y2, z2);
         if (!budget.take()) {
             return;
@@ -39,6 +54,9 @@ final class GameWorldCanvas implements WorldCanvas {
     }
 
     @Override public void filledBox(double x1, double y1, double z1, double x2, double y2, double z2, int color) {
+        if (closed) {
+            return;
+        }
         WorldShapes.finite(x1, y1, z1, x2, y2, z2);
         if (!budget.take()) {
             return;
@@ -48,6 +66,9 @@ final class GameWorldCanvas implements WorldCanvas {
     }
 
     @Override public void line(double x1, double y1, double z1, double x2, double y2, double z2, int color, float width) {
+        if (closed) {
+            return;
+        }
         WorldShapes.finite(x1, y1, z1, x2, y2, z2);
         float w = WorldShapes.width(width);
         if (!budget.take()) {
@@ -57,6 +78,9 @@ final class GameWorldCanvas implements WorldCanvas {
     }
 
     @Override public void label(String text, double x, double y, double z, int color, float scale) {
+        if (closed) {
+            return;
+        }
         WorldShapes.finite(x, y, z);
         String t = WorldShapes.label(text);
         float s = WorldShapes.scale(scale);

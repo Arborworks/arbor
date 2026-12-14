@@ -6,7 +6,7 @@
   `onScreenClosed`, `onDimensionChanged`, `onPlayerListJoin`, `onPlayerListLeave` (new hooks on the chat component, `Gui.setScreen`,
   the respawn and player-info handlers). `ClientEvents.onWorldDraw(WorldCanvas)`: block and box outlines, filled boxes,
   lines and camera-facing labels in the 3D world, drawn through the game's gizmos (depth-tested, optional see-through),
-  immediate-mode, 512 shapes a frame per mod, off when a server sets the feature policy `worlddraw=off`.
+  immediate-mode, 512 shapes a frame per mod (a canvas kept past its callback draws nothing), off when a server sets the feature policy `worlddraw=off`.
   `Client.isMouseDown(button)` (left, right, middle). Default methods throw "needs Arbor 0.8.0 or later". Proof: transform
   checks of the new hooks and reflected members against the 26.3 client jar, `WorldShapesChecks`; no in-game run yet.
   See docs/hooks.md.

@@ -133,7 +133,8 @@ public interface ClientEvents {
     }
 
     /**
-     * A player was removed from the tab list (the listener gets the name; empty when the client never learned it).
+     * A player was removed from the tab list (the listener gets the name; empty when the client never learned it). The client remembers at most 4096
+     * player names for this, so on a larger list a leaving player's name may be reported as empty.
      *
      * @since 0.8.0
      */
