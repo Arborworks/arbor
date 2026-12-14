@@ -134,6 +134,17 @@ public interface Server {
     }
 
     /**
+     * The surface of one loaded chunk in a single call: for each of the 256 columns the top block's y, block id and vanilla
+     * map colour id, read from the game's own heightmap (see {@link ChunkSurface}). Empty for an unknown dimension or a chunk
+     * that is not loaded; it never loads or generates a chunk. For a live world map this replaces 256 {@link #blockState}
+     * calls per chunk. Call it on the server thread (a command, an event or a sync task); the result is a copy that any
+     * thread may keep and read.
+     */
+    default Optional<ChunkSurface> chunkSurface(String dimension, int chunkX, int chunkZ, ChunkSurface.Kind kind) {
+        throw new UnsupportedOperationException("chunk surfaces need Arbor 0.8.0 or later");
+    }
+
+    /**
      * Sets the block at the location to a vanilla state string (see {@link #blockState}; a bare id like
      * {@code minecraft:air} takes the block's default state). The game's usual block update and client sync
      * follow. With {@code onlyIfReplaceable} the old block must be air or replaceable (grass, snow layers, water)

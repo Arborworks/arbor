@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Chunk surface (bulk chunk read).** `Server.chunkSurface(dimension, chunkX, chunkZ, ChunkSurface.Kind)` -> `Optional<ChunkSurface>`: the top y,
+  top block id and vanilla map colour id of all 256 columns of a loaded chunk in one call (`WORLD_SURFACE` or `MOTION_BLOCKING` heightmap), as a
+  copy. Empty for an unloaded chunk or unknown dimension; never loads or generates a chunk. Default method throws "needs Arbor 0.8.0 or later".
+  No new hook points. Proof: `scripts/run-test-server.sh` (`/arborchunk` compares every column with `blockState` and logs the timing). See
+  docs/hooks.md, "Chunk surface". Built for the worldmap mod's live tiles.
 - **Effects (sounds and particles for vanilla clients).** `Server.effects()` -> `Effects.playSound(Location, soundId, Channel, volume, pitch)`
   (everyone in the dimension within the game's range; returns how many were sent it), `playSound(Player, ...)` (one player
   only), `spawnParticles(Location, particleId, count, spreadX, spreadY, spreadZ, speed)` and `spawnParticles(Player, Location, ...)`.

@@ -391,6 +391,15 @@ a vanilla stand-in block state in the world and keeps its own identity record (t
   such blocks holds ordinary block states only. Without `onlyIfReplaceable` any block is replaced (a chest's
   contents are lost), so a mod removing its own stand-in should check `blockState` first. Like every world call here, use these on
   the server thread, not from an async task.
+- **Chunk surface.** `Server.chunkSurface(dimension, chunkX, chunkZ, kind)` is `ServerChunkCache.getChunkNow(int, int)` (null when the
+  chunk is not loaded, so it never loads or generates one; empty then, and for an unknown dimension). For each of the 256 columns it reads
+  `ChunkAccess.getHeight(Heightmap.Types, x, z)` (`WORLD_SURFACE` or `MOTION_BLOCKING`, chosen by `ChunkSurface.Kind`; the value is the
+  first free y, so the top block is one below), `ChunkAccess.getMinY()` (an empty column gives `minY - 1`), `LevelChunk.getBlockState(BlockPos)`,
+  `BlockState.getBlock()`, `BuiltInRegistries.BLOCK.getKey(Block)` (block id) and `BlockStateBase.getMapColor(BlockGetter, BlockPos)` with
+  `MapColor.id` (0 to 63, as a filled map shows it). The result is a copy (plain arrays and a palette), so any thread may keep it; the
+  call itself reads the live chunk, so make it on the server thread. Proven by `check.sh` (command `/arborchunk`): all 256 columns agree with
+  `blockState` for both kinds, an unloaded chunk and an unknown dimension give empty, and the log carries ms per chunk for one call against
+  512 `blockState` calls.
 - **Entities.** `Server.entitiesInBox(dimension, min x/y/z, max x/y/z)` is `Level.getEntities(null, AABB)`. `EntityHandle.velocity()` /
   `setVelocity(Vec3)` are `getDeltaMovement` / `setDeltaMovement`, and `setVelocity` also sends `ClientboundSetEntityMotionPacket(id, vec)` with
   `ServerChunkCache.sendToTrackingPlayersAndSelf`: the game's own entity tracker only sends a motion packet when the velocity changed from the

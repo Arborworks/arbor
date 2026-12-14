@@ -761,6 +761,13 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   for _ in $(seq 1 $((60 * ${ARBOR_WAIT_SCALE:-3}))); do [ "$(grep -c "bot: hologram $HOLO added" bot4.log)" -gt "$adds" ] && break; sleep 1; done
   [ "$(grep -c "bot: hologram $HOLO added" bot4.log)" -gt "$adds" ] || { echo "the hologram did not come back into range" >&2; exit 1; }
   echo "proof: hologram sent, text and look changed, per-mod cap (64) and bad input refused, gone when moved out of range, back when moved in"
+  # Chunk surface: one call per chunk against 512 blockState calls; the loaded chunk matches column for column, an unloaded
+  # chunk and an unknown dimension give empty (and load nothing).
+  echo "arborchunk ArborBot" >&3
+  wait_for 'chunk surface: unloaded chunk empty true, unknown dimension empty true, chunk still unloaded true' 60
+  grep -q 'chunk surface WORLD_SURFACE: 256/256 columns match blockState' "$LOG" || { echo "FAIL: WORLD_SURFACE does not match blockState" >&2; grep 'chunk surface' "$LOG" >&2; exit 1; }
+  grep -q 'chunk surface MOTION_BLOCKING: 256/256 columns match blockState' "$LOG" || { echo "FAIL: MOTION_BLOCKING does not match blockState" >&2; grep 'chunk surface' "$LOG" >&2; exit 1; }
+  echo "proof: $(grep -m1 'chunk surface WORLD_SURFACE' "$LOG" | sed -E 's/.*chunk surface/chunk surface/')"
   # Display models: a windmill of block and item display entities, packets only. The bot sees every part come with
   # its data, the blades turn (more data packets, interpolated by the client), the whole model move (teleports) and
   # turn, then go; the level holds no display entity; the saved world has none (checked below).

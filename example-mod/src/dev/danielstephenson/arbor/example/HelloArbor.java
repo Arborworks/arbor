@@ -672,6 +672,52 @@ public final class HelloArbor implements ArborMod {
                         log.info("hologram refused: " + e.getMessage());
                     }
                 });
+        commands.command("arborchunk").permission(2).argument("target", ArgType.PLAYER).executes(sender -> {
+            Location at = sender.args().player("target").location();
+            var server = context.server();
+            String dim = at.dimension();
+            int cx = Math.floorDiv((int) Math.floor(at.x()), 16);
+            int cz = Math.floorDiv((int) Math.floor(at.z()), 16);
+            for (var kind : dev.danielstephenson.arbor.api.ChunkSurface.Kind.values()) {
+                long t0 = System.nanoTime();
+                var surface = server.chunkSurface(dim, cx, cz, kind);
+                double ms = (System.nanoTime() - t0) / 1e6;
+                if (surface.isEmpty()) {
+                    log.info("chunk surface " + kind + ": EMPTY for the player's own chunk");
+                    continue;
+                }
+                var cs = surface.get();
+                long t1 = System.nanoTime();
+                int match = 0;
+                int colors = 0;
+                for (int z = 0; z < 16; z++) {
+                    for (int x = 0; x < 16; x++) {
+                        double bx = cx * 16 + x;
+                        double bz = cz * 16 + z;
+                        String state = server.blockState(new Location(dim, bx, cs.top(x, z), bz, 0f, 0f)).orElse("?");
+                        String above = server.blockState(new Location(dim, bx, cs.top(x, z) + 1, bz, 0f, 0f)).orElse("?");
+                        boolean sameBlock = state.equals(cs.blockId(x, z)) || state.startsWith(cs.blockId(x, z) + "[");
+                        boolean skyAbove = kind == dev.danielstephenson.arbor.api.ChunkSurface.Kind.MOTION_BLOCKING
+                                ? !above.startsWith("minecraft:stone") : above.equals("minecraft:air")
+                                || above.equals("minecraft:cave_air") || above.equals("minecraft:void_air");
+                        if (sameBlock && skyAbove) {
+                            match++;
+                        }
+                        if (cs.color(x, z) > 0) {
+                            colors++;
+                        }
+                    }
+                }
+                double msBlockState = (System.nanoTime() - t1) / 1e6;
+                log.info("chunk surface " + kind + ": " + match + "/256 columns match blockState, " + colors + " with a map colour, "
+                        + cs.palette().size() + " block ids " + cs.palette() + ", chunkSurface " + String.format("%.2f", ms)
+                        + " ms, 512 blockState calls " + String.format("%.2f", msBlockState) + " ms");
+            }
+            boolean far = server.chunkSurface(dim, 100000, 100000, dev.danielstephenson.arbor.api.ChunkSurface.Kind.WORLD_SURFACE).isEmpty();
+            boolean noDim = server.chunkSurface("minecraft:nowhere", 0, 0, dev.danielstephenson.arbor.api.ChunkSurface.Kind.WORLD_SURFACE).isEmpty();
+            log.info("chunk surface: unloaded chunk empty " + far + ", unknown dimension empty " + noDim
+                    + ", chunk still unloaded " + !server.isLoaded(new Location(dim, 1.6e6, 64, 1.6e6, 0f, 0f)));
+        });
         commands.command("arborholomove").permission(2).argument("dx", ArgType.INTEGER).executes(sender -> {
             Location at = holo[0].location();
             holo[0].moveTo(new Location(at.dimension(), at.x() + sender.args().integer("dx"), at.y(), at.z(), 0f, 0f));
