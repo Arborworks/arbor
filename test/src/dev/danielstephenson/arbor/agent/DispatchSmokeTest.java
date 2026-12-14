@@ -520,6 +520,9 @@ public final class DispatchSmokeTest {
         check("a\nb".equals(GameDialogs.check(dlg.inputs().get(1), "a\nb")), "dialog newline in a text area accepted");
         check(GameDialogs.check(dlg.inputs().get(2), "maybe") == null && "true".equals(GameDialogs.check(dlg.inputs().get(2), "true")),
                 "dialog toggle takes only true or false");
+        check("true".equals(GameDialogs.check(dlg.inputs().get(2), "1.0")) && "false".equals(GameDialogs.check(dlg.inputs().get(2), "0.0"))
+                && GameDialogs.check(dlg.inputs().get(2), "2.0") == null,
+                "dialog toggle sent as a byte tag (what the game's client sends) reads as true or false");
         check("3.0".equals(GameDialogs.check(dlg.inputs().get(3), "3")), "dialog number in range accepted");
         check(GameDialogs.check(dlg.inputs().get(3), "9") == null && GameDialogs.check(dlg.inputs().get(3), "NaN") == null
                 && GameDialogs.check(dlg.inputs().get(3), "x") == null, "dialog number out of range or not a number refused");

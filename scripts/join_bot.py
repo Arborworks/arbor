@@ -250,10 +250,13 @@ def nbt_string(s):
 
 
 def nbt_compound(entries):
-    """A nameless network NBT compound; entries: key -> str (string tag), float (float tag) or ('list',) (an empty list tag)."""
+    """A nameless network NBT compound; entries: key -> str (string tag), bool (byte tag, as the game's client sends a toggle),
+    float (float tag) or ('list',) (an empty list tag)."""
     out = b"\x0a"
     for k, v in entries.items():
-        if isinstance(v, float):
+        if isinstance(v, bool):
+            out += b"\x01" + nbt_string(k) + (b"\x01" if v else b"\x00")
+        elif isinstance(v, float):
             out += b"\x05" + nbt_string(k) + struct.pack(">f", v)
         elif isinstance(v, tuple):
             out += b"\x09" + nbt_string(k) + b"\x00" + struct.pack(">i", 0)
@@ -303,7 +306,12 @@ def show_dialog(c, data, answer, forge):
     for kv in filter(None, rest.split(";")):
         k, v = kv.split("=", 1)
         kind = next((i.get("type") for i in inputs if i.get("key") == k), "")
-        values[k] = float(v) if kind.endswith("number_range") else v
+        if kind.endswith("number_range"):
+            values[k] = float(v)
+        elif kind.endswith("boolean") and v in ("true", "false"):
+            values[k] = v == "true"    # a byte tag, as the game's client sends a toggle
+        else:
+            values[k] = v
     token = re.match(r"arbor:dialog/([0-9a-f]+)/", ids[0]).group(1)
     if forge:
         click(c, "arbor:dialog/%s/0" % ("0" * len(token)), values)           # a token that was never issued

@@ -343,7 +343,13 @@ final class GameDialogs {
             }
             return v;
         } else if (in instanceof DialogSpec.ToggleInput) {
-            return v.equals("true") || v.equals("false") ? v : null;
+            // The game's client sends a toggle as a byte tag (InputControlHandlers$BooleanHandler: ByteTag.valueOf(boolean)),
+            // which scalar() reads as "1.0" / "0.0"; the text forms are accepted too.
+            return switch (v) {
+                case "true", "1.0" -> "true";
+                case "false", "0.0" -> "false";
+                default -> null;
+            };
         } else if (in instanceof DialogSpec.NumberInput n) {
             double d;
             try {
