@@ -58,7 +58,9 @@ final class EventBus implements ArborBridge.Sink {
     private volatile Object gameClient;
     private volatile java.util.function.Supplier<List<String>> modList = List::of;
     private final Networking network = new Networking(() -> gameServer, () -> gameClient, () -> modList.get());
-    private final Server server = new LiveServer();
+    private final GameHolograms holograms = new GameHolograms(() -> gameServer);
+    private final Server server = new LiveServer(null);
+    private final Map<String, Server> modServers = new java.util.concurrent.ConcurrentHashMap<>();
     private final GameBossBars bossBars = new GameBossBars(() -> gameServer);
     private final GameSidebar sidebar = new GameSidebar(() -> gameServer);
     private final PlayerMoves moves = new PlayerMoves();
@@ -280,12 +282,14 @@ final class EventBus implements ArborBridge.Sink {
                 gameServer = WorldAccess.server = a;
                 stopping = true;
                 clearSidebar();
+                hologramsStopping();
             }
             case HookPoint.SERVER_TICK -> {
                 gameServer = WorldAccess.server = a;
                 serverTicks++;
                 scheduler.tick();
                 checkMoves(a);
+                hologramsTick();
             }
             case HookPoint.CLIENT_STARTED, HookPoint.CLIENT_STOPPING -> {
                 gameClient = a;
@@ -335,7 +339,10 @@ final class EventBus implements ArborBridge.Sink {
                 serverScreens.disconnected();
                 hudTextures.releaseAll();
             }
-            case HookPoint.PLAYER_JOINED -> network.playerJoined(a);
+            case HookPoint.PLAYER_JOINED -> {
+                network.playerJoined(a);
+                hologramsJoined(a);
+            }
             case HookPoint.CONFIG_STARTED -> {
                 network.configStarted(a);
                 return null;
@@ -497,10 +504,40 @@ final class EventBus implements ArborBridge.Sink {
         }
     }
 
+    private void hologramsJoined(Object serverPlayer) {
+        try {
+            holograms.refreshPlayer(serverPlayer);
+        } catch (RuntimeException e) {
+            System.err.println("[arbor] holograms on join failed: " + e);
+        }
+    }
+
+    private void hologramsTick() {
+        try {
+            holograms.tick(serverTicks);
+        } catch (RuntimeException e) {
+            System.err.println("[arbor] hologram check failed: " + e);
+        }
+    }
+
+    private void hologramsStopping() {
+        try {
+            holograms.removeAll();
+        } catch (RuntimeException e) {
+            System.err.println("[arbor] holograms on stop failed: " + e);
+        }
+    }
+
+    /** A mod failed to load: its holograms go (called by the loader). */
+    void removeHolograms(String modId) {
+        holograms.removeMod(modId);
+    }
+
     /** A player is gone: boss bars let go of the object, the move tracker forgets them. */
     private void playerGone(Object serverPlayer) {
         try {
             bossBars.playerLeft(serverPlayer);
+            holograms.playerLeft(serverPlayer);
             moves.left(GameAccess.uuid(serverPlayer));
         } catch (RuntimeException e) {
             System.err.println("[arbor] player cleanup failed: " + e);
@@ -550,12 +587,31 @@ final class EventBus implements ArborBridge.Sink {
         return server;
     }
 
+    /** The same view for one mod: only {@code holograms()} differs (its own list and cap). */
+    Server server(String modId) {
+        return modServers.computeIfAbsent(modId, LiveServer::new);
+    }
+
+    GameHolograms holograms() {
+        return holograms;
+    }
+
     TickScheduler scheduler() {
         return scheduler;
     }
 
     /** Reads the current game server on every call; empty answers before it has started. */
     private final class LiveServer implements Server {
+        private final String modId;
+
+        LiveServer(String modId) {
+            this.modId = modId;
+        }
+
+        @Override public dev.danielstephenson.arbor.api.Holograms holograms() {
+            return holograms.forMod(modId == null ? "arbor" : modId);
+        }
+
         @Override public long tickCount() { return serverTicks; }
         @Override public Object handle() { return gameServer; }
 

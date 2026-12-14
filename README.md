@@ -60,7 +60,7 @@ flowchart LR
 
 | Side | Events (`context.events()` / `context.clientEvents()`) |
 |------|--------|
-| Server | `onServerStarted`, `onTick`, `onPlayerJoin`, `onPlayerLeave`, `onServerStopping`, `onBlockUse`, `onBlockBreak`, `onChat`; cancellable: `onBeforeBlockBreak`, `onBeforeBlockPlace`, `onBeforeChat`; server reach: `onBeforeBlockInteract` (cancellable: a door, chest or lever does not react), `onBeforeContainerOpen` (cancellable) / `onContainerOpen`, `onPlayerMove` (checked every 5 ticks), `onEnterArea` / `onLeaveArea`; `context.server().bossBar(id)` and `.sidebar()` show boss bars and a scoreboard sidebar that vanilla clients display; `player.sidebar()` shows one player their own lines |
+| Server | `onServerStarted`, `onTick`, `onPlayerJoin`, `onPlayerLeave`, `onServerStopping`, `onBlockUse`, `onBlockBreak`, `onChat`; cancellable: `onBeforeBlockBreak`, `onBeforeBlockPlace`, `onBeforeChat`; server reach: `onBeforeBlockInteract` (cancellable: a door, chest or lever does not react), `onBeforeContainerOpen` (cancellable) / `onContainerOpen`, `onPlayerMove` (checked every 5 ticks), `onEnterArea` / `onLeaveArea`; `context.server().bossBar(id)` and `.sidebar()` show boss bars and a scoreboard sidebar that vanilla clients display; `player.sidebar()` shows one player their own lines; `context.server().holograms()` makes floating text (packet-only text displays, nothing saved in the world) |
 | Client | `onClientStarted`, `onTitleScreen`, `onClientTick`, `onClientStopping`, `onHudText`, `onJoinWorld`, `onLeaveWorld`, `registerKey`, `registerConfigScreen` (plus `Client.showMessage/showActionBar/openScreen/openModsScreen/closeScreen`) |
 
 Cancelling (`event.cancel()`) makes the game take its own refusal path: a kept block is resent to

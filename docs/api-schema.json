@@ -328,6 +328,24 @@
       {"name": "kind", "params": [], "returns": "String", "default": false, "static": false},
       {"name": "pos", "params": [], "returns": "BlockPos", "default": false, "static": false}
     ]},
+    {"name": "Hologram", "kind": "interface", "methods": [
+      {"name": "background", "params": [{"name": "argb", "type": "int"}], "returns": "Hologram", "default": false, "static": false},
+      {"name": "billboard", "params": [{"name": "mode", "type": "String"}], "returns": "Hologram", "default": false, "static": false},
+      {"name": "location", "params": [], "returns": "Location", "default": false, "static": false},
+      {"name": "moveTo", "params": [{"name": "to", "type": "Location"}], "returns": "Hologram", "default": false, "static": false},
+      {"name": "remove", "params": [], "returns": "void", "default": false, "static": false},
+      {"name": "removed", "params": [], "returns": "boolean", "default": false, "static": false},
+      {"name": "scale", "params": [{"name": "scale", "type": "float"}], "returns": "Hologram", "default": false, "static": false},
+      {"name": "setText", "params": [{"name": "text", "type": "String"}], "returns": "Hologram", "default": true, "static": false},
+      {"name": "setText", "params": [{"name": "text", "type": "Text"}], "returns": "Hologram", "default": false, "static": false},
+      {"name": "shadow", "params": [{"name": "on", "type": "boolean"}], "returns": "Hologram", "default": false, "static": false},
+      {"name": "text", "params": [], "returns": "Text", "default": false, "static": false}
+    ]},
+    {"name": "Holograms", "kind": "interface", "methods": [
+      {"name": "create", "params": [{"name": "at", "type": "Location"}, {"name": "text", "type": "String"}], "returns": "Hologram", "default": true, "static": false},
+      {"name": "create", "params": [{"name": "at", "type": "Location"}, {"name": "text", "type": "Text"}], "returns": "Hologram", "default": false, "static": false},
+      {"name": "list", "params": [], "returns": "List<Hologram>", "default": false, "static": false}
+    ]},
     {"name": "HudCanvas", "kind": "interface", "methods": [
       {"name": "anchorX", "params": [{"name": "a", "type": "Anchor"}, {"name": "offsetX", "type": "int"}, {"name": "contentWidth", "type": "int"}], "returns": "int", "default": true, "static": false},
       {"name": "anchorY", "params": [{"name": "a", "type": "Anchor"}, {"name": "offsetY", "type": "int"}, {"name": "contentHeight", "type": "int"}], "returns": "int", "default": true, "static": false},
@@ -590,6 +608,7 @@
       {"name": "entitiesNear", "params": [{"name": "center", "type": "Location"}, {"name": "radius", "type": "double"}], "returns": "List<EntityHandle>", "default": true, "static": false},
       {"name": "entity", "params": [{"name": "uuid", "type": "UUID"}], "returns": "Optional<EntityHandle>", "default": true, "static": false},
       {"name": "handle", "params": [], "returns": "Object", "default": false, "static": false},
+      {"name": "holograms", "params": [], "returns": "Holograms", "default": true, "static": false},
       {"name": "insertItem", "params": [{"name": "itemEntity", "type": "EntityHandle"}, {"name": "container", "type": "Location"}, {"name": "face", "type": "String"}, {"name": "max", "type": "int"}], "returns": "int", "default": true, "static": false},
       {"name": "isContainer", "params": [{"name": "location", "type": "Location"}], "returns": "boolean", "default": true, "static": false},
       {"name": "isLoaded", "params": [{"name": "location", "type": "Location"}], "returns": "boolean", "default": true, "static": false},

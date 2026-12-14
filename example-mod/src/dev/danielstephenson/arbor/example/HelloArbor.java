@@ -554,7 +554,80 @@ public final class HelloArbor implements ArborMod {
             log.info("sidebar cleared");
         });
         playerSidebars(context);
+        holograms(context);
         serverFacts(context);
+    }
+
+    /** Holograms: floating text packets for vanilla clients (test: {@code /arborholo*}, proved by scripts/run-test-server.sh). */
+    private static void holograms(ModContext context) {
+        ModLogger log = context.logger();
+        Commands commands = context.commands();
+        dev.danielstephenson.arbor.api.Hologram[] holo = new dev.danielstephenson.arbor.api.Hologram[1];
+        commands.command("arborholo").permission(2).argument("target", ArgType.PLAYER)
+                .argument("text", ArgType.TEXT).executes(sender -> {
+                    Player target = sender.args().player("target");
+                    String text = sender.args().string("text");
+                    try {
+                        if (holo[0] == null || holo[0].removed()) {
+                            Location at = target.location();
+                            holo[0] = context.server().holograms().create(
+                                    new Location(at.dimension(), at.x(), at.y() + 2, at.z(), 0f, 0f), text);
+                            log.info("hologram made: " + text);
+                        } else {
+                            holo[0].setText(text);
+                            log.info("hologram text set: " + text);
+                        }
+                    } catch (IllegalArgumentException | IllegalStateException e) {
+                        log.info("hologram refused: " + e.getMessage());
+                    }
+                });
+        commands.command("arborholomove").permission(2).argument("dx", ArgType.INTEGER).executes(sender -> {
+            Location at = holo[0].location();
+            holo[0].moveTo(new Location(at.dimension(), at.x() + sender.args().integer("dx"), at.y(), at.z(), 0f, 0f));
+            log.info("hologram moved by " + sender.args().integer("dx"));
+        });
+        commands.command("arborhololook").permission(2).executes(sender -> {
+            holo[0].billboard("vertical").background(0x80ff0000).scale(2f).shadow(true);
+            log.info("hologram look set");
+        });
+        commands.command("arborholobad").permission(2).executes(sender -> {
+            var holograms = context.server().holograms();
+            Location here = holo[0].location();
+            Runnable[] bad = {
+                    () -> holograms.create(new Location(here.dimension(), Double.NaN, 0, 0, 0f, 0f), "x"),
+                    () -> holograms.create(new Location("minecraft:nowhere", 0, 0, 0, 0f, 0f), "x"),
+                    () -> holograms.create(here, ""),
+                    () -> holo[0].scale(-1f),
+                    () -> holo[0].billboard("sideways")};
+            int refused = 0;
+            for (Runnable r : bad) {
+                try {
+                    r.run();
+                } catch (IllegalArgumentException e) {
+                    refused++;
+                }
+            }
+            log.info("hologram bad input refused " + refused + " of " + bad.length);
+            int made = holograms.list().size();
+            try {
+                while (true) {
+                    holograms.create(here, "cap");
+                    made++;
+                }
+            } catch (IllegalStateException e) {
+                log.info("hologram cap reached at " + made);
+            }
+            for (var h : holograms.list()) {
+                if (h != holo[0]) {
+                    h.remove();
+                }
+            }
+            log.info("hologram extras removed, " + holograms.list().size() + " left");
+        });
+        commands.command("arborholooff").permission(2).executes(sender -> {
+            holo[0].remove();
+            log.info("hologram removed: " + holo[0].removed());
+        });
     }
 
     /** Round 4 hooks: world saves, advancements, server stats, the empty server. {@code /arborstats} prints the stats. */

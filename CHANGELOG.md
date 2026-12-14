@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Holograms (floating text for vanilla clients).** `Server.holograms()` -> `Holograms.create(Location, Text)` -> `Hologram`
+  (`setText`, `moveTo`, `billboard`, `background`, `scale`, `shadow`, `remove`; `Holograms.list()`). Packet-only text display
+  entities: nothing is added to the level or saved, so a world loads the same without Arbor. Shown to players of the dimension
+  within 48 blocks and sent again on join, respawn, dimension change and coming into range; removed when the server stops or the
+  mod fails to load; 64 per mod; bad numbers, text and words are refused. Default methods throw "needs Arbor 0.8.0 or later".
+  No new hook points. Proof: `scripts/run-test-server.sh` plus `scripts/check-world-clean.py` (no `text_display` in the saved
+  world; the plain game loads it with no warning). See docs/hooks.md, "Holograms".
 - **Conveyor API (virtual blocks, item entities, containers):** new default methods, each throwing "needs Arbor 0.8.0 or later" on an older Arbor.
   `Server.isLoaded(Location)`, `blockState(Location)` / `setBlockState(Location, String, boolean onlyIfReplaceable)` (vanilla state strings,
   never loads a chunk), `entitiesInBox(dimension, ...)`, `isContainer`, `takeItem(container, face, count, dropAt)` and `insertItem(entity,
