@@ -778,11 +778,12 @@
       {"name": "toString", "params": [], "returns": "String", "default": false, "static": false}
     ]},
     {"name": "VirtualBlock", "kind": "interface", "methods": [
-      {"name": "adopt", "params": [{"name": "at", "type": "Location"}, {"name": "state", "type": "String"}], "returns": "boolean", "default": false, "static": false},
+      {"name": "adopt", "params": [{"name": "at", "type": "Location"}, {"name": "state", "type": "String"}], "returns": "void", "default": false, "static": false},
       {"name": "id", "params": [], "returns": "String", "default": false, "static": false},
       {"name": "isAt", "params": [{"name": "at", "type": "Location"}], "returns": "boolean", "default": false, "static": false},
       {"name": "onBreak", "params": [{"name": "handler", "type": "Consumer<VirtualBlockBreak>"}], "returns": "VirtualBlock", "default": false, "static": false},
       {"name": "onPlace", "params": [{"name": "handler", "type": "Function<VirtualBlockPlace, String>"}], "returns": "VirtualBlock", "default": false, "static": false},
+      {"name": "onPlaced", "params": [{"name": "handler", "type": "Consumer<VirtualBlockRecord>"}], "returns": "VirtualBlock", "default": false, "static": false},
       {"name": "onStale", "params": [{"name": "handler", "type": "Consumer<VirtualBlockRecord>"}], "returns": "VirtualBlock", "default": false, "static": false},
       {"name": "onUse", "params": [{"name": "handler", "type": "Consumer<VirtualBlockUse>"}], "returns": "VirtualBlock", "default": false, "static": false},
       {"name": "place", "params": [{"name": "at", "type": "Location"}, {"name": "state", "type": "String"}, {"name": "onlyIfReplaceable", "type": "boolean"}], "returns": "boolean", "default": false, "static": false},
