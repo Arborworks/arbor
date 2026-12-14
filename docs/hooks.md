@@ -398,6 +398,61 @@ Arbor does not rewrite stacks per player.
 rename (`setAll`/`removeAll` change several keys in that one rename). A store that becomes empty deletes its file;
 `knownPlayers()` lists the player files that hold data.
 
+**Back up `arbor-data/` with the world.** The data lives next to `mods/`, not inside the world folder, so restoring
+a world backup (or copying a world to another server) does not roll the mods' data back with it: purses, claims, pet
+and belt records then disagree with the world. Copy `arbor-data/` (and `config/`) in the same step as the world.
+
+## Reflection names not listed above
+
+Added by the 1.0 audit ([audit-1.0.md](audit-1.0.md)): game names the agent reflects on that the tables above did not
+list. All are read from the 26.3 jars.
+
+| API | Game |
+|-----|------|
+| `Server.takeItem/insertItem` (`face`) | `Direction.byName(String)` (an unknown face is refused), `Container.getContainerSize()` (a container without `WorldlyContainer` slot rules exposes every slot), `ItemEntity.setItem(ItemStack)`, `ItemStack.copyWithCount(int)`, `Entity.discard()` |
+| `Server.setBlockState` | `Level.isInWorldBounds(BlockPos)` (checked with `hasChunkAt` before any change) |
+| `EntityHandle.setVelocity` | `Entity.setDeltaMovement(Vec3)`, then `ServerChunkCache.sendToTrackingPlayersAndSelf(Entity, ClientboundSetEntityMotionPacket)` so clients see it at once |
+| `Player.dropItem` | `ItemEntity.setPickUpDelay(int)` (40 ticks, so a dropping player does not collect the stack on the next tick) |
+| `ExplosionEvent.source()` | `ServerExplosion.getDirectSourceEntity()` |
+| `ItemSpec.food`, `consumeEffect`, `useRemainder`, `profileTexture` | `com.google.gson.JsonParser.parseString` (the game's own Gson) parses the component JSON that the type's `codec()` decodes |
+| registry gate kick (`Networking`) | `ServerPlayer.hasDisconnected()`: a player who already disconnected is not kicked a second time |
+
+### Client game names not listed above
+
+| API | Game |
+|-----|------|
+| `ClientEvents.onScreenBuilt` / key handlers that must not run in the chat box | `net.minecraft.client.gui.screens.ChatScreen` (the plain chat box only, not `InBedChatScreen`, whose closing would wake a sleeping player) |
+| Arbor's own notices (the Mods screen's server notice; no API) | `SystemToast.add(ToastManager, SystemToastId, Component, Component)`, `Minecraft.toastManager()` |
+| `Ui` text node, tooltip, image node | `MultiLineTextWidget`, `Tooltip.create(Component)` + `AbstractWidget.setTooltip`, `ImageWidget.texture(...)` |
+| `ClientWorld` surface scan | `LevelChunk.getHeight(Heightmap.Types, int, int)`, `LevelChunk.getMinY()` |
+
+## API types index
+
+Types the other sections never name, with the one line each Javadoc leads with. The Javadoc is the reference; the
+machine-readable list of every public type is [api-schema.json](api-schema.json).
+
+| Type | What it is |
+|------|------------|
+| `WorldSaved` | A full world save finished (autosave, `/save-all`, the stop save); `shutdown` is true for the last one. |
+| `AdvancementEarned` | A player completed an advancement (once, when it becomes done). |
+| `ChatMessage`, `CancellableChat` | A player's chat message: after (observe) and before (cancellable) it is broadcast. |
+| `CancellableBlockEvent` | A player is about to break or place a block; `cancel()` keeps the world as it was (the client is resynced). |
+| `ItemUseEvent` | A player used the item in a hand, before anything happens; `cancel()` refuses it. `hand()` is `MAIN_HAND` or `OFF_HAND`. |
+| `EntityInteract`, `EntityInteractEvent` | A player right-clicked an entity: observe only, and the cancellable one that fires before the entity or the held item reacts. Both fire per hand. |
+| `ExplosionEvent` | An explosion is about to change the world: cancel it or remove entries from `blocks()`. |
+| `PistonMoveEvent` | A piston is about to push or pull blocks; cancelling makes it fail like one blocked by obsidian. |
+| `FireSpreadEvent` | Fire acts on a block; `kind()` is `"ignite"` or `"burn"`. |
+| `PlayerMove` | A player is in another block (or dimension) than at the last check (every `Events.MOVE_CHECK_TICKS` ticks); `from()` is empty after joining. |
+| `ServerStats` | A snapshot of ticks per second, average tick time, player counts and uptime. |
+| `BossBar` | A boss bar vanilla clients show; a mod gets one from `Server.bossBar(String)` and shows it to chosen players. |
+| `Box`, `ChunkPos` | A box of blocks (both corners inclusive, any order) and a chunk in a dimension. |
+| `CommandArgs`, `CommandHandler` | The named arguments a command ran with (a missing or mistyped one throws), and the function that runs it (its exceptions are caught, logged and reported to the sender). |
+| `PermissionProvider` | Decides permission nodes in place of Arbor's default; offered through Java's `ServiceLoader`. |
+| `RecipeSpec` | A crafting-table recipe written into a data pack of the mod's own (see Virtual items above). |
+| `DialogAnswer` | What a player answered in a `DialogSpec` dialog, already checked against the spec by the agent. |
+| `ClientWorld`, `KeyBinding`, `UiLimits` | Client side: a read-only view of the loaded world for maps, a registered key (rebindable in Controls), and the hard limits of a UI tree. |
+| `ModDependency`, `ModLogger` | A dependency entry of a mod's metadata (id and optional lowest version), and the logger that writes `[arbor/<mod id>]` lines. |
+
 ## Stopping and reloading
 
 - **`stop` from the console** runs `stopServer`; `server_stopping` fires and its log lines appear.
