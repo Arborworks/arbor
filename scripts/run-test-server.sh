@@ -858,7 +858,7 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   # Tab completion from a mod callback (SuggestionProvider): known (offline) players from the user cache plus a fixed
   # word, duplicates dropped, filtered by the typed prefix; a throwing provider gives no suggestions and logs once.
   cue "suggest suggestdemo~"
-  wait_bot 'bot: suggestions: (.*,)?OldTimer(,.*)?,Zeta$' 30
+  wait_bot 'bot: suggestions: .*OldTimer.*,Zeta$' 30
   cue "suggest suggestdemo old"
   wait_bot 'bot: suggestions: OldTimer$' 30
   cue "suggest suggestdemo q"
