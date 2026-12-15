@@ -139,8 +139,12 @@ final class GameHolograms {
         if (all.isEmpty()) {
             return;
         }
+        Viewer v = Viewer.of(serverPlayer);
+        if (v == null) {
+            return;
+        }
         for (Holo h : all) {
-            h.refresh(serverPlayer);
+            h.refresh(v);
         }
     }
 
@@ -216,6 +220,35 @@ final class GameHolograms {
     }
 
     private record Seen(Object player, Object level) {}
+
+    /**
+     * One player as the viewer checks need them, read once per check: the reflective reads (uuid, level, dimension,
+     * position) cost the same for every hologram, so a check of H holograms for P players reads each player once,
+     * not H times.
+     */
+    private record Viewer(Object player, UUID id, Object level, String dimension, double x, double y, double z) {
+        static Viewer of(Object player) {
+            try {
+                Object level = GameAccess.unchecked("player level", () -> Reflect.call(player, "level"));
+                return GameAccess.unchecked("player position", () -> new Viewer(player, GameAccess.uuid(player), level,
+                        GameAccess.dimension(level), (Double) Reflect.call(player, "getX"),
+                        (Double) Reflect.call(player, "getY"), (Double) Reflect.call(player, "getZ")));
+            } catch (RuntimeException e) {
+                System.err.println("[arbor] hologram check failed: " + e);
+                return null;
+            }
+        }
+
+        double distance(Location l) {
+            if (!dimension.equals(l.dimension())) {
+                return Double.MAX_VALUE;
+            }
+            double dx = x - l.x();
+            double dy = y - l.y();
+            double dz = z - l.z();
+            return Math.sqrt(dx * dx + dy * dy + dz * dz);
+        }
+    }
 
     private final class Holo implements Hologram {
         final String modId;
@@ -363,7 +396,10 @@ final class GameHolograms {
             Object s = server.get();
             if (s != null) {
                 for (Object p : GameAccess.players(s)) {
-                    refresh(p);
+                    Viewer v = Viewer.of(p);
+                    if (v != null) {
+                        refresh(v);
+                    }
                 }
             }
         }
@@ -378,16 +414,16 @@ final class GameHolograms {
         }
 
         /** Brings one player's view of this hologram up to date. */
-        void refresh(Object player) {
+        void refresh(Viewer v) {
             if (removed) {
                 return;
             }
             try {
-                UUID id = GameAccess.uuid(player);
-                Object level = GameAccess.unchecked("player level", () -> Reflect.call(player, "level"));
+                Object player = v.player();
+                UUID id = v.id();
+                Object level = v.level();
                 Location here = at;
-                boolean sameDimension = GameAccess.dimension(level).equals(here.dimension());
-                double d = sameDimension ? distance(player, here) : Double.MAX_VALUE;
+                double d = v.distance(here);
                 Seen seen = viewers.get(id);
                 boolean current = seen != null && seen.player() == player && seen.level() == level;
                 if (seen != null && !current) {
@@ -405,15 +441,6 @@ final class GameHolograms {
             } catch (RuntimeException e) {
                 System.err.println("[arbor] hologram check failed: " + e);
             }
-        }
-
-        private double distance(Object player, Location l) {
-            return GameAccess.unchecked("player position", () -> {
-                double dx = (Double) Reflect.call(player, "getX") - l.x();
-                double dy = (Double) Reflect.call(player, "getY") - l.y();
-                double dz = (Double) Reflect.call(player, "getZ") - l.z();
-                return Math.sqrt(dx * dx + dy * dy + dz * dz);
-            });
         }
 
         private void spawnFor(Object player, Location l) {
