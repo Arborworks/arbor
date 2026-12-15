@@ -36,7 +36,7 @@ public final class VBlockDemoMod implements ArborMod {
         spinnerItem = c.item("vblock-demo:spinner", ItemSpec.stand("minecraft:crafter").name("Demo Spinner"));
         crate = c.virtualBlock("vblock-demo:crate", VirtualBlockSpec.stand("minecraft:emerald_block").name("Demo Crate").item("vblock-demo:crate"))
                 .onUse(ev -> {
-                    context.logger().info("VB use crate at " + ev.dimension() + " " + ev.pos() + " " + ev.hand());
+                    context.logger().info("VB use crate at " + ev.dimension() + " " + ev.pos() + " " + ev.handType());
                     ev.cancel();
                 });
         spinner = c.virtualBlock("vblock-demo:spinner", VirtualBlockSpec.stand("minecraft:crafter").name("Demo Spinner")

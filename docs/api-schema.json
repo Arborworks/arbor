@@ -58,7 +58,7 @@
       {"name": "player", "params": [], "returns": "Player", "default": false, "static": false},
       {"name": "pos", "params": [], "returns": "BlockPos", "default": false, "static": false}
     ]},
-    {"name": "BlockHandle", "kind": "interface", "methods": [
+    {"name": "BlockHandle", "kind": "interface", "experimental": true, "methods": [
       {"name": "id", "params": [], "returns": "String", "default": false, "static": false},
       {"name": "spec", "params": [], "returns": "BlockSpec", "default": false, "static": false}
     ]},
@@ -66,7 +66,7 @@
       {"name": "blockId", "params": [], "returns": "String", "default": false, "static": false},
       {"name": "dimension", "params": [], "returns": "String", "default": false, "static": false},
       {"name": "hand", "params": [], "returns": "String", "default": false, "static": false},
-      {"name": "handSide", "params": [], "returns": "Hand", "default": true, "static": false},
+      {"name": "handType", "params": [], "returns": "Hand", "default": true, "static": false},
       {"name": "player", "params": [], "returns": "Player", "default": false, "static": false},
       {"name": "pos", "params": [], "returns": "BlockPos", "default": false, "static": false}
     ]},
@@ -76,7 +76,7 @@
       {"name": "hashCode", "params": [], "returns": "int", "default": false, "static": false},
       {"name": "toString", "params": [], "returns": "String", "default": false, "static": false}
     ]},
-    {"name": "BlockSpec", "kind": "record", "components": [{"name": "name", "type": "String"}, {"name": "hardness", "type": "float"}, {"name": "resistance", "type": "float"}], "methods": [
+    {"name": "BlockSpec", "kind": "record", "experimental": true, "components": [{"name": "name", "type": "String"}, {"name": "hardness", "type": "float"}, {"name": "resistance", "type": "float"}], "methods": [
       {"name": "equals", "params": [{"name": "o", "type": "Object"}], "returns": "boolean", "default": false, "static": false},
       {"name": "hashCode", "params": [], "returns": "int", "default": false, "static": false},
       {"name": "name", "params": [{"name": "text", "type": "String"}], "returns": "BlockSpec", "default": false, "static": false},
@@ -222,10 +222,10 @@
       {"name": "itemIds", "params": [], "returns": "List<String>", "default": false, "static": false},
       {"name": "recipe", "params": [{"name": "id", "type": "String"}, {"name": "spec", "type": "RecipeSpec"}], "returns": "void", "default": true, "static": false},
       {"name": "recipeIds", "params": [], "returns": "List<String>", "default": true, "static": false},
-      {"name": "registerBlock", "params": [{"name": "id", "type": "String"}, {"name": "spec", "type": "BlockSpec"}], "returns": "BlockHandle", "default": false, "static": false},
-      {"name": "registerItem", "params": [{"name": "id", "type": "String"}, {"name": "spec", "type": "ItemSpec"}], "returns": "ItemHandle", "default": false, "static": false},
-      {"name": "registeredBlockIds", "params": [], "returns": "List<String>", "default": false, "static": false},
-      {"name": "registeredItemIds", "params": [], "returns": "List<String>", "default": false, "static": false},
+      {"name": "registerBlock", "params": [{"name": "id", "type": "String"}, {"name": "spec", "type": "BlockSpec"}], "returns": "BlockHandle", "default": false, "static": false, "experimental": true},
+      {"name": "registerItem", "params": [{"name": "id", "type": "String"}, {"name": "spec", "type": "ItemSpec"}], "returns": "ItemHandle", "default": false, "static": false, "experimental": true},
+      {"name": "registeredBlockIds", "params": [], "returns": "List<String>", "default": false, "static": false, "experimental": true},
+      {"name": "registeredItemIds", "params": [], "returns": "List<String>", "default": false, "static": false, "experimental": true},
       {"name": "shaped", "params": [{"name": "id", "type": "String"}, {"name": "result", "type": "String"}, {"name": "count", "type": "int"}, {"name": "pattern", "type": "List<String>"}, {"name": "key", "type": "Map<Character, String>"}], "returns": "void", "default": true, "static": false},
       {"name": "shapeless", "params": [{"name": "id", "type": "String"}, {"name": "result", "type": "String"}, {"name": "count", "type": "int"}, {"name": "ingredients", "type": "String[]"}], "returns": "void", "default": true, "static": false},
       {"name": "virtualBlock", "params": [{"name": "id", "type": "String"}], "returns": "Optional<VirtualBlock>", "default": true, "static": false},
@@ -324,7 +324,7 @@
     ]},
     {"name": "EntityInteractEvent", "kind": "interface", "extends": ["Cancellable"], "methods": [
       {"name": "hand", "params": [], "returns": "String", "default": false, "static": false},
-      {"name": "handSide", "params": [], "returns": "Hand", "default": true, "static": false},
+      {"name": "handType", "params": [], "returns": "Hand", "default": true, "static": false},
       {"name": "item", "params": [], "returns": "ItemView", "default": false, "static": false},
       {"name": "player", "params": [], "returns": "Player", "default": false, "static": false},
       {"name": "target", "params": [], "returns": "EntityHandle", "default": false, "static": false}
@@ -371,6 +371,7 @@
       {"name": "onTick", "params": [{"name": "listener", "type": "Consumer<Server>"}], "returns": "void", "default": false, "static": false},
       {"name": "onWorldSaved", "params": [{"name": "listener", "type": "Consumer<WorldSaved>"}], "returns": "void", "default": false, "static": false}
     ]},
+    {"name": "Experimental", "kind": "annotation", "extends": ["Annotation"]},
     {"name": "ExplosionEvent", "kind": "interface", "extends": ["Cancellable"], "methods": [
       {"name": "blocks", "params": [], "returns": "List<BlockPos>", "default": false, "static": false},
       {"name": "center", "params": [], "returns": "Location", "default": false, "static": false},
@@ -451,7 +452,7 @@
     ]},
     {"name": "ItemUseEvent", "kind": "interface", "extends": ["Cancellable"], "methods": [
       {"name": "hand", "params": [], "returns": "String", "default": false, "static": false},
-      {"name": "handSide", "params": [], "returns": "Hand", "default": true, "static": false},
+      {"name": "handType", "params": [], "returns": "Hand", "default": true, "static": false},
       {"name": "item", "params": [], "returns": "ItemView", "default": false, "static": false},
       {"name": "player", "params": [], "returns": "Player", "default": false, "static": false}
     ]},

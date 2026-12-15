@@ -343,7 +343,7 @@ Hooks: the three `entity_*` rows above (all in `ServerLevel$EntityCallbacks`, fo
 | `EntityHandle.moveTo(Location, speed)` / `stopMoving()` / `moving()` | `Mob.getNavigation()`, `PathNavigation.moveTo(double, double, double, double)` (boolean: a path was made), `stop()`, `isInProgress()`; refused for a non-`Mob` and for another dimension |
 | `EntityHandle.tameable()` / `ownerId()` / `setOwner(uuid)` | `TamableAnimal` (wolf, cat, parrot): `getOwnerReference()`, `setOwnerReference(EntityReference)`, `EntityReference.of(UUID)` / `getUUID()`, `setTame(boolean, boolean)`. **The game saves these itself** (`Owner`, tame flag): vanilla data, valid and working without Arbor |
 | `EntityHandle.sitting()` / `setSitting(boolean)` | `TamableAnimal.isOrderedToSit()`, `setOrderedToSit(boolean)`, `setInSittingPose(boolean)`; the game saves `Sitting` itself |
-| `Hand` / `handSide()` | none (parses the existing `hand()` text, `InteractionHand.name()`) |
+| `Hand` / `handType()` | none (maps `InteractionHand.name()`; `hand()` (text) is deprecated, removed in 1.0) |
 
 Proof: `scripts/run-pets-ai-test.sh` (run by `check.sh`): load/unload on a force-loaded chunk, load after a restart, the record deleted after a kill,
 a pig walked 8 blocks by `moveTo`, a wolf's own NBT showing `Owner` and `Sitting: 1b`, no `arbor` or mod string anywhere in the saved world
@@ -555,7 +555,7 @@ machine-readable list of every public type is [api-schema.json](api-schema.json)
 | `AdvancementEarned` | A player completed an advancement (once, when it becomes done). |
 | `ChatMessage`, `CancellableChat` | A player's chat message: after (observe) and before (cancellable) it is broadcast. |
 | `CancellableBlockEvent` | A player is about to break or place a block; `cancel()` keeps the world as it was (the client is resynced). |
-| `ItemUseEvent` | A player used the item in a hand, before anything happens; `cancel()` refuses it. `hand()` is `MAIN_HAND` or `OFF_HAND`. |
+| `ItemUseEvent` | A player used the item in a hand, before anything happens; `cancel()` refuses it. `handType()` is `Hand.MAIN_HAND` or `Hand.OFF_HAND` (`hand()`, the text, is deprecated). |
 | `EntityInteract`, `EntityInteractEvent` | A player right-clicked an entity: observe only, and the cancellable one that fires before the entity or the held item reacts. Both fire per hand. |
 | `ExplosionEvent` | An explosion is about to change the world: cancel it or remove entries from `blocks()`. |
 | `PistonMoveEvent` | A piston is about to push or pull blocks; cancelling makes it fail like one blocked by obsidian. |

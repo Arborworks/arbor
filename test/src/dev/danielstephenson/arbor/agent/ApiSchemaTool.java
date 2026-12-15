@@ -134,8 +134,11 @@ public final class ApiSchemaTool {
     }
 
     private static String describe(Class<?> c) {
-        String kind = c.isEnum() ? "enum" : c.isRecord() ? "record" : c.isInterface() ? "interface" : "class";
+        String kind = c.isAnnotation() ? "annotation" : c.isEnum() ? "enum" : c.isRecord() ? "record" : c.isInterface() ? "interface" : "class";
         StringBuilder b = new StringBuilder("    {\"name\": ").append(q(c.getSimpleName())).append(", \"kind\": ").append(q(kind));
+        if (c.isAnnotationPresent(dev.danielstephenson.arbor.api.Experimental.class)) {
+            b.append(", \"experimental\": true");
+        }
         List<String> supers = new ArrayList<>();
         for (Type t : c.getGenericInterfaces()) {
             supers.add(q(typeName(t)));
@@ -169,7 +172,8 @@ public final class ApiSchemaTool {
             }
             methods.add("      {\"name\": " + q(m.getName()) + ", \"params\": [" + String.join(", ", params) + "], \"returns\": "
                     + q(typeName(m.getGenericReturnType())) + ", \"default\": " + m.isDefault() + ", \"static\": "
-                    + Modifier.isStatic(m.getModifiers()) + "}");
+                    + Modifier.isStatic(m.getModifiers())
+                    + (m.isAnnotationPresent(dev.danielstephenson.arbor.api.Experimental.class) ? ", \"experimental\": true" : "") + "}");
         }
         if (!methods.isEmpty()) {
             b.append(", \"methods\": [\n").append(String.join(",\n", methods)).append("\n    ]");

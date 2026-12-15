@@ -18,11 +18,22 @@ public interface BlockInteractEvent extends Cancellable {
     /** The dimension id, e.g. {@code minecraft:overworld}. */
     String dimension();
 
-    /** {@code MAIN_HAND} or {@code OFF_HAND}. */
+    /**
+     * {@code MAIN_HAND} or {@code OFF_HAND}.
+     *
+     * @deprecated use {@link #handType()}; removed in 1.0
+     */
+    @Deprecated(since = "0.8.0", forRemoval = true)
     String hand();
 
-    /** The hand as an enum (Arbor 0.8.0 or later calls it; the default parses {@link #hand()}). */
-    default Hand handSide() {
+    /**
+     * The hand used. The default maps {@link #hand()} with {@link Hand#parse}: {@code "OFF_HAND"} is {@link Hand#OFF_HAND}, any
+     * other text (including null) is {@link Hand#MAIN_HAND}; it never throws. Arbor's own events implement it directly.
+     *
+     * @since 0.8.0
+     */
+    @SuppressWarnings("removal")
+    default Hand handType() {
         return Hand.parse(hand());
     }
 }
