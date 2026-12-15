@@ -360,7 +360,9 @@ final class CommandRegistry {
         nodes.add(g.literal.invoke(null, literalName));
         for (Arg a : def.args) {
             Object arg = g.argument.invoke(null, a.name(), g.type(a.type()));
-            if (a.choices() != null && !g.serializableTree) { // 26.4 only accepts its own suggestion types; choose() still validates
+            if (g.serializableTree) {
+                // 26.4 only accepts its own suggestion types: no completion for choose() (it still validates) or suggests()
+            } else if (a.choices() != null) {
                 g.suggests.invoke(arg, g.suggestions(a.choices()));
             } else if (a.provider() != null) {
                 g.suggests.invoke(arg, g.dynamicSuggestions(label, modId, a.provider()));
