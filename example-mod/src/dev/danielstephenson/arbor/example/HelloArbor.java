@@ -578,6 +578,7 @@ public final class HelloArbor implements ArborMod {
         playerSidebars(context);
         holograms(context);
         petsAiPack(context);
+        models(context);
         serverFacts(context);
     }
 
@@ -736,6 +737,133 @@ public final class HelloArbor implements ArborMod {
                             + " sitting " + h.sitting());
                 }
             }
+        });
+    }
+
+    /** Blades of the showcase windmill: spar and sail of each of the four arms at {@code turn} degrees. */
+    private static void windmillBlades(dev.danielstephenson.arbor.api.Model model, float turn) {
+        for (int i = 0; i < 4; i++) {
+            double a = Math.toRadians(turn + 90 * i);
+            float c = (float) Math.cos(a);
+            float s = (float) Math.sin(a);
+            float deg = turn + 90 * i;
+            // the spar reaches 1.7 blocks out from the hub; the sail sits beside it, towards the turning direction
+            model.setPart("spar" + i, dev.danielstephenson.arbor.api.ModelPart.block("minecraft:oak_planks")
+                    .at(1.75f * c, 4.2f + 1.75f * s, 1.15f).scale(3.5f, 0.18f, 0.12f).rotation(0f, 0f, deg));
+            model.setPart("sail" + i, dev.danielstephenson.arbor.api.ModelPart.block("minecraft:white_wool")
+                    .at(2.0f * c - 0.45f * s, 4.2f + 2.0f * s + 0.45f * c, 1.15f).scale(2.2f, 0.7f, 0.05f)
+                    .rotation(0f, 0f, deg));
+        }
+    }
+
+    /**
+     * Display models: {@code /arbormodel <player>} stands a windmill (blocks, packets only) at the player and spins its
+     * blades with interpolated transforms; proved by scripts/run-test-server.sh and the client screenshot.
+     */
+    private static void models(ModContext context) {
+        ModLogger log = context.logger();
+        Commands commands = context.commands();
+        dev.danielstephenson.arbor.api.Model[] mill = new dev.danielstephenson.arbor.api.Model[1];
+        float[] turn = {0f};
+        int[] steps = {0};
+        dev.danielstephenson.arbor.api.Scheduler.Task[] spinner = new dev.danielstephenson.arbor.api.Scheduler.Task[1];
+        commands.command("arbormodel").permission(2).argument("target", ArgType.PLAYER).executes(sender -> {
+            Player target = sender.args().player("target");
+            try {
+                if (mill[0] != null && !mill[0].removed()) {
+                    mill[0].remove();
+                }
+                Location at = target.location();
+                var tower = dev.danielstephenson.arbor.api.ModelPart.block("minecraft:stone_bricks");
+                var b = dev.danielstephenson.arbor.api.ModelSpec.builder()
+                        .part("base", tower.at(0f, 1.5f, 0f).scale(2.4f, 3f, 2.4f))
+                        .part("top", dev.danielstephenson.arbor.api.ModelPart.block("minecraft:spruce_planks")
+                                .at(0f, 3.6f, 0f).scale(1.8f, 1.2f, 1.8f))
+                        .part("roof", dev.danielstephenson.arbor.api.ModelPart.block("minecraft:dark_oak_planks")
+                                .at(0f, 4.4f, 0f).scale(2.2f, 0.4f, 2.2f))
+                        .part("hub", dev.danielstephenson.arbor.api.ModelPart.block("minecraft:dark_oak_log")
+                                .at(0f, 4.2f, 1.0f).scale(0.5f, 0.5f, 0.5f))
+                        .part("door", dev.danielstephenson.arbor.api.ModelPart.block("minecraft:spruce_planks")
+                                .at(0f, 0.9f, 1.22f).scale(0.8f, 1.8f, 0.06f))
+                        .part("lamp", dev.danielstephenson.arbor.api.ModelPart.item("minecraft:lantern")
+                                .at(0f, 2.2f, 1.45f).scale(0.6f));
+                mill[0] = context.server().models().create(new Location(at.dimension(), Math.floor(at.x()) + 0.5,
+                        at.y(), Math.floor(at.z()) + 0.5, 0f, 0f), b.build());
+                mill[0].interpolation(10);
+                turn[0] = 0f;
+                windmillBlades(mill[0], 0f);
+                if (spinner[0] != null) {
+                    spinner[0].cancel();
+                }
+                spinner[0] = context.scheduler().runEvery(10, () -> {
+                    if (mill[0] == null || mill[0].removed()) {
+                        spinner[0].cancel();
+                        return;
+                    }
+                    turn[0] = (turn[0] + 30f) % 360f;
+                    windmillBlades(mill[0], turn[0]);
+                    if (++steps[0] == 3) {
+                        log.info("model spun 3 steps, blades at " + turn[0] + " degrees");
+                    }
+                });
+                log.info("model made: windmill with " + mill[0].partNames().size() + " parts at " + mill[0].location());
+            } catch (IllegalArgumentException | IllegalStateException e) {
+                log.info("model refused: " + e.getMessage());
+            }
+        });
+        commands.command("arbormodelmove").permission(2).argument("dx", ArgType.INTEGER).executes(sender -> {
+            Location at = mill[0].location();
+            mill[0].moveTo(new Location(at.dimension(), at.x() + sender.args().integer("dx"), at.y(), at.z(), at.yaw(), 0f));
+            log.info("model moved by " + sender.args().integer("dx"));
+        });
+        commands.command("arbormodelturn").permission(2).argument("yaw", ArgType.INTEGER).executes(sender -> {
+            mill[0].rotate(sender.args().integer("yaw"));
+            log.info("model turned to " + mill[0].location().yaw());
+        });
+        commands.command("arbormodelbad").permission(2).executes(sender -> {
+            var models = context.server().models();
+            Location here = mill[0].location();
+            var ok = dev.danielstephenson.arbor.api.ModelSpec.builder()
+                    .part("a", dev.danielstephenson.arbor.api.ModelPart.block("minecraft:stone")).build();
+            Runnable[] bad = {
+                    () -> models.create(new Location(here.dimension(), Double.NaN, 0, 0, 0f, 0f), ok),
+                    () -> models.create(new Location("minecraft:nowhere", 0, 0, 0, 0f, 0f), ok),
+                    () -> models.create(here, null),
+                    () -> models.create(here, dev.danielstephenson.arbor.api.ModelSpec.builder()
+                            .part("a", dev.danielstephenson.arbor.api.ModelPart.block("minecraft:not_a_block")).build()),
+                    () -> models.create(here, dev.danielstephenson.arbor.api.ModelSpec.builder()
+                            .part("a", dev.danielstephenson.arbor.api.ModelPart.item("minecraft:not_an_item")).build()),
+                    () -> mill[0].interpolation(-1),
+                    () -> mill[0].moveTo(new Location("minecraft:the_nether", 0, 0, 0, 0f, 0f)),
+                    () -> mill[0].setPart("Bad Name", dev.danielstephenson.arbor.api.ModelPart.block("minecraft:stone"))};
+            int refused = 0;
+            for (Runnable r : bad) {
+                try {
+                    r.run();
+                } catch (IllegalArgumentException e) {
+                    refused++;
+                }
+            }
+            log.info("model bad input refused " + refused + " of " + bad.length);
+            int made = models.list().size();
+            try {
+                while (true) {
+                    models.create(here, ok);
+                    made++;
+                }
+            } catch (IllegalStateException e) {
+                log.info("model cap reached at " + made);
+            }
+            for (var m : models.list()) {
+                if (m != mill[0]) {
+                    m.remove();
+                }
+            }
+            log.info("model extras removed, " + models.list().size() + " left");
+        });
+        commands.command("arbormodeloff").permission(2).executes(sender -> {
+            mill[0].remove();
+            log.info("model removed: " + mill[0].removed());
         });
     }
 

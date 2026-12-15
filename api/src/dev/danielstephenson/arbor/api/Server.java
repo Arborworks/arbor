@@ -52,6 +52,16 @@ public interface Server {
         throw new UnsupportedOperationException("Server.holograms needs Arbor 0.8.0 or later");
     }
 
+    /**
+     * Multi-part block and item display models for vanilla clients (see {@link Models}). Each mod gets its own view,
+     * with its own cap.
+     *
+     * @since 0.8.0
+     */
+    default Models models() {
+        throw new UnsupportedOperationException("Server.models needs Arbor 0.8.0 or later");
+    }
+
     /** The live entity with this uuid in any dimension (loaded chunks only), or empty. */
     default Optional<EntityHandle> entity(UUID uuid) {
         return Optional.empty();

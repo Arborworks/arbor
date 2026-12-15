@@ -61,6 +61,7 @@ final class EventBus implements ArborBridge.Sink {
     private volatile java.util.function.Supplier<List<String>> modList = List::of;
     private final Networking network = new Networking(() -> gameServer, () -> gameClient, () -> modList.get());
     private final GameHolograms holograms = new GameHolograms(() -> gameServer);
+    private final GameModels models = new GameModels(() -> gameServer);
     private final Server server = new LiveServer(null);
     private final Map<String, Server> modServers = new java.util.concurrent.ConcurrentHashMap<>();
     private final GameBossBars bossBars = new GameBossBars(() -> gameServer);
@@ -318,6 +319,7 @@ final class EventBus implements ArborBridge.Sink {
                 stopping = true;
                 clearSidebar();
                 hologramsStopping();
+                modelsRun(models::removeAll, "on stop");
             }
             case HookPoint.SERVER_TICK -> {
                 gameServer = WorldAccess.server = a;
@@ -325,6 +327,7 @@ final class EventBus implements ArborBridge.Sink {
                 scheduler.tick();
                 checkMoves(a);
                 hologramsTick();
+                modelsRun(() -> models.tick(serverTicks), "check");
             }
             case HookPoint.CLIENT_STARTED, HookPoint.CLIENT_STOPPING -> {
                 gameClient = a;
@@ -377,6 +380,7 @@ final class EventBus implements ArborBridge.Sink {
             case HookPoint.PLAYER_JOINED -> {
                 network.playerJoined(a);
                 hologramsJoined(a);
+                modelsRun(() -> models.refreshPlayer(a), "on join");
             }
             case HookPoint.CONFIG_STARTED -> {
                 network.configStarted(a);
@@ -564,6 +568,19 @@ final class EventBus implements ArborBridge.Sink {
         }
     }
 
+    private void modelsRun(Runnable action, String when) {
+        try {
+            action.run();
+        } catch (RuntimeException e) {
+            System.err.println("[arbor] models " + when + " failed: " + e);
+        }
+    }
+
+    /** A mod failed to load: its models go too (called by the loader). */
+    void removeModels(String modId) {
+        models.removeMod(modId);
+    }
+
     /** A mod failed to load: its holograms go (called by the loader). */
     void removeHolograms(String modId) {
         holograms.removeMod(modId);
@@ -574,6 +591,7 @@ final class EventBus implements ArborBridge.Sink {
         try {
             bossBars.playerLeft(serverPlayer);
             holograms.playerLeft(serverPlayer);
+            models.playerLeft(serverPlayer);
             moves.left(GameAccess.uuid(serverPlayer));
         } catch (RuntimeException e) {
             System.err.println("[arbor] player cleanup failed: " + e);
@@ -628,6 +646,10 @@ final class EventBus implements ArborBridge.Sink {
         return modServers.computeIfAbsent(modId, LiveServer::new);
     }
 
+    GameModels models() {
+        return models;
+    }
+
     GameHolograms holograms() {
         return holograms;
     }
@@ -642,6 +664,10 @@ final class EventBus implements ArborBridge.Sink {
 
         LiveServer(String modId) {
             this.modId = modId;
+        }
+
+        @Override public dev.danielstephenson.arbor.api.Models models() {
+            return models.forMod(modId == null ? "arbor" : modId);
         }
 
         @Override public dev.danielstephenson.arbor.api.Holograms holograms() {
