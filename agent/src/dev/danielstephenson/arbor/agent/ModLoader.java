@@ -170,6 +170,7 @@ final class ModLoader {
                 bus.modRegistry().remove(id);
                 services.removeAll(id);
                 bus.removeHolograms(id);
+                bus.removeModels(id);
                 failed.add(id);
                 ModFailures.report(id, "onLoad", t);
                 bus.modRegistry().notLoaded(id, "failed while loading: " + t);

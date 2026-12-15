@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **Display models (multi-part models for vanilla clients).** `Server.models()` -> `Models.create(Location, ModelSpec)` -> `Model`
+  (`moveTo`, `rotate(yaw)`, `interpolation(ticks)`, `setPart`, `removePart`, `part`, `partNames`, `remove`; `Models.list()`).
+  A `ModelSpec` is named `ModelPart`s: a block state, a vanilla item or an Arbor virtual item, each with an offset, scale and
+  rotation. Packet-only block and item display entities: nothing is added to the level or saved. With `interpolation` above 0
+  the client glides between states, so a windmill's blades turn smoothly from one `setPart` per step. Shown within 64 blocks and
+  sent again on join, respawn, dimension change and coming into range; removed when the server stops or the mod fails to load;
+  16 models per mod, 32 parts per model; bad numbers, names, blocks and items are refused. Default methods throw "needs Arbor 0.8.0
+  or later". No new hook points. Proof: `/arbormodel` in example-mod, `scripts/run-test-server.sh` (the bot sees the parts, the
+  animation data, teleports) and `scripts/check-world-clean.py` (no display entity in the saved world), a real-client screenshot. See docs/hooks.md, "Display models".
 - **Pets AI pack (entity events, per-entity data, pathfinding, owner and sitting).** `Events.onEntityLoad` /
   `onEntityUnload` / `onEntityRemove` (`EntityHandle`; not for players; hook rows in `ServerLevel$EntityCallbacks`);
   `ModContext.entityData(uuid)` / `knownEntities()`: per-entity data in the mod's own side file

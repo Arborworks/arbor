@@ -335,6 +335,23 @@ Proof: `scripts/run-pets-ai-test.sh` (run by `check.sh`): load/unload on a force
 a pig walked 8 blocks by `moveTo`, a wolf's own NBT showing `Owner` and `Sitting: 1b`, no `arbor` or mod string anywhere in the saved world
 (`scripts/check-world-clean.py`), and the plain game loading the world with no warning with the wolf still owned and sitting.
 
+### Display models (`Server.models()`, needs Arbor 0.8.0)
+
+No hook point: every name read with `javap -p` on the 26.3 server jar. A model is a group of block and item display entities that exist only as packets (like holograms: never given to a level, never saved). Names used:
+
+| Arbor API | Game names |
+|---|---|
+| `Models.create` (data holders) | `BuiltInRegistries.ENTITY_TYPE.getOptional(Identifier)` for `minecraft:block_display` and `minecraft:item_display`, `EntityType.create(Level, EntitySpawnReason)`, `EntitySpawnReason.COMMAND`: detached `Display$BlockDisplay` / `Display$ItemDisplay` that only hold entity data; `ServerLevel.getNextEntityId` for the ids |
+| block parts | private `Display$BlockDisplay.setBlockState(BlockState)`; `BlockStateParser.parseForBlock(Registry, String, boolean).blockState()` on `BuiltInRegistries.BLOCK` |
+| item parts | private `Display$ItemDisplay.setItemStack(ItemStack)` and `setItemTransform(ItemDisplayContext)` with the constants `NONE`, `FIXED`, `GROUND`, `HEAD`, `GUI`; `BuiltInRegistries.ITEM.containsKey(Identifier)`; stacks as for virtual items |
+| offset, scale, turn | private `Display.setTransformation(com.mojang.math.Transformation)` built from `Transformation(Vector3fc, Quaternionfc, Vector3fc, Quaternionfc)`, `org.joml.Vector3f(float, float, float)`, `Quaternionf(float, float, float, float)` |
+| `Model.interpolation` | private `Display.setTransformationInterpolationDuration(int)`, `setPosRotInterpolationDuration(int)`; the private static accessor `Display.DATA_TRANSFORMATION_INTERPOLATION_START_DELTA_TICKS_ID` with `SynchedEntityData$DataValue.create(EntityDataAccessor, Object)` (sent with each change so the client restarts its interpolation) |
+| entity data | `SynchedEntityData.getNonDefaultValues()` (a new viewer), `packDirty()` (a change) |
+| packets | `ClientboundAddEntityPacket` (11-argument constructor), `ClientboundSetEntityDataPacket(int, List)`, `ClientboundRemoveEntitiesPacket(int...)`, `ClientboundTeleportEntityPacket(int, PositionMoveRotation, Set<Relative>, boolean)` with `PositionMoveRotation(Vec3, Vec3, float, float)`, `Vec3.ZERO` |
+| viewers | `ServerPlayer.connection.send(Packet)`, `Entity.level()`, `getX/getY/getZ` (once per check) |
+
+Every part entity sits at the model's origin; its offset, scale and turn live in its transformation, so turning the model or a part is a data change and moving the model is a teleport; both are interpolated by the client. Registry ids the proof bot reads (data generator `registries.json` / `packets.json`): `block_display` 15, `item_display` 73, `teleport_entity` 128.
+
 ### Block states, containers, item entities and velocity (conveyor API, needs Arbor 0.8.0)
 
 No hook: reflection, every name read with `javap -public` on the 26.3 server jar. Built for virtual blocks (design A0): a mod puts

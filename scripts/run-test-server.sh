@@ -761,9 +761,42 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   for _ in $(seq 1 $((60 * ${ARBOR_WAIT_SCALE:-3}))); do [ "$(grep -c "bot: hologram $HOLO added" bot4.log)" -gt "$adds" ] && break; sleep 1; done
   [ "$(grep -c "bot: hologram $HOLO added" bot4.log)" -gt "$adds" ] || { echo "the hologram did not come back into range" >&2; exit 1; }
   echo "proof: hologram sent, text and look changed, per-mod cap (64) and bad input refused, gone when moved out of range, back when moved in"
+  # Display models: a windmill of block and item display entities, packets only. The bot sees every part come with
+  # its data, the blades turn (more data packets, interpolated by the client), the whole model move (teleports) and
+  # turn, then go; the level holds no display entity; the saved world has none (checked below).
+  echo "arbormodel ArborBot" >&3
+  wait_for 'model made: windmill with 14 parts' 60
+  for _ in $(seq 1 60); do [ "$(grep -c 'bot: model part [0-9]* added' bot4.log)" -ge 14 ] && break; sleep 1; done
+  [ "$(grep -c 'bot: model part [0-9]* added' bot4.log)" = 14 ] || { echo "the bot did not see exactly 14 model parts" >&2; exit 1; }
+  [ "$(grep -c 'added (block_display)' bot4.log)" = 13 ] && [ "$(grep -c 'added (item_display)' bot4.log)" = 1 ] \
+    || { echo "expected 13 block_display parts and 1 item_display part" >&2; exit 1; }
+  failed=$(grep -c 'Test failed' "$LOG" || true)
+  echo "execute if entity @e[type=minecraft:block_display]" >&3
+  echo "execute if entity @e[type=minecraft:item_display]" >&3
+  for _ in $(seq 1 60); do [ "$(grep -c 'Test failed' "$LOG" || true)" -ge $((failed + 2)) ] && break; sleep 1; done
+  [ "$(grep -c 'Test failed' "$LOG" || true)" -ge $((failed + 2)) ] || { echo "the level holds a display entity (or the check did not answer)" >&2; exit 1; }
+  PART=$(grep -m1 'bot: model part [0-9]* added (block_display)' bot4.log | sed -E 's/bot: model part ([0-9]+) added.*/\1/')
+  wait_for 'model spun 3 steps' 60
+  datas=$(grep -c "bot: model part $PART data" bot4.log)
+  [ "$datas" -ge 2 ] || { echo "the bot saw no animation data for part $PART" >&2; exit 1; }
+  echo "arbormodelmove 5" >&3
+  wait_for 'model moved by 5' 60
+  wait_bot "bot: model part [0-9]* teleported to" 30
+  echo "arbormodelturn 90" >&3
+  wait_for 'model turned to 90.0' 60
+  for _ in $(seq 1 30); do [ "$(grep -c "bot: model part $PART data" bot4.log)" -gt "$datas" ] && break; sleep 1; done
+  [ "$(grep -c "bot: model part $PART data" bot4.log)" -gt "$datas" ] || { echo "the turn was not sent" >&2; exit 1; }
+  echo "arbormodelbad" >&3
+  wait_for 'model bad input refused 8 of 8' 60
+  wait_for 'model cap reached at 16' 60
+  wait_for 'model extras removed, 1 left' 60
+  echo "arbormodeloff" >&3
+  wait_for 'model removed: true' 60
+  wait_bot "bot: model part $PART removed" 30
+  echo "proof: windmill of 14 packet-only display parts (13 block_display, 1 item_display): seen by the bot with $datas+ data packets for one part (blades turning), moved (teleport), turned, per-mod cap (16) and 8 bad inputs refused, removed from the client"
   echo "save-all flush" >&3
   wait_for 'Saved the game' 60
-  python3 -I "$REPO/scripts/check-world-clean.py" "$DIR/world" || { echo "FAIL: the saved world holds a hologram" >&2; exit 1; }
+  python3 -I "$REPO/scripts/check-world-clean.py" "$DIR/world" text_display block_display item_display || { echo "FAIL: the saved world holds a hologram or model" >&2; exit 1; }
   # Commands (A4): literal subcommands, nested literals, a Choice argument, per-literal permission, aliases, and the
   # tree the client got. The console is level 4; ArborBot is level 0.
   cmdlog() { grep -c -- "cmd test: $1" "$LOG" || true; }
@@ -892,14 +925,14 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   echo "proof: world saved event on stop: $(grep -m1 'world saved (shutdown: true)' console4.log | sed 's/^.*\] //')"
   # Holograms leave no trace: the saved world has none, and the plain game (no agent, no mods) loads it without a
   # warning, finds no text_display and no unknown entity.
-  python3 -I "$REPO/scripts/check-world-clean.py" "$DIR/world" || { echo "FAIL: the world saved at stop holds a hologram" >&2; exit 1; }
+  python3 -I "$REPO/scripts/check-world-clean.py" "$DIR/world" text_display block_display item_display || { echo "FAIL: the world saved at stop holds a hologram or model" >&2; exit 1; }
   start_server_vanilla console5.log
   wait_for 'Done (' 240
   echo "execute if entity @e[type=minecraft:text_display]" >&3
   wait_for 'Test failed' 60
   stop_server
   ! grep -q '\[arbor' console5.log || { echo "the plain game ran the agent (an [arbor line)" >&2; exit 1; }
-  ! grep -E '/WARN\]|/ERROR\]|Exception|Failed to|Missing|Unknown entity|text_display' console5.log \
+  ! grep -E '/WARN\]|/ERROR\]|Exception|Failed to|Missing|Unknown entity|text_display|block_display|item_display' console5.log \
     | grep -vE 'OFFLINE/INSECURE|no attempt to authenticate|While this makes the game|"online-mode"' \
     | grep -vE 'Minecraft Services Discovery|minecraftservices\.com|MinecraftClientException: Services are unavailable' \
     | grep -vE 'Missing data pack arbor/|Tried to load unrecognized recipe: ResourceKey\[minecraft:recipe / [a-z0-9_.-]+:[a-z0-9_./-]+\] removed now\.|Test failed' \

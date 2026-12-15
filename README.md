@@ -60,7 +60,7 @@ flowchart LR
 
 | Side | Events (`context.events()` / `context.clientEvents()`) |
 |------|--------|
-| Server | `onServerStarted`, `onTick`, `onPlayerJoin`, `onPlayerLeave`, `onServerStopping`, `onBlockUse`, `onBlockBreak`, `onChat`; cancellable: `onBeforeBlockBreak`, `onBeforeBlockPlace`, `onBeforeChat`; server reach: `onBeforeBlockInteract` (cancellable: a door, chest or lever does not react), `onBeforeContainerOpen` (cancellable) / `onContainerOpen`, `onPlayerMove` (checked every 5 ticks), `onEnterArea` / `onLeaveArea`; `context.server().bossBar(id)` and `.sidebar()` show boss bars and a scoreboard sidebar that vanilla clients display; `player.sidebar()` shows one player their own lines; `context.server().holograms()` makes floating text (packet-only text displays, nothing saved in the world) |
+| Server | `onServerStarted`, `onTick`, `onPlayerJoin`, `onPlayerLeave`, `onServerStopping`, `onBlockUse`, `onBlockBreak`, `onChat`; cancellable: `onBeforeBlockBreak`, `onBeforeBlockPlace`, `onBeforeChat`; server reach: `onBeforeBlockInteract` (cancellable: a door, chest or lever does not react), `onBeforeContainerOpen` (cancellable) / `onContainerOpen`, `onPlayerMove` (checked every 5 ticks), `onEnterArea` / `onLeaveArea`; `context.server().bossBar(id)` and `.sidebar()` show boss bars and a scoreboard sidebar that vanilla clients display; `player.sidebar()` shows one player their own lines; `context.server().holograms()` makes floating text and `context.server().models()` multi-part block/item models that can move, turn and animate (packet-only display entities, nothing saved in the world) |
 | Client | `onClientStarted`, `onTitleScreen`, `onClientTick`, `onClientStopping`, `onHudText`, `onJoinWorld`, `onLeaveWorld`, `registerKey`, `registerConfigScreen` (plus `Client.showMessage/showActionBar/openScreen/openModsScreen/closeScreen`) |
 
 Cancelling (`event.cancel()`) makes the game take its own refusal path: a kept block is resent to
@@ -232,6 +232,8 @@ The Mods screen lists them next to the example mod:
 ![The bank screen opened by right-clicking the Coin Vault, a virtual block (a gold block plus an Arbor identity record), in front of the player](docs/media/gallery-virtual-block-vault.png)
 
 *economy: right-clicking the Coin Vault opens the bank screen. The block is a plain gold block in the world; Arbor keeps its identity record beside the world (`scripts/run-test-vblocks.sh` proves removal, kill -9 and world copies). Taken with `scripts/client-steps-vault.sh` from the economy repository.*
+![A windmill of block and item display entities standing in the world, its blades caught mid-turn, seen by an unmodified client](docs/media/gallery-display-model.png)
+*example-mod: `/arbormodel` stands a windmill made of 14 display entities (`Server.models()`) and turns its blades with interpolated transforms. It is made of packets only: the world save holds nothing of it.*
 
 ### Gallery: more mods and the client UI
 

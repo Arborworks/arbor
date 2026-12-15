@@ -185,8 +185,96 @@ final class ReachChecks {
         }
     }
 
+    /** Display models: part and spec checks, the transformation maths and the 0.8.0 default of the API. */
+    static void modelChecks() {
+        var block = dev.danielstephenson.arbor.api.ModelPart.block("minecraft:oak_log[axis=x]");
+        check(block.sx() == 1f && block.context().equals("fixed"), "a part starts at scale 1, offset 0");
+        for (java.util.function.Supplier<Object> bad : java.util.List.<java.util.function.Supplier<Object>>of(
+                () -> dev.danielstephenson.arbor.api.ModelPart.block("Not A Block!"),
+                () -> dev.danielstephenson.arbor.api.ModelPart.block(null),
+                () -> block.scale(0f),
+                () -> block.scale(1f, -1f, 1f),
+                () -> block.scale(dev.danielstephenson.arbor.api.ModelPart.MAX_SCALE + 1f),
+                () -> block.at(Float.NaN, 0f, 0f),
+                () -> block.at(0f, dev.danielstephenson.arbor.api.ModelPart.MAX_OFFSET + 1f, 0f),
+                () -> block.rotation(0f, Float.POSITIVE_INFINITY, 0f),
+                () -> block.context("sideways"),
+                () -> dev.danielstephenson.arbor.api.ModelPart.item((dev.danielstephenson.arbor.api.ItemHandle) null),
+                () -> dev.danielstephenson.arbor.api.ModelSpec.builder().build(),
+                () -> dev.danielstephenson.arbor.api.ModelSpec.builder().part("Bad Name", block))) {
+            boolean threw = false;
+            try {
+                bad.get();
+            } catch (IllegalArgumentException e) {
+                threw = true;
+            }
+            check(threw, "a bad model input is refused");
+        }
+        var b = dev.danielstephenson.arbor.api.ModelSpec.builder();
+        for (int i = 0; i < dev.danielstephenson.arbor.api.ModelSpec.MAX_PARTS; i++) {
+            b.part("p" + i, block);
+        }
+        boolean full = false;
+        try {
+            b.part("one-too-many", block);
+        } catch (IllegalStateException e) {
+            full = true;
+        }
+        check(full, "a spec holds at most " + dev.danielstephenson.arbor.api.ModelSpec.MAX_PARTS + " parts");
+        check(b.build().parts().size() == dev.danielstephenson.arbor.api.ModelSpec.MAX_PARTS, "a full spec builds");
+        GameModels.checkInterpolation(0);
+        GameModels.checkInterpolation(GameModels.MAX_INTERPOLATION);
+        for (int bad : new int[] {-1, GameModels.MAX_INTERPOLATION + 1}) {
+            boolean threw = false;
+            try {
+                GameModels.checkInterpolation(bad);
+            } catch (IllegalArgumentException e) {
+                threw = true;
+            }
+            check(threw, "interpolation " + bad + " is refused");
+        }
+        check(GameModels.LEAVE_BLOCKS > dev.danielstephenson.arbor.api.Models.SEE_BLOCKS, "models: leaving needs more distance than entering");
+        // maths: a block's centre sits at the offset whatever the turn; yaw 90 (west) moves +Z offsets to -X
+        for (float yaw : new float[] {0f, 33f, 90f, 180f}) {
+            for (float rz : new float[] {0f, 45f, 90f}) {
+                var p = block.at(1f, 2f, 3f).scale(2f, 1f, 0.5f).rotation(10f, 20f, rz);
+                float[] t = ModelMath.transform(yaw, p);
+                double[] q = {t[3], t[4], t[5], t[6]};
+                double[] corner = ModelMath.rotate(q, new double[] {0.5 * 2, 0.5 * 1, 0.5 * 0.5});
+                double[] centre = {t[0] + corner[0], t[1] + corner[1], t[2] + corner[2]};
+                double[] want = ModelMath.rotate(ModelMath.axis(1, -yaw), new double[] {1, 2, 3});
+                check(Math.abs(centre[0] - want[0]) < 1e-5 && Math.abs(centre[1] - want[1]) < 1e-5
+                        && Math.abs(centre[2] - want[2]) < 1e-5, "block centre stays at its offset, yaw " + yaw + " rz " + rz);
+            }
+        }
+        float[] west = ModelMath.transform(90f, dev.danielstephenson.arbor.api.ModelPart.item("minecraft:stick").at(0f, 0f, 1f));
+        check(Math.abs(west[0] + 1f) < 1e-5 && Math.abs(west[2]) < 1e-5, "yaw 90 (west) turns +Z to -X: " + west[0] + ", " + west[2]);
+        dev.danielstephenson.arbor.api.Server bare = (dev.danielstephenson.arbor.api.Server) java.lang.reflect.Proxy.newProxyInstance(
+                ReachChecks.class.getClassLoader(), new Class<?>[] {dev.danielstephenson.arbor.api.Server.class},
+                (proxy, method, args) -> method.isDefault()
+                        ? java.lang.invoke.MethodHandles.privateLookupIn(dev.danielstephenson.arbor.api.Server.class,
+                                java.lang.invoke.MethodHandles.lookup()).unreflectSpecial(method, dev.danielstephenson.arbor.api.Server.class)
+                                .bindTo(proxy).invokeWithArguments(args == null ? new Object[0] : args)
+                        : null);
+        try {
+            bare.models();
+            check(false, "the default models() throws");
+        } catch (UnsupportedOperationException e) {
+            check(e.getMessage().contains("needs Arbor 0.8.0 or later"), "the default models() names the version: " + e.getMessage());
+        }
+        GameModels none = new GameModels(() -> null);
+        try {
+            none.forMod("m").create(new dev.danielstephenson.arbor.api.Location("minecraft:overworld", 1, 2, 3, 0f, 0f),
+                    dev.danielstephenson.arbor.api.ModelSpec.builder().part("a", block).build());
+            check(false, "creating before the server started throws");
+        } catch (IllegalStateException e) {
+            check(none.size() == 0, "a refused model is not kept");
+        }
+    }
+
     static void run() {
         hologramChecks();
+        modelChecks();
         EventBus bus = new EventBus(new CommandRegistry());
         Events events = bus.events("reach-smoke");
         List<String> seen = new ArrayList<>();

@@ -80,6 +80,10 @@ ENTITY_TYPE_PIG = 101
 # clientbound set_entity_data 101 and remove_entities 78 (packets.json); layouts from javap -c of each STREAM_CODEC
 ENTITY_TYPE_TEXT_DISPLAY = 135
 CB_SET_ENTITY_DATA, CB_REMOVE_ENTITIES = 101, 78
+# display models (block_display 15 / item_display 73 entity types, registries.json; teleport_entity 128, packets.json:
+# entity id varint, PositionMoveRotation = position 3 doubles, delta 3 doubles, yRot, xRot floats, relatives, onGround)
+ENTITY_TYPE_MODEL_PARTS = {15: "block_display", 73: "item_display"}
+CB_TELEPORT_ENTITY = 128
 # server display packets (packets.json ids; layouts: javap -c of each STREAM_CODEC / constructor)
 CB_BOSS_EVENT, CB_RESET_SCORE, CB_SET_DISPLAY_OBJECTIVE, CB_SET_OBJECTIVE, CB_SET_SCORE = 9, 80, 100, 108, 112
 CB_OPEN_SCREEN = 60  # container id varint, menu type registry id varint, title component NBT
@@ -615,6 +619,7 @@ def main():
     go_back = "--back" in flags
     events = "--events" in flags
     entities = []
+    model_parts = {}  # entity id -> display type of block/item display entities seen (packet-only models)
     holograms = set()  # entity ids of text_display entities seen (packet-only holograms)
     options = dict(f[2:].split("=", 1) for f in flags if "=" in f)
     set_cmd = options.get("set-cmd", "mark")
@@ -774,6 +779,11 @@ def main():
             if etype == ENTITY_TYPE_PIG:
                 entities.append(eid)
                 print("bot: entity %d added (pig)" % eid, flush=True)
+            elif etype in ENTITY_TYPE_MODEL_PARTS:
+                model_parts[eid] = ENTITY_TYPE_MODEL_PARTS[etype]
+                _, q = _varint_at(data, p + 16)
+                x, y, z = struct.unpack(">ddd", data[q:q + 24])
+                print("bot: model part %d added (%s) at %.1f %.1f %.1f" % (eid, model_parts[eid], x, y, z), flush=True)
             elif etype == ENTITY_TYPE_TEXT_DISPLAY:
                 holograms.add(eid)
                 _, q = _varint_at(data, p + 16)
@@ -783,15 +793,27 @@ def main():
             # ClientboundSetEntityDataPacket: entity id varint, then (index byte, serializer varint, value) until 0xff.
             # Only the hologram's text is read: the printable characters of the packet (its text is an NBT string).
             eid, p = _varint_at(data, 0)
+            if eid in model_parts:
+                print("bot: model part %d data (%d bytes)" % (eid, len(data) - p), flush=True)
             if eid in holograms:
                 text = "".join(ch for ch in data[p:].decode("latin-1") if ch.isprintable()).strip()
                 print("bot: hologram %d data: %s" % (eid, text), flush=True)
+        elif pid == CB_TELEPORT_ENTITY and events:
+            eid, p = _varint_at(data, 0)
+            if eid in model_parts:
+                x, y, z = struct.unpack(">ddd", data[p:p + 24])
+                print("bot: model part %d teleported to %.1f %.1f %.1f" % (eid, x, y, z), flush=True)
         elif pid == CB_REMOVE_ENTITIES and events:
             count, p = _varint_at(data, 0)
             ids = []
             for _ in range(count):
                 n, p = _varint_at(data, p)
                 ids.append(n)
+            parts_gone = [str(n) for n in ids if n in model_parts]
+            if parts_gone:
+                for n in ids:
+                    model_parts.pop(n, None)
+                print("bot: model part %s removed" % ",".join(parts_gone), flush=True)
             gone = [str(n) for n in ids if n in holograms]
             if gone:
                 holograms.difference_update(ids)
