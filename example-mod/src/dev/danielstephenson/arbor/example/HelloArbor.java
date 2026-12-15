@@ -452,6 +452,7 @@ public final class HelloArbor implements ArborMod {
         commands.command("arborknown").permission(2).argument("name", ArgType.TEXT).executes(sender -> log.info(
                 "known player " + sender.args().string("name") + ": " + context.server().playerId(sender.args().string("name"))));
         serverReach(context);
+        WorldApiProof.register(context);
         // /mark and /back: per-player data, teleport, block lookup
         commands.command("mark").executes(sender -> {
             Optional<Player> who = sender.player();
