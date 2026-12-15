@@ -336,6 +336,7 @@ final class ModLoader {
         var network = bus.network(id);
         var content = new VirtualItems(id, items, logger, bus.registeredItems(), bus.registeredBlocks(), bus.recipePacks(),
                 experimental.getOrDefault(id, java.util.Set.of()).contains(VirtualItems.EXPERIMENTAL_REGISTRIES));
+        content.blocks(new VirtualBlocks(id, side, modData, logger, events, scheduler, bus::server, items::byId));
         var modServices = services.forMod(id);
         return new ModContext() {
             @Override public byte[] resource(String path) {

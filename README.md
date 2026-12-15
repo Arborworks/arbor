@@ -28,7 +28,7 @@ agent reads the game version and only hooks versions it knows (26.4 gets its own
   `scripts/client-steps-keys-screens.sh` drives keys, the mod screen and rebinding with xdotool, and
   `scripts/client-steps-mods-screen.sh` the Mods button and screen, config screens, HUD anchors and join/leave events.
 - Data mods: a mod with no code. A folder or jar with one `arbor-mod.json` adds virtual items, recipes, simple commands and event rules; a bad one is skipped with a readable message ([docs/data-mods.md](docs/data-mods.md), example in `examples/data-mod-hello`).
-- Virtual items (design A0, [docs/design-registries.md](docs/design-registries.md)): a mod defines an item backed by a vanilla stand-in item (name, lore, `item_model`, stack size) and gives it to players; nothing is registered, a vanilla client holds it, and a world stays valid without the mod. Proven on a real server including mod removal ([phase 0 findings](docs/registries-phase0.md)). Virtual blocks are next. Items (and, experimentally, plain one-state blocks via `registerBlock`) can also be **registered for real** (`registerItem`: a new entry in the game's item registry on server and client, `/give` works; an Arbor client with the same mod is required, and since 0.3.0 their stacks are saved as vanilla stand-ins, so removing the mod leaves the stand-ins and the world loads without warnings, see [Lossless registered items](docs/hooks.md#lossless-registered-items-stand-ins); a registered block still becomes air when its mod is removed; see [phase 2-4](docs/registries-phase0.md)).
+- Virtual items (design A0, [docs/design-registries.md](docs/design-registries.md)): a mod defines an item backed by a vanilla stand-in item (name, lore, `item_model`, stack size) and gives it to players; nothing is registered, a vanilla client holds it, and a world stays valid without the mod. Proven on a real server including mod removal ([phase 0 findings](docs/registries-phase0.md)). **Virtual blocks** (0.8.0, `Content.virtualBlock`): a vanilla stand-in block in the world plus an identity record Arbor keeps beside it in `arbor-data/` (written atomically, dropped when the block is changed by anything else), with place/use/break handlers; breaking drops the mod's item, and a world without the mod is a plain vanilla world with the stand-in blocks (kill -9, copy and removal tests in `scripts/run-test-vblocks.sh`; see [Virtual blocks](docs/hooks.md#virtual-blocks-design-a0-phase-1b-arbor-080)). Items (and, experimentally, plain one-state blocks via `registerBlock`) can also be **registered for real** (`registerItem`: a new entry in the game's item registry on server and client, `/give` works; an Arbor client with the same mod is required, and since 0.3.0 their stacks are saved as vanilla stand-ins, so removing the mod leaves the stand-ins and the world loads without warnings, see [Lossless registered items](docs/hooks.md#lossless-registered-items-stand-ins); a registered block still becomes air when its mod is removed; see [phase 2-4](docs/registries-phase0.md)).
   A model is optional: without one the item looks like its stand-in; with one, servers should push
   their resource pack (clients without it see the missing-model texture; docs/hooks.md, "Virtual items").
 
@@ -223,6 +223,12 @@ The Mods screen lists them next to the example mod:
 
 ![The kdr top list floating in the world as a hologram: the title K/D leaderboard and five ranked lines on a dark panel, seen from a player standing four blocks away](docs/media/gallery-hologram-leaderboard.png)
 *kdr: `/kdrholo set` floats the top list where an operator stands. It is a hologram, made of packets only (`Server.holograms()`): the world save holds nothing of it.*
+
+### Gallery: virtual blocks
+
+![The bank screen opened by right-clicking the Coin Vault, a virtual block (a gold block plus an Arbor identity record), in front of the player](docs/media/gallery-virtual-block-vault.png)
+
+*economy: right-clicking the Coin Vault opens the bank screen. The block is a plain gold block in the world; Arbor keeps its identity record beside the world (`scripts/run-test-vblocks.sh` proves removal, kill -9 and world copies). Taken with `scripts/client-steps-vault.sh` from the economy repository.*
 
 ### Gallery: more mods and the client UI
 

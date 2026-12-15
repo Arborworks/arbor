@@ -8,6 +8,10 @@ import dev.danielstephenson.arbor.api.ItemSpec;
 import dev.danielstephenson.arbor.api.ModLogger;
 import dev.danielstephenson.arbor.api.Player;
 import dev.danielstephenson.arbor.api.RecipeSpec;
+import dev.danielstephenson.arbor.api.VirtualBlock;
+import dev.danielstephenson.arbor.api.VirtualBlockRecord;
+import dev.danielstephenson.arbor.api.VirtualBlockSpec;
+import dev.danielstephenson.arbor.api.Location;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -38,6 +42,7 @@ final class VirtualItems implements Content {
     private final boolean registriesAllowed;
     private final RegisteredBlocks registeredBlocks;
     private final RecipePacks recipes;
+    private VirtualBlocks blocks;
 
     /** The descriptor opt-in ({@code experimental=registries}) that registerItem needs. */
     static final String EXPERIMENTAL_REGISTRIES = "registries";
@@ -83,6 +88,39 @@ final class VirtualItems implements Content {
             throw new IllegalArgumentException("registered item " + id + " needs standIn = a vanilla item id such as"
                     + " minecraft:amethyst_shard (it is what the item is saved as): " + stand);
         }
+    }
+
+    /** Attaches this mod's virtual blocks (the loader does it right after construction). */
+    VirtualItems blocks(VirtualBlocks blocks) {
+        this.blocks = blocks;
+        return this;
+    }
+
+    private VirtualBlocks blocks() {
+        if (blocks == null) {
+            throw new UnsupportedOperationException("virtual blocks are not available here");
+        }
+        return blocks;
+    }
+
+    @Override
+    public VirtualBlock virtualBlock(String id, VirtualBlockSpec spec) {
+        return blocks().define(id, spec);
+    }
+
+    @Override
+    public Optional<VirtualBlock> virtualBlock(String id) {
+        return blocks().byId(id);
+    }
+
+    @Override
+    public Optional<VirtualBlockRecord> virtualBlockAt(Location at) {
+        return blocks().recordAt(at);
+    }
+
+    @Override
+    public List<VirtualBlockRecord> virtualBlockRecords() {
+        return blocks().records();
     }
 
     @Override

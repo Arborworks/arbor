@@ -358,6 +358,54 @@ What the API makes possible, as seen in the real 26.3 client: the [Conveyors mod
 
 ![Three belt tiers carrying items](media/conveyors/three-tiers.png)
 
+### Virtual blocks (design A0, phase 1b; Arbor 0.8.0)
+
+**No game name of its own.** Virtual blocks are built only on calls and hooks that are already in this file: `Server.blockState` /
+`setBlockState` (above, `BlockStateParser` and `Level.setBlock`), the cancellable `before_block_place`, `before_block_break` and
+`block_interact` events (return paths in "Cancellable events"), `ItemHandle.drop` and the tick, world-saved and server-stopping events.
+`javap` was rerun on the 26.3 server jar for every class those use; nothing new is touched. The world holds only the vanilla stand-in
+block state, so every saved byte is a valid vanilla value (design section 5).
+
+- **Placing.** A virtual item named by `VirtualBlockSpec.item` is used on a block: the game places the stand-in item's block itself (a
+  button, a crafter, an emerald block), `before_block_place` tells Arbor, and one tick later Arbor reads the state at the position
+  (`blockState`), runs the mod's `onPlace` handler (which can pick the final state or refuse), sets it with `setBlockState` and writes the
+  record. A refused placement turns the block back to air and gives the item back to a survival player.
+- **Using and breaking.** `block_interact` and `before_block_break` look the position up in the records. A record whose world state no
+  longer matches is dropped and the vanilla action goes ahead untouched. Otherwise use goes to `onUse` (which may cancel the vanilla use),
+  and a break runs `onBreak` (which may cancel), cancels the vanilla break (so the stand-in's own drop never happens), sets air and
+  drops the spec's item with `ItemHandle.drop` (survival; creative only with `dropInCreative`).
+- **Stale records.** Compared on every use, break and query, and by a sweep over the loaded chunks (64 records every 10 ticks, so a
+  large factory is covered within seconds). A record is stale when the block id differs or a recorded property differs, except those
+  the spec lists with `ignoring(...)` (a button's `powered`). A block in a chunk that is not loaded (`blockState` is empty) is not
+  judged and the record stays. Stale means dropped and the block left alone (a `/setblock`, a block removed by another mod).
+- **Blast-proof and immovable.** A piston that pushed a virtual block would leave a plain stand-in that mines as vanilla, and an
+  explosion makes the game drop the stand-in's own item: either launders the block into its stand-in (a dupe whenever the stand-in
+  is worth more than the mod's recipe). So `before_explosion` removes every live virtual block from the blocks the explosion destroys
+  (`ExplosionEvent.blocks()` edited in place) and `before_piston_move` is cancelled when `moved()` or `destroyed()` holds one (immovable
+  like a block entity). A stale record protects nothing; chunks that are not loaded are not judged. Other vanilla ways to destroy a
+  stand-in (water washing a button away, a command) still leave a plain stand-in; a mod whose stand-in is worth more than its
+  recipe should not rely on that.
+- **Identity records.** `arbor-data/<mod>/blocks/<dimension>/r.<rx>.<rz>.json`, one file per 512 x 512 block region, beside the world
+  and never in it (the dimension id with `:` replaced by `_`). Format 1:
+
+  ```json
+  {"format": 1, "dimension": "minecraft:overworld", "region": [0, 0],
+   "blocks": [{"x": 2, "y": -60, "z": 0, "id": "demo:crate", "state": "minecraft:emerald_block"}]}
+  ```
+
+  A changed region is rewritten whole to `<file>.tmp`, fsynced, then renamed over the old file (atomic move), about one second after
+  the change and again on world save and on stop. A crash (kill -9 included) leaves the old or the new file; a leftover `.tmp` is deleted on
+  the next start. An unreadable file is renamed `.bad-<millis>` and reported, never deleted; a record whose id is not this mod's, or
+  has a bad field, is counted and skipped. Records of an id the mod no longer defines are kept as they are.
+- **Differences from the design text (section 5), on purpose.** Records carry the stand-in state, not the chunk's `LastUpdate` stamp:
+  the state match catches every change that leaves a different block, and the stamp would need a hook on the chunk writer. The honest
+  residue is the one the design names: a chunk restored from an older backup while the records stay current can hold a plain stand-in
+  where a record says "virtual block" with a matching state (a vanilla block gaining mod behaviour, never data loss). The folder is
+  `arbor-data/<mod>/blocks/`, next to the mod's other data, not `arbor/<mod>/`.
+- **Proof.** `scripts/run-test-vblocks.sh` (real server, scratch worlds only): real use-item-on-block placement, use, break, stale by
+  `/setblock` and by a piston, kill -9 during a burst of placements, world copies with and without `arbor-data`, and the mod removed.
+  `VirtualBlocksTest` runs the record store and the whole flow against a fake world with no game.
+
 ### Virtual items (no hook; design A0)
 
 `context.content()` adds no hook and no registry entry. `ItemAccess` (agent) builds a vanilla stack by
