@@ -5,6 +5,8 @@ import java.util.List;
 /**
  * A piston is about to push or pull blocks. {@link #cancel()} makes the piston fail to move, the way a
  * piston blocked by obsidian does: nothing moves, nothing is destroyed, and the piston head does not extend.
+ *
+ * @since 0.6.0
  */
 public interface PistonMoveEvent extends Cancellable {
     String dimension();

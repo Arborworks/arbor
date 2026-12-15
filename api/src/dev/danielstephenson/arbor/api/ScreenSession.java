@@ -1,6 +1,10 @@
 package dev.danielstephenson.arbor.api;
 
-/** One server-driven screen of one player, returned by {@link Player#openScreen}. Server thread only. */
+/**
+ * One server-driven screen of one player, returned by {@link Player#openScreen}. Server thread only.
+ *
+ * @since 0.7.0
+ */
 public interface ScreenSession {
     /** How the screen stands. Everything except OPEN is final. */
     enum Status {
@@ -21,8 +25,10 @@ public interface ScreenSession {
     /** The player the screen belongs to. */
     Player player();
 
+    /** How the screen stands now; see {@link Status}. Everything except OPEN is final. */
     Status status();
 
+    /** True while {@link #status()} is OPEN. */
     default boolean isOpen() {
         return status() == Status.OPEN;
     }

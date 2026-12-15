@@ -6,12 +6,17 @@ import java.nio.file.Path;
  * The mod's config file, {@code config/<mod id>.properties} (java.util.Properties format), read at
  * load and again on {@link #reload()}. If the file does not exist, the loader writes it after {@code onLoad} with every key the
  * mod asked for and its default. A value that does not parse is logged and the default is used.
+ *
+ * @since 0.1.0
  */
 public interface ModConfig {
+    /** The value of the key, or {@code defaultValue} when the file has none. Asking for a key also makes the loader write it (with this default) into a new config file. */
     String get(String key, String defaultValue);
 
+    /** Like {@link #get}, parsed as an int; a value that does not parse is logged and {@code defaultValue} is used. */
     int getInt(String key, int defaultValue);
 
+    /** Like {@link #get}, parsed as a boolean; a value that does not parse is logged and {@code defaultValue} is used. */
     boolean getBoolean(String key, boolean defaultValue);
 
     /** Where the file is (or will be written). */

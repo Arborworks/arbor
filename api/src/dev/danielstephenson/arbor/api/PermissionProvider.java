@@ -10,6 +10,8 @@ import java.util.UUID;
  * {@code META-INF/services/dev.danielstephenson.arbor.api.PermissionProvider} in the mod jar. Providers are asked in
  * jar order; the first answer wins. Operators are not special to a provider: it sees every check.
  * An exception counts as "no opinion" and is logged once.
+ *
+ * @since 0.7.0
  */
 public interface PermissionProvider {
     /**

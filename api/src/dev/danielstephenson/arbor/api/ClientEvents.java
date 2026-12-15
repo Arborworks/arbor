@@ -6,6 +6,8 @@ import java.util.function.Supplier;
 /**
  * Client event registration. Listeners run on the client's main thread; a listener that throws is
  * logged and skipped. On a dedicated server these never fire.
+ *
+ * @since 0.1.0
  */
 public interface ClientEvents {
     /** The client finished loading (resources loaded, first screen about to show). */
@@ -33,6 +35,7 @@ public interface ClientEvents {
      * {@link UiCanvas#MAX_PRIMITIVES} draw budget. Keep it cheap: it runs on the render thread.
      *
      * @throws UnsupportedOperationException on a loader older than Arbor 0.7.0
+     * @since 0.7.0
      */
     default void onScreenDraw(Consumer<UiCanvas> listener) {
         throw new UnsupportedOperationException("ClientEvents.onScreenDraw needs Arbor 0.7.0 or later");
@@ -54,6 +57,7 @@ public interface ClientEvents {
      * Mods button is added first, through the same path.
      *
      * @throws UnsupportedOperationException on a loader older than Arbor 0.7.0
+     * @since 0.7.0
      */
     default void onScreenBuilt(ScreenKind kind, Consumer<ScreenBuildContext> listener) {
         throw new UnsupportedOperationException("ClientEvents.onScreenBuilt needs Arbor 0.7.0 or later");

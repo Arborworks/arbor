@@ -8,6 +8,8 @@ package dev.danielstephenson.arbor.api;
  * hurt effects. {@link #attacker()} is the entity responsible (the shooter of an arrow, the player
  * who swung), {@link #directAttacker()} the entity that dealt the hit (the arrow itself); for a melee
  * hit both are the same entity. Both are empty for environmental damage (fall, fire, void, ...).
+ *
+ * @since 0.1.0
  */
 public interface DamageEvent extends Cancellable {
     EntityRef entity();

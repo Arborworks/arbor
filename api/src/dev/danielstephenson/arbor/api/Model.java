@@ -44,5 +44,6 @@ public interface Model {
     /** Takes it away from every player and forgets it. Does nothing the second time. */
     void remove();
 
+    /** True once {@link #remove} was called or the model was removed when the server stopped or its mod failed to load. */
     boolean removed();
 }

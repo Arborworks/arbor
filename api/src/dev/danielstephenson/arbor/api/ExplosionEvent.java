@@ -8,6 +8,8 @@ import java.util.Optional;
  * are the blocks it would destroy (and, for a fiery one, set alight). Remove entries to spare single blocks;
  * {@link #cancel()} spares all of them and no fire starts. Entities caught in the blast are still hurt; guard
  * those with the damage event.
+ *
+ * @since 0.6.0
  */
 public interface ExplosionEvent extends Cancellable {
     /** The dimension id, e.g. {@code minecraft:overworld}. */

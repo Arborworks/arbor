@@ -16,6 +16,8 @@ import java.util.Objects;
  * </pre>
  * Holds no game types; Arbor converts it to the game's own text component when it is sent. Appended pieces
  * inherit the style of the text they are appended to (as in the game) unless they set their own.
+ *
+ * @since 0.7.0
  */
 public final class Text {
     /** What a click does. */
@@ -61,18 +63,21 @@ public final class Text {
 
     public Text bold() { return bold(true); }
 
+    /** A copy with bold set to {@code on}. */
     public Text bold(boolean on) {
         return new Text(text, color, on, italic, underline, click, clickValue, hover, extra);
     }
 
     public Text italic() { return italic(true); }
 
+    /** A copy with italic set to {@code on}. */
     public Text italic(boolean on) {
         return new Text(text, color, bold, on, underline, click, clickValue, hover, extra);
     }
 
     public Text underline() { return underline(true); }
 
+    /** A copy with underline set to {@code on}. */
     public Text underline(boolean on) {
         return new Text(text, color, bold, italic, on, click, clickValue, hover, extra);
     }

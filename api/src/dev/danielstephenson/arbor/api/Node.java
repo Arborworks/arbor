@@ -29,6 +29,7 @@ import java.util.function.Consumer;
  * @param enabledIf condition naming a widget id (see {@link #enabledIf(String)}), empty for always enabled
  * @param visibleIf condition naming a widget id (see {@link #visibleIf(String)}), empty for always visible
  * @param painter  the drawing callback of a {@link Kind#CANVAS} node, {@code null} for the rest
+ * @since 0.7.0
  */
 public record Node(Kind kind, String id, String text, String hint, int columns, int width, int height,
                    List<Node> children, double min, double max, double step, double value,

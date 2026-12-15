@@ -1,6 +1,10 @@
 package dev.danielstephenson.arbor.api;
 
-/** Hard limits of a UI tree, checked when a {@link UiScreen} is built. */
+/**
+ * Hard limits of a UI tree, checked when a {@link UiScreen} is built.
+ *
+ * @since 0.7.0
+ */
 public final class UiLimits {
     private UiLimits() {}
 

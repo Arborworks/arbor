@@ -129,6 +129,7 @@ anything they cannot handle. Client mods that talk to a server mod need Arbor on
   What goes away with the mod: its commands, its custom behaviour, and the data in `arbor-data/`
   (kept on disk, unused, until you delete it).
 - Back up your world before trying any mod, anyway. A mod is code from someone else.
+- Back up `arbor-data/` (and `config/`) together with the world. The mods' data lives next to `mods/`, not inside the world folder, so restoring only a world backup leaves purses, claims and records out of step with the world.
 - Removing Arbor: take away the `-javaagent:` argument (server: use your usual start command, not the
   script; launcher: delete the installation or the argument). Nothing else needs undoing.
 

@@ -7,6 +7,8 @@ import java.util.Optional;
  * before the game builds it. {@link #cancel()} makes the game answer "nothing opened": no screen, no
  * sound, no lid animation. Menus opened by other paths (a horse or nautilus inventory, a held item such as
  * a book, a command block) are not reported.
+ *
+ * @since 0.2.0
  */
 public interface ContainerOpenEvent extends Cancellable {
     Player player();

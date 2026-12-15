@@ -8,6 +8,8 @@ import java.util.UUID;
  * A version-independent view of the running server. World methods must be called on the server
  * thread (events, commands, scheduler tasks). Before the server has started, {@link #players()}
  * is empty and {@link #handle()} is null.
+ *
+ * @since 0.1.0
  */
 public interface Server {
     /** Ticks seen by the loader since start (counted by arbor, not read from the game). */
@@ -16,8 +18,10 @@ public interface Server {
     /** The players online now. */
     List<Player> players();
 
+    /** The online player with this name, or empty when none is online (or the server is not started). */
     Optional<Player> player(String name);
 
+    /** The online player with this id, or empty when none is online (or the server is not started). */
     Optional<Player> player(UUID uuid);
 
     /**
@@ -30,6 +34,8 @@ public interface Server {
      * The names of players who have joined this server before (online or not), as the server's user cache
      * spells them, in no particular order; empty before the server has started. For tab completion
      * ({@link CommandBuilder#suggests}) and name checks. Does not ask Mojang.
+     *
+     * @since 0.8.0
      */
     default java.util.List<String> knownPlayerNames() {
         throw new UnsupportedOperationException("knownPlayerNames needs Arbor 0.8.0 or later");
@@ -38,7 +44,11 @@ public interface Server {
     /** A system line in every player's chat (and the server log). */
     void broadcast(String message);
 
-    /** Rich text to every player (and the console log as plain text). */
+    /**
+     * Rich text to every player (and the console log as plain text).
+     *
+     * @since 0.7.0
+     */
     default void broadcast(Text message) {
         throw new UnsupportedOperationException("broadcast(Text) needs Arbor 0.7.0 or later");
     }

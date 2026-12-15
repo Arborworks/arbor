@@ -1,6 +1,10 @@
 package dev.danielstephenson.arbor.api;
 
-/** Hard limits of {@link LiveImage}s, and the pure checks the loader applies (no game needed). */
+/**
+ * Hard limits of {@link LiveImage}s, and the pure checks the loader applies (no game needed).
+ *
+ * @since 0.8.0
+ */
 public final class LiveImageLimits {
     private LiveImageLimits() {}
 
