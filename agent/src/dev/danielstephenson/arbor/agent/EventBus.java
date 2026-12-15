@@ -312,6 +312,7 @@ final class EventBus implements ArborBridge.Sink {
             case HookPoint.SERVER_STARTED -> {
                 gameServer = WorldAccess.server = a;
                 startedNanos = System.nanoTime();
+                removeStaleSidebar();   // before the mods' listeners, so one may show its own sidebar at once
             }
             case HookPoint.WORLD_SAVED -> gameServer = WorldAccess.server = a;
             case HookPoint.SERVER_STOPPING -> {
@@ -515,6 +516,18 @@ final class EventBus implements ArborBridge.Sink {
             });
         } catch (RuntimeException e) {
             System.err.println("[arbor] empty-server check failed: " + e);
+        }
+    }
+
+    /** A sidebar objective left by a run that did not stop cleanly goes at start. */
+    private void removeStaleSidebar() {
+        try {
+            if (sidebar.removeStale()) {
+                System.out.println("[arbor] removed the sidebar objective " + GameSidebar.OBJECTIVE
+                        + " left in the world by a run that did not stop cleanly");
+            }
+        } catch (RuntimeException e) {
+            System.err.println("[arbor] could not check for a stale sidebar: " + e);
         }
     }
 
