@@ -83,19 +83,25 @@ EULA_FILE="${ARBOR_EULA_FILE:-/root/scratch/arbor-server/eula.txt}"
 if grep -qs '^eula=true' "$EULA_FILE"; then cp "$EULA_FILE" "$WORK/eula.txt"; fi
 ARBOR_SERVER_DIR="$WORK" ARBOR_JOIN_BOT=1 ARBOR_TEST_MODS=1 scripts/run-test-server.sh
 
+step "pets AI pack (entity events, per-entity data, pathfinding, owner and sitting) on a real server, then the plain game"
+AI="$(mktemp -d "${TMPDIR:-/tmp}/arbor-petsai.XXXXXX")"
+trap 'rm -rf "$WORK" "$AI"' EXIT
+if grep -qs '^eula=true' "$EULA_FILE"; then cp "$EULA_FILE" "$AI/eula.txt"; fi
+ARBOR_SERVER_DIR="$AI" scripts/run-pets-ai-test.sh
+
 step "distribution zip: unit tests of the launcher argument, then the zip's own start script on the real server"
 python3 -I dist/test_launcher_args.py
 scripts/run-dist-server.sh
 
 step "registered items (design A1): real server, lossless stand-in saving, plain-game removal, re-add, login-phase gate"
 REG="$(mktemp -d "${TMPDIR:-/tmp}/arbor-registry.XXXXXX")"
-trap 'rm -rf "$WORK" "$REG"' EXIT
+trap 'rm -rf "$WORK" "$AI" "$REG"' EXIT
 if grep -qs '^eula=true' "$EULA_FILE"; then cp "$EULA_FILE" "$REG/eula.txt"; fi
 ARBOR_SERVER_DIR="$REG" scripts/run-test-registry.sh
 
 step "WebAssembly host (polyglot P1): AssemblyScript demo answers a command and cancels TNT in its protected box"
 WASM="$(mktemp -d "${TMPDIR:-/tmp}/arbor-wasm.XXXXXX")"
-trap 'rm -rf "$WORK" "$REG" "$WASM"' EXIT
+trap 'rm -rf "$WORK" "$AI" "$REG" "$WASM"' EXIT
 if grep -qs '^eula=true' "$EULA_FILE"; then cp "$EULA_FILE" "$WASM/eula.txt"; fi
 ARBOR_SERVER_DIR="$WASM" scripts/run-test-wasm.sh
 if command -v npm >/dev/null 2>&1; then

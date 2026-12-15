@@ -12,4 +12,9 @@ public interface ItemUseEvent extends Cancellable {
 
     /** {@code MAIN_HAND} or {@code OFF_HAND}. */
     String hand();
+
+    /** The hand as an enum (Arbor 0.8.0 or later calls it; the default parses {@link #hand()}). */
+    default Hand handSide() {
+        return Hand.parse(hand());
+    }
 }

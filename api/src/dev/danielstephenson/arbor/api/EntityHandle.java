@@ -121,4 +121,60 @@ public interface EntityHandle extends EntityRef {
     default void remove() {
         throw new UnsupportedOperationException("entity removal needs Arbor 0.8.0 or later");
     }
+
+    // ---- pets AI pack (needs Arbor 0.8.0 or later) ----
+
+    /**
+     * Walks the mob to a place with its own navigation ({@code Mob.getNavigation().moveTo}): the same path finding
+     * and speed rules the game's goals use, so it walks round obstacles, swims or flies as its type does. Returns
+     * true when a path was found and the walk started; false for an entity that is not a mob, a location in another
+     * dimension, or no path. {@code speed} is the game's speed modifier (1.0 = the mob's normal walk). The mob keeps
+     * walking by itself; its own AI goals may replace the path, so call it again from a timer to keep it going.
+     */
+    default boolean moveTo(Location to, double speed) {
+        throw new UnsupportedOperationException("entity pathfinding needs Arbor 0.8.0 or later");
+    }
+
+    /** Stops a walk started by {@link #moveTo} ({@code PathNavigation.stop}). False for an entity that is not a mob. */
+    default boolean stopMoving() {
+        throw new UnsupportedOperationException("entity pathfinding needs Arbor 0.8.0 or later");
+    }
+
+    /** True while the mob's navigation has a path it is following ({@code PathNavigation.isInProgress}). */
+    default boolean moving() {
+        throw new UnsupportedOperationException("entity pathfinding needs Arbor 0.8.0 or later");
+    }
+
+    /** True for the game's tameable mobs (wolf, cat, parrot): the ones with an owner and a sitting state. */
+    default boolean tameable() {
+        throw new UnsupportedOperationException("tameable mobs need Arbor 0.8.0 or later");
+    }
+
+    /** The owner's uuid of a tameable mob; empty when it has none or is not tameable. */
+    default Optional<java.util.UUID> ownerId() {
+        throw new UnsupportedOperationException("tameable mobs need Arbor 0.8.0 or later");
+    }
+
+    /**
+     * Sets (or, with null, clears) the owner of a tameable mob and its tame flag to match, through the game's own
+     * fields. False for a mob that is not tameable. <b>This is vanilla data</b>: the game saves the owner and the
+     * sitting flag itself, so a world keeps them (and they work) with Arbor removed.
+     */
+    default boolean setOwner(java.util.UUID owner) {
+        throw new UnsupportedOperationException("tameable mobs need Arbor 0.8.0 or later");
+    }
+
+    /** Whether a tameable mob is told to sit ({@code TamableAnimal.isOrderedToSit}); false when it is not tameable. */
+    default boolean sitting() {
+        throw new UnsupportedOperationException("tameable mobs need Arbor 0.8.0 or later");
+    }
+
+    /**
+     * Tells a tameable mob to sit or stand (the ordered-to-sit flag and the sitting pose, as the game does when a
+     * player toggles it; the game's own goals keep a tame, sitting mob in place). Vanilla data, saved by the game.
+     * False for a mob that is not tameable.
+     */
+    default boolean setSitting(boolean sitting) {
+        throw new UnsupportedOperationException("tameable mobs need Arbor 0.8.0 or later");
+    }
 }

@@ -577,6 +577,7 @@ public final class HelloArbor implements ArborMod {
         });
         playerSidebars(context);
         holograms(context);
+        petsAiPack(context);
         serverFacts(context);
     }
 
@@ -649,6 +650,92 @@ public final class HelloArbor implements ArborMod {
         commands.command("arborholooff").permission(2).executes(sender -> {
             holo[0].remove();
             log.info("hologram removed: " + holo[0].removed());
+        });
+    }
+
+    /**
+     * The pets AI pack: entity load/unload/remove events, per-entity data in a side file, pathfinding, owner and
+     * sitting of tameable mobs. Entities tagged {@code aitest} (test: {@code /arborai*}, proved by
+     * scripts/run-pets-ai-test.sh; also shows the data never reaches the entity's own saved data).
+     */
+    private static void petsAiPack(ModContext context) {
+        ModLogger log = context.logger();
+        Commands commands = context.commands();
+        java.util.function.Function<EntityHandle, String> note = h -> context.entityData(h.uuid()).get("note").orElse("none");
+        context.events().onEntityLoad(h -> {
+            if (h.hasTag("aitest")) {
+                log.info("ai load " + h.typeId() + " " + h.uuid() + " data=" + note.apply(h));
+            }
+        });
+        context.events().onEntityUnload(h -> {
+            if (h.hasTag("aitest")) {
+                log.info("ai unload " + h.typeId() + " " + h.uuid() + " data=" + note.apply(h));
+            }
+        });
+        context.events().onEntityRemove(h -> {
+            if (h.hasTag("aitest")) {
+                log.info("ai remove " + h.typeId() + " " + h.uuid() + " data=" + note.apply(h));
+            }
+        });
+        java.util.function.Supplier<java.util.List<EntityHandle>> tagged = () -> {
+            var found = new java.util.ArrayList<EntityHandle>();
+            for (String dim : new String[] {"0,-60,0", "1000,-60,1000"}) {
+                String[] xyz = dim.split(",");
+                Location c = new Location("minecraft:overworld", Double.parseDouble(xyz[0]), Double.parseDouble(xyz[1]),
+                        Double.parseDouble(xyz[2]), 0f, 0f);
+                for (EntityHandle h : context.server().entitiesNear(c, 40)) {
+                    if (h.hasTag("aitest") && found.stream().noneMatch(f -> f.uuid().equals(h.uuid()))) {
+                        found.add(h);
+                    }
+                }
+            }
+            return found;
+        };
+        commands.command("arboraidata").permission(2).executes(sender -> {
+            for (EntityHandle h : tagged.get()) {
+                context.entityData(h.uuid()).set("note", "hello-" + h.typeId());
+                log.info("ai data set " + h.typeId() + " " + h.uuid());
+            }
+            log.info("ai known " + context.knownEntities().size());
+        });
+        commands.command("arboraigo").permission(2).argument("dx", ArgType.INTEGER).executes(sender -> {
+            for (EntityHandle h : tagged.get()) {
+                if (h.typeId().equals("minecraft:pig")) {
+                    Location at = h.location();
+                    boolean ok = h.moveTo(new Location(at.dimension(), at.x() + sender.args().integer("dx"), at.y(), at.z(), 0f, 0f), 1.0);
+                    log.info("ai moveTo " + ok + " moving " + h.moving());
+                }
+            }
+        });
+        commands.command("arboraipos").permission(2).executes(sender -> {
+            for (EntityHandle h : tagged.get()) {
+                Location at = h.location();
+                log.info("ai pos " + h.typeId() + " x=" + (int) at.x() + " moving=" + h.moving());
+            }
+        });
+        commands.command("arboraistop").permission(2).executes(sender -> {
+            for (EntityHandle h : tagged.get()) {
+                log.info("ai stopMoving " + h.typeId() + " " + h.stopMoving());
+            }
+        });
+        commands.command("arboraiown").permission(2).argument("owner", ArgType.WORD).executes(sender -> {
+            java.util.UUID owner = java.util.UUID.fromString(sender.args().string("owner"));
+            for (EntityHandle h : tagged.get()) {
+                boolean set = h.setOwner(owner);
+                boolean sat = h.setSitting(true);
+                log.info("ai tame " + h.typeId() + " tameable " + h.tameable() + " setOwner " + set + " setSitting " + sat
+                        + " owner " + h.ownerId().map(java.util.UUID::toString).orElse("none") + " sitting " + h.sitting());
+            }
+        });
+        commands.command("arboraistand").permission(2).executes(sender -> {
+            for (EntityHandle h : tagged.get()) {
+                if (h.tameable()) {
+                    h.setSitting(false);
+                    h.setOwner(null);
+                    log.info("ai untamed " + h.typeId() + " owner " + h.ownerId().map(java.util.UUID::toString).orElse("none")
+                            + " sitting " + h.sitting());
+                }
+            }
         });
     }
 

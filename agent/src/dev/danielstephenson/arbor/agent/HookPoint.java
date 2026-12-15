@@ -112,6 +112,12 @@ public record HookPoint(String owner, String method, String descriptor, At at, S
     public static final String BEFORE_ENTITY_DAMAGE = "before_entity_damage";
     /** A non-player living entity died. */
     public static final String ENTITY_DEATH = "entity_death";
+    /** A non-player entity became tracked in a loaded chunk ({@code ServerLevel$EntityCallbacks.onTrackingStart}). */
+    public static final String ENTITY_LOAD = "entity_load";
+    /** A non-player entity stopped being tracked: unload, removal or dimension change ({@code onTrackingEnd}). */
+    public static final String ENTITY_UNLOAD = "entity_unload";
+    /** A non-player entity was removed for good ({@code onDestroyed}: killed or discarded, not unloaded). */
+    public static final String ENTITY_REMOVE = "entity_remove";
     /** Cancellable: a player is about to use the item in a hand. */
     public static final String BEFORE_ITEM_USE = "before_item_use";
     /** A player interacts with an entity. */
@@ -313,6 +319,15 @@ public record HookPoint(String owner, String method, String descriptor, At at, S
             new HookPoint("net/minecraft/world/entity/LivingEntity", "die",
                     "(Lnet/minecraft/world/damagesource/DamageSource;)V", At.BEFORE_CALL, ENTITY_DEATH, 0, 1,
                     "handleKillingBlow"),
+            // ServerLevel$EntityCallbacks (the level's LevelCallback<Entity>): onTrackingStart/onTrackingEnd run when an
+            // entity's chunk section becomes accessible or stops being, and for spawn/removal; onDestroyed runs only for
+            // a removal reason that destroys (KILLED, DISCARDED), after onTrackingEnd.
+            new HookPoint("net/minecraft/server/level/ServerLevel$EntityCallbacks", "onTrackingStart",
+                    "(Lnet/minecraft/world/entity/Entity;)V", At.ENTRY, ENTITY_LOAD, 1),
+            new HookPoint("net/minecraft/server/level/ServerLevel$EntityCallbacks", "onTrackingEnd",
+                    "(Lnet/minecraft/world/entity/Entity;)V", At.ENTRY, ENTITY_UNLOAD, 1),
+            new HookPoint("net/minecraft/server/level/ServerLevel$EntityCallbacks", "onDestroyed",
+                    "(Lnet/minecraft/world/entity/Entity;)V", At.ENTRY, ENTITY_REMOVE, 1),
             // ServerPlayerGameMode.useItem(ServerPlayer=1, Level, ItemStack, InteractionHand=4)
             new HookPoint(GAME_MODE, "useItem",
                     "(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/world/level/Level;"
