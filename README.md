@@ -224,6 +224,9 @@ The Mods screen lists them next to the example mod:
 ![The kdr top list floating in the world as a hologram: the title K/D leaderboard and five ranked lines on a dark panel, seen from a player standing four blocks away](docs/media/gallery-hologram-leaderboard.png)
 *kdr: `/kdrholo set` floats the top list where an operator stands. It is a hologram, made of packets only (`Server.holograms()`): the world save holds nothing of it.*
 
+![A form drawn by the game's own dialog screen: a title, a line of text, a name field, a Shout it checkbox, a Times slider, a Mood option button and Say hello and Cancel buttons](docs/media/gallery-dialog-form.png)
+*A dialog form (`Player.showDialog`) on a client with no dialog code: the game's own screen, answered once and checked on the server.*
+
 ### Gallery: virtual blocks
 
 ![The bank screen opened by right-clicking the Coin Vault, a virtual block (a gold block plus an Arbor identity record), in front of the player](docs/media/gallery-virtual-block-vault.png)
