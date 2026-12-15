@@ -393,8 +393,7 @@ a vanilla stand-in block state in the world and keeps its own identity record (t
   the server thread, not from an async task.
 - **Chunk surface.** `Server.chunkSurface(dimension, chunkX, chunkZ, kind)` is `ServerChunkCache.getChunkNow(int, int)` (null when the
   chunk is not loaded, so it never loads or generates one; empty then, and for an unknown dimension). For each of the 256 columns it reads
-  `ChunkAccess.getHeight(Heightmap.Types, x, z)` (`WORLD_SURFACE` or `MOTION_BLOCKING`, chosen by `ChunkSurface.Kind`; the value is the
-  first free y, so the top block is one below), `ChunkAccess.getMinY()` (an empty column gives `minY - 1`), `LevelChunk.getBlockState(BlockPos)`,
+  `ChunkAccess.getHeight(Heightmap.Types, x, z)` (`WORLD_SURFACE` or `MOTION_BLOCKING`, chosen by `ChunkSurface.Kind`; the value is the y of the top block itself, `minY - 1` when the column is empty), `ChunkAccess.getMinY()` (an empty column gives `minY - 1`), `LevelChunk.getBlockState(BlockPos)`,
   `BlockState.getBlock()`, `BuiltInRegistries.BLOCK.getKey(Block)` (block id) and `BlockStateBase.getMapColor(BlockGetter, BlockPos)` with
   `MapColor.id` (0 to 63, as a filled map shows it). The result is a copy (plain arrays and a palette), so any thread may keep it; the
   call itself reads the live chunk, so make it on the server thread. Proven by `check.sh` (command `/arborchunk`): all 256 columns agree with

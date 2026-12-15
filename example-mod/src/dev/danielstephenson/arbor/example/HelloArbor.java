@@ -700,6 +700,9 @@ public final class HelloArbor implements ArborMod {
                         boolean skyAbove = kind == dev.danielstephenson.arbor.api.ChunkSurface.Kind.MOTION_BLOCKING
                                 ? !above.startsWith("minecraft:stone") : above.equals("minecraft:air")
                                 || above.equals("minecraft:cave_air") || above.equals("minecraft:void_air");
+                        if (x == 0 && z == 0) {
+                            log.info("chunk surface sample " + kind + " top " + cs.top(x, z) + " " + cs.blockId(x, z) + " state " + state + " above " + above);
+                        }
                         if (sameBlock && skyAbove) {
                             match++;
                         }

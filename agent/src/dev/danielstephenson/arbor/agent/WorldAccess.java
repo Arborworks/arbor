@@ -64,8 +64,7 @@ final class WorldAccess {
 
     /**
      * One loaded chunk's surface (see {@code Server.chunkSurface}). 26.3 names (javap): {@code ServerChunkCache.getChunkNow(int,
-     * int)} (null when not loaded, never loads), {@code ChunkAccess.getHeight(Heightmap.Types, int, int)} (the first free y above
-     * the top block), {@code ChunkAccess.getMinY()}, {@code LevelChunk.getBlockState(BlockPos)}, {@code BlockState.getBlock()},
+     * int)} (null when not loaded, never loads), {@code ChunkAccess.getHeight(Heightmap.Types, int, int)} (the y of the top block, minY - 1 when empty), {@code ChunkAccess.getMinY()}, {@code LevelChunk.getBlockState(BlockPos)}, {@code BlockState.getBlock()},
      * {@code BuiltInRegistries.BLOCK.getKey(Block)}, {@code BlockStateBase.getMapColor(BlockGetter, BlockPos)}, {@code MapColor.id}.
      */
     @SuppressWarnings({"unchecked", "rawtypes"})
@@ -93,7 +92,7 @@ final class WorldAccess {
             for (int z = 0; z < 16; z++) {
                 for (int x = 0; x < 16; x++) {
                     int i = z * 16 + x;
-                    int y = (Integer) Reflect.call(chunk, "getHeight", type, x, z) - 1;
+                    int y = (Integer) Reflect.call(chunk, "getHeight", type, x, z);   // the top block itself (first free y minus 1)
                     top[i] = y;
                     if (y < minY) {
                         index[i] = paletteIndex(palette, byBlock, "minecraft:air", "minecraft:air");
