@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **Effects (sounds and particles for vanilla clients).** `Server.effects()` -> `Effects.playSound(Location, soundId, Channel, volume, pitch)`
+  (everyone in the dimension within the game's range; returns how many were sent it), `playSound(Player, ...)` (one player
+  only), `spawnParticles(Location, particleId, count, spreadX, spreadY, spreadZ, speed)` and `spawnParticles(Player, Location, ...)`.
+  Single packets: nothing is added to the world. A sound id that is not registered is sent as a custom id, which the client plays
+  if a resource pack defines it; particles that need options (dust, block...) are refused. Bad ids, locations, dimensions,
+  volume (0 to 100), pitch (0.5 to 2), count (1 to 500), spread (0 to 32) and speed (0 to 10) throw IllegalArgumentException.
+  Default method throws "needs Arbor 0.8.0 or later". No new hook points. Proof: `/arborfx`, `/arborfxprivate`, `/arborfxbad`
+  in example-mod, `scripts/run-test-server.sh` (the bots decode the packets). See docs/hooks.md, "Effects".
 - **Dynamic tab completion.** `CommandBuilder.suggests(SuggestionProvider)` after `argument(...)` / `optionalArgument(...)`: the
   callback gets the sender and the partial word and returns candidates (known offline players, a mod's own names). Works for
   unmodified vanilla clients (the command tree says `ask_server`). Results are filtered by the typed prefix, de-duplicated and

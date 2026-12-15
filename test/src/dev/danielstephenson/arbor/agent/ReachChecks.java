@@ -185,6 +185,69 @@ final class ReachChecks {
         }
     }
 
+    /** Effects: argument checks and the 0.8.0 default of the API. */
+    static void effectChecks() {
+        var chan = dev.danielstephenson.arbor.api.Effects.Channel.PLAYERS;
+        GameEffects.checkLocation(new dev.danielstephenson.arbor.api.Location("minecraft:overworld", 1, 2, 3, 0f, 0f));
+        GameEffects.checkSound("minecraft:block.anvil.land", chan, 1f, 1f);
+        GameEffects.checkSound("arbor:custom.ding", chan, 0f, 2f);
+        GameEffects.checkParticles("flame", GameEffects.MAX_PARTICLES, 0, 0, 0, 0);
+        check(GameEffects.checkId("flame", "x").equals("minecraft:flame"), "an id without a namespace is minecraft:");
+        for (String bad : new String[] {null, "", "Not A Sound", "a:b:c", "UPPER:case", "x y"}) {
+            boolean threw = false;
+            try {
+                GameEffects.checkId(bad, "an id");
+            } catch (IllegalArgumentException expected) {
+                threw = true;
+            }
+            check(threw, "a bad id is refused: " + bad);
+        }
+        Runnable[] bad = {
+                () -> GameEffects.checkLocation(null),
+                () -> GameEffects.checkLocation(new dev.danielstephenson.arbor.api.Location(null, 0, 0, 0, 0f, 0f)),
+                () -> GameEffects.checkLocation(new dev.danielstephenson.arbor.api.Location("minecraft:overworld", Double.NaN, 0, 0, 0f, 0f)),
+                () -> GameEffects.checkLocation(new dev.danielstephenson.arbor.api.Location("minecraft:overworld", 4.0e7, 0, 0, 0f, 0f)),
+                () -> GameEffects.checkSound("minecraft:a", null, 1f, 1f),
+                () -> GameEffects.checkSound("minecraft:a", chan, -1f, 1f),
+                () -> GameEffects.checkSound("minecraft:a", chan, Float.NaN, 1f),
+                () -> GameEffects.checkSound("minecraft:a", chan, GameEffects.MAX_VOLUME + 1f, 1f),
+                () -> GameEffects.checkSound("minecraft:a", chan, 1f, 0.4f),
+                () -> GameEffects.checkSound("minecraft:a", chan, 1f, 2.1f),
+                () -> GameEffects.checkParticles("flame", 0, 0, 0, 0, 0),
+                () -> GameEffects.checkParticles("flame", GameEffects.MAX_PARTICLES + 1, 0, 0, 0, 0),
+                () -> GameEffects.checkParticles("flame", 1, -1, 0, 0, 0),
+                () -> GameEffects.checkParticles("flame", 1, 0, Double.NaN, 0, 0),
+                () -> GameEffects.checkParticles("flame", 1, 0, 0, GameEffects.MAX_SPREAD + 1, 0),
+                () -> GameEffects.checkParticles("flame", 1, 0, 0, 0, GameEffects.MAX_SPEED + 1)};
+        for (int i = 0; i < bad.length; i++) {
+            boolean threw = false;
+            try {
+                bad[i].run();
+            } catch (IllegalArgumentException expected) {
+                threw = true;
+            }
+            check(threw, "bad effect input " + i + " is refused");
+        }
+        dev.danielstephenson.arbor.api.Server bare = (dev.danielstephenson.arbor.api.Server) java.lang.reflect.Proxy.newProxyInstance(
+                ReachChecks.class.getClassLoader(), new Class<?>[] {dev.danielstephenson.arbor.api.Server.class},
+                (proxy, method, args) -> java.lang.invoke.MethodHandles.privateLookupIn(dev.danielstephenson.arbor.api.Server.class,
+                        java.lang.invoke.MethodHandles.lookup()).unreflectSpecial(method, dev.danielstephenson.arbor.api.Server.class)
+                        .bindTo(proxy).invokeWithArguments(args == null ? new Object[0] : args));
+        try {
+            bare.effects();
+            check(false, "the default effects() throws");
+        } catch (UnsupportedOperationException e) {
+            check(e.getMessage().contains("needs Arbor 0.8.0 or later"), "the default effects() names the version: " + e.getMessage());
+        }
+        try {
+            new GameEffects(() -> null).playSound(new dev.danielstephenson.arbor.api.Location("minecraft:overworld", 0, 0, 0, 0f, 0f),
+                    "minecraft:block.anvil.land", 1f, 1f);
+            check(false, "playing before the server started throws");
+        } catch (IllegalStateException expected) {
+            // refused: nothing to send to
+        }
+    }
+
     /** Display models: part and spec checks, the transformation maths and the 0.8.0 default of the API. */
     static void modelChecks() {
         var block = dev.danielstephenson.arbor.api.ModelPart.block("minecraft:oak_log[axis=x]");
@@ -274,6 +337,7 @@ final class ReachChecks {
 
     static void run() {
         hologramChecks();
+        effectChecks();
         modelChecks();
         EventBus bus = new EventBus(new CommandRegistry());
         Events events = bus.events("reach-smoke");

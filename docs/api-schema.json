@@ -261,6 +261,14 @@
       {"name": "inputs", "params": [], "returns": "List<Input>", "default": false, "static": false},
       {"name": "title", "params": [], "returns": "String", "default": false, "static": false}
     ]},
+    {"name": "Effects", "kind": "interface", "methods": [
+      {"name": "playSound", "params": [{"name": "at", "type": "Location"}, {"name": "soundId", "type": "String"}, {"name": "channel", "type": "Channel"}, {"name": "volume", "type": "float"}, {"name": "pitch", "type": "float"}], "returns": "int", "default": false, "static": false},
+      {"name": "playSound", "params": [{"name": "at", "type": "Location"}, {"name": "soundId", "type": "String"}, {"name": "volume", "type": "float"}, {"name": "pitch", "type": "float"}], "returns": "int", "default": true, "static": false},
+      {"name": "playSound", "params": [{"name": "to", "type": "Player"}, {"name": "at", "type": "Location"}, {"name": "soundId", "type": "String"}, {"name": "channel", "type": "Channel"}, {"name": "volume", "type": "float"}, {"name": "pitch", "type": "float"}], "returns": "void", "default": false, "static": false},
+      {"name": "playSound", "params": [{"name": "to", "type": "Player"}, {"name": "soundId", "type": "String"}, {"name": "volume", "type": "float"}, {"name": "pitch", "type": "float"}], "returns": "void", "default": true, "static": false},
+      {"name": "spawnParticles", "params": [{"name": "at", "type": "Location"}, {"name": "particleId", "type": "String"}, {"name": "count", "type": "int"}, {"name": "spreadX", "type": "double"}, {"name": "spreadY", "type": "double"}, {"name": "spreadZ", "type": "double"}, {"name": "speed", "type": "double"}], "returns": "int", "default": false, "static": false},
+      {"name": "spawnParticles", "params": [{"name": "to", "type": "Player"}, {"name": "at", "type": "Location"}, {"name": "particleId", "type": "String"}, {"name": "count", "type": "int"}, {"name": "spreadX", "type": "double"}, {"name": "spreadY", "type": "double"}, {"name": "spreadZ", "type": "double"}, {"name": "speed", "type": "double"}], "returns": "void", "default": false, "static": false}
+    ]},
     {"name": "EntityDeath", "kind": "record", "components": [{"name": "entity", "type": "EntityRef"}, {"name": "killer", "type": "Optional<Player>"}, {"name": "damageType", "type": "String"}], "methods": [
       {"name": "equals", "params": [{"name": "o", "type": "Object"}], "returns": "boolean", "default": false, "static": false},
       {"name": "hashCode", "params": [], "returns": "int", "default": false, "static": false},
@@ -688,6 +696,7 @@
       {"name": "bossBar", "params": [{"name": "id", "type": "String"}], "returns": "BossBar", "default": false, "static": false},
       {"name": "broadcast", "params": [{"name": "message", "type": "String"}], "returns": "void", "default": false, "static": false},
       {"name": "broadcast", "params": [{"name": "message", "type": "Text"}], "returns": "void", "default": true, "static": false},
+      {"name": "effects", "params": [], "returns": "Effects", "default": true, "static": false},
       {"name": "entitiesInBox", "params": [{"name": "dimension", "type": "String"}, {"name": "minX", "type": "double"}, {"name": "minY", "type": "double"}, {"name": "minZ", "type": "double"}, {"name": "maxX", "type": "double"}, {"name": "maxY", "type": "double"}, {"name": "maxZ", "type": "double"}], "returns": "List<EntityHandle>", "default": true, "static": false},
       {"name": "entitiesNear", "params": [{"name": "center", "type": "Location"}, {"name": "radius", "type": "double"}], "returns": "List<EntityHandle>", "default": true, "static": false},
       {"name": "entity", "params": [{"name": "uuid", "type": "UUID"}], "returns": "Optional<EntityHandle>", "default": true, "static": false},

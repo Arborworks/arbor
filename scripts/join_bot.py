@@ -82,6 +82,14 @@ ENTITY_TYPE_PIG = 101
 # clientbound set_entity_data 101 and remove_entities 78 (packets.json); layouts from javap -c of each STREAM_CODEC
 ENTITY_TYPE_TEXT_DISPLAY = 135
 CB_SET_ENTITY_DATA, CB_REMOVE_ENTITIES = 101, 78
+# effects: clientbound sound 119 and level_particles 48 (packets.json); registry ids from registries.json:
+# sound_event entity.experience_orb.pickup 622; particle_type flame 39, happy_villager 53.
+# Layouts (javap -c of each STREAM_CODEC): sound = Holder<SoundEvent> (varint id+1, or 0 then an Identifier string and an
+# Optional<Float>), SoundSource varint, x y z as ints (x8), volume float, pitch float, seed long; particles = particle type
+# varint (+ options), overrideLimiter bool, alwaysShow bool, x y z doubles, 3 dist floats, 3 speed floats, count varint.
+CB_SOUND, CB_LEVEL_PARTICLES = 119, 48
+SOUND_NAMES = {622: "experience_orb.pickup"}
+PARTICLE_NAMES = {39: "flame", 53: "happy_villager"}
 # display models (block_display 15 / item_display 73 entity types, registries.json; teleport_entity 128, packets.json:
 # entity id varint, PositionMoveRotation = position 3 doubles, delta 3 doubles, yRot, xRot floats, relatives, onGround)
 ENTITY_TYPE_MODEL_PARTS = {15: "block_display", 73: "item_display"}
@@ -805,6 +813,26 @@ def main():
             if eid in holograms:
                 text = "".join(ch for ch in data[p:].decode("latin-1") if ch.isprintable()).strip()
                 print("bot: hologram %d data: %s" % (eid, text), flush=True)
+        elif pid == CB_SOUND and events:
+            ref, p = _varint_at(data, 0)
+            if ref == 0:
+                name, p = read_string(data, p)
+                has_range = data[p]
+                p += 1 + (4 if has_range else 0)
+            else:
+                name = SOUND_NAMES.get(ref - 1, "id%d" % (ref - 1))
+            source, p = _varint_at(data, p)
+            x, y, z = [v / 8.0 for v in struct.unpack(">iii", data[p:p + 12])]
+            volume, pitch = struct.unpack(">ff", data[p + 12:p + 20])
+            if not name.startswith("id"):  # the world's own sounds (footsteps, ambience) are not the proof's business
+                print("bot: sound %s source %d at %.1f %.1f %.1f volume %.2f pitch %.2f" % (name, source, x, y, z, volume, pitch), flush=True)
+        elif pid == CB_LEVEL_PARTICLES and events:
+            ptype, p = _varint_at(data, 0)
+            if ptype in PARTICLE_NAMES:
+                x, y, z = struct.unpack(">ddd", data[p + 2:p + 26])
+                dx, dy, dz, sx, sy, sz = struct.unpack(">ffffff", data[p + 26:p + 50])
+                count, _ = _varint_at(data, p + 50)
+                print("bot: particles %s x%d at %.1f %.1f %.1f spread %.2f speed %.2f" % (PARTICLE_NAMES[ptype], count, x, y, z, dx, sx), flush=True)
         elif pid == CB_TELEPORT_ENTITY and events:
             eid, p = _varint_at(data, 0)
             if eid in model_parts:

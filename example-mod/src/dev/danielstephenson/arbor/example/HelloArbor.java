@@ -590,8 +590,63 @@ public final class HelloArbor implements ArborMod {
         playerSidebars(context);
         holograms(context);
         petsAiPack(context);
+        effects(context);
         models(context);
         serverFacts(context);
+    }
+
+    /**
+     * Sounds and particles for vanilla clients: {@code /arborfx <player>} plays a sound and spawns particles for everyone
+     * near the player, {@code /arborfxprivate <player>} sends one player a custom-id sound and particles only;
+     * proved by scripts/run-test-server.sh (the bots read the packets).
+     */
+    private static void effects(ModContext context) {
+        ModLogger log = context.logger();
+        Commands commands = context.commands();
+        commands.command("arborfx").permission(2).argument("target", ArgType.PLAYER).executes(sender -> {
+            Location at = sender.args().player("target").location();
+            var fx = context.server().effects();
+            int heard = fx.playSound(at, "minecraft:entity.experience_orb.pickup",
+                    dev.danielstephenson.arbor.api.Effects.Channel.PLAYERS, 1f, 1.5f);
+            int saw = fx.spawnParticles(new Location(at.dimension(), at.x(), at.y() + 1, at.z(), 0f, 0f),
+                    "minecraft:flame", 12, 0.5, 0.5, 0.5, 0.02);
+            log.info("fx sent: sound to " + heard + " players, particles to " + saw);
+        });
+        commands.command("arborfxprivate").permission(2).argument("target", ArgType.PLAYER).executes(sender -> {
+            Player target = sender.args().player("target");
+            var fx = context.server().effects();
+            fx.playSound(target, "arbor:custom.ding", 0.8f, 1f);
+            fx.spawnParticles(target, target.location(), "minecraft:happy_villager", 7, 0.3, 0.3, 0.3, 0.0);
+            log.info("fx private sent to " + target.name());
+        });
+        commands.command("arborfxbad").permission(2).argument("target", ArgType.PLAYER).executes(sender -> {
+            Player target = sender.args().player("target");
+            Location at = target.location();
+            var fx = context.server().effects();
+            var master = dev.danielstephenson.arbor.api.Effects.Channel.MASTER;
+            Runnable[] bad = {
+                    () -> fx.playSound(at, "Not A Sound!", master, 1f, 1f),
+                    () -> fx.playSound(at, null, master, 1f, 1f),
+                    () -> fx.playSound(at, "minecraft:block.note_block.bell", master, -1f, 1f),
+                    () -> fx.playSound(at, "minecraft:block.note_block.bell", master, 1f, 3f),
+                    () -> fx.playSound(new Location("minecraft:nowhere", 0, 0, 0, 0f, 0f), "minecraft:block.anvil.land", master, 1f, 1f),
+                    () -> fx.playSound(new Location(at.dimension(), Double.NaN, 0, 0, 0f, 0f), "minecraft:block.anvil.land", master, 1f, 1f),
+                    () -> fx.spawnParticles(at, "minecraft:not_a_particle", 1, 0, 0, 0, 0),
+                    () -> fx.spawnParticles(at, "minecraft:dust", 1, 0, 0, 0, 0),
+                    () -> fx.spawnParticles(at, "minecraft:flame", 0, 0, 0, 0, 0),
+                    () -> fx.spawnParticles(at, "minecraft:flame", 501, 0, 0, 0, 0),
+                    () -> fx.spawnParticles(at, "minecraft:flame", 1, -1, 0, 0, 0),
+                    () -> fx.spawnParticles(at, "minecraft:flame", 1, 0, 0, 0, 11)};
+            int refused = 0;
+            for (Runnable r : bad) {
+                try {
+                    r.run();
+                } catch (IllegalArgumentException e) {
+                    refused++;
+                }
+            }
+            log.info("fx bad input refused " + refused + " of " + bad.length);
+        });
     }
 
     /** Holograms: floating text packets for vanilla clients (test: {@code /arborholo*}, proved by scripts/run-test-server.sh). */
