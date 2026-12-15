@@ -125,3 +125,63 @@ ARBOR_GAME_VERSION=26.4 MC_SERVER_INNER_JAR=<26.4 inner jar> ./gradlew :test:tra
 ARBOR_GAME_VERSION=26.4 MC_SERVER_JAR=<26.4 server.jar> ARBOR_SERVER_DIR=<new dir> ARBOR_PORT=<port> scripts/run-test-server.sh
 ```
 
+
+## First real 26.4 server run (2026-12-14 09:43, queued run2)
+
+Log: /root/scratch/arbor-dl-26.4/run2.txt (exit 1).
+
+**Works:**
+- The official 26.4 server started with the agent (Done in 0.7 s).
+- hello-arbor loaded and ran:
+  - server started, with mod data read back (`server start #1`)
+  - named data
+  - the repeating task (3 runs, then cancelled)
+  - tick events every 600 ticks
+  - world saved
+- The chat, custom-payload and advancement hooks applied.
+
+**Broken:**
+- **Commands:** the console answered `arbor` with "Unknown or incomplete command". The moved `commands_created` hook (before `ExecutionCommandSource.resultConsumer` in `Commands.<init>`) did not leave Arbor's commands in the dispatcher.
+  - Either the hook did not fire, or the commands were added to a dispatcher that is replaced or rebuilt later.
+  - Next step: log in `CommandRegistry.install` whether it ran and which dispatcher it got.
+- **Test script:** it waits for `arbor: 2 mod(s) loaded: data-hello, hello-arbor` and timed out. The excerpt above is only the tail of the log, so whether that line changed on 26.4 is still to be checked.
+- Two candidates for the command failure:
+  1. Local 2 in `Commands.<init>` is not the `CommandDispatcher` on 26.4, so `CommandRegistry.install` falls back to `getDispatcher()`, which 26.4 removed. The NoSuchMethodException would then be in the log above the excerpt.
+  2. 26.4 builds or replaces the dispatcher after the constructor, for example per reload.
+
+  Check this with `javap -c -p` on `Commands.<init>` (the local slots) and a log line in `install`, then run `ARBOR_GAME_VERSION=26.4` again.
+
+  **Checked offline (javap, transformer):** candidate 1 is ruled out.
+  - Local 2 is the new `CommandDispatcher`, and the hook fires after `Consumer.accept`, which registers the vanilla commands, and before `SuggestionBox`/`ParseBox.fromFullTree`. Mod commands added there are therefore in both trees.
+  - The transformer passes `aload 2`, and the hook is applied: "hooked ... Commands.<init>(Consumer) -> commands_created".
+  - That leaves timing. `CommandRegistry.install` returns at once when no mod has registered a command yet (`commands.isEmpty()`). If 26.4 builds `Commands` before Arbor loads the mods, which would be a change in server start order, the dispatcher gets nothing and nothing installs again later.
+  - Fix to try: keep the last dispatcher seen and install into it when mods finish loading, or move mod loading earlier. Check with a log line in `install` (empty or not, which dispatcher).
+
+
+## Root cause of the missing `arbor` command (run3, with a log line in `CommandRegistry.install`)
+
+Run3 console.log (the test script prints only the tail; the full log is in the server dir's console.log):
+
+```
+[arbor] commands_created: com.mojang.brigadier.CommandDispatcher, 39 command(s) held
+[arbor] could not register commands, game commands unchanged: java.lang.NoSuchFieldException: LEVEL_GAMEMASTERS
+```
+
+- The hook fired at the right time with the right object (the dispatcher), and the registry was NOT empty: mods load
+  in `premain`, before the transformer is added, so the `commands.isEmpty()` / late-install theory above is wrong.
+  No "remember the dispatcher and install later" change is needed.
+- Actual cause: 26.4 removed the static fields `Commands.LEVEL_ALL/MODERATORS/GAMEMASTERS/ADMINS/OWNERS`.
+  `CommandRegistry.Brigadier.permission()` and `GameAccess.permissionLevelOrThrow` read them by reflection, and
+  `install` aborted (all-or-nothing) on the first command with a permission level.
+- `Commands.hasPermission(PermissionCheck)` is unchanged. 26.3's static initializer builds the checks as
+  `PermissionCheck$AlwaysPass.INSTANCE` and `new PermissionCheck$Require(Permissions.COMMANDS_MODERATOR/GAMEMASTER/ADMIN/OWNER)`;
+  both classes and constants still exist in 26.4.
+- Fix: `GameAccess.levelCheck(Class commands, int level)` reads the field when present (26.3, unchanged) and
+  otherwise builds the check as above (26.4). Used by both call sites. `install` also logs which object it got and how many commands it holds.
+
+### Further 26.4 command-tree differences found by the runs (run4-run6)
+
+After the `LEVEL_*` fix the 26.4 server (building `SuggestionBox.fromFullTree` in the `Commands` constructor) rejects, in turn:
+1. Brigadier `IntegerArgumentType`/`StringArgumentType` ("Invalid argument type: integer()"): use `net.minecraft.commands.arguments.IntegerArgument.integer()` / `StringArgument.word()/greedyString()` (same factory names). Fixed (`argType`).
+2. Custom `requires` predicates ("Unsupported predicate ... use PermissionProviderCheck"): only `PermissionProviderCheck` is accepted. Permission-node commands now show to everyone in the tree and the node is enforced when the command runs. Fixed.
+3. Custom `SuggestionProvider` ("Invalid suggestion type: arbor choices [wild, tame, sit]"): edited to skip `.suggests` on 26.4 (choice values are still validated at run time; tab completion of choices is lost on 26.4, a real server-side suggestion type is follow-up work). NOT yet run: the last edit was only built.
