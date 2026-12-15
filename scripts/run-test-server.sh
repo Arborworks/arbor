@@ -120,7 +120,7 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   # Server screens (U3b): a second bot says hello as an Arbor client (so ArborBot stays a vanilla-protocol bot), /hello-ui
   # opens a session for it, then forged events (unknown session, oversized, garbage, a flood) must be dropped with a log
   # line while the server carries on.
-  python3 -I "$BOT" "$PORT" ForgeBot 12 --forge-ui > forge.log 2>&1 || { cat forge.log >&2; exit 1; }
+  python3 -I "$BOT" "$PORT" ForgeBot "$(bot_stay 12)" --forge-ui > forge.log 2>&1 || { cat forge.log >&2; exit 1; }
   wait_for 'ui-server: /hello-ui for ForgeBot: OPEN' 30
   wait_for 'ui-server: dropped from ForgeBot: event for unknown or closed screen 999999' 30
   expect 'bot: forged server-screen events sent' forge.log "the forged events sent"
@@ -129,7 +129,7 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   # Dialog forms (Player.showDialog): /hello-dialog shows a form to a vanilla-protocol bot, which reads the game's own dialog
   # packet, sends forged answers (never issued token, bad button, bad values, wrong payload) that must be dropped, then the
   # real answer (accepted once) and the same answer again (dropped).
-  python3 -I "$BOT" "$PORT" DialogBot 14 --dialog --forge-dialog '--run=hello-dialog' \
+  python3 -I "$BOT" "$PORT" DialogBot "$(bot_stay 14)" --dialog --forge-dialog '--run=hello-dialog' \
     '--answer-dialog=0:name=Wren;loud=true;times=3;mood=happy' > dialog.log 2>&1 || { cat dialog.log >&2; exit 1; }
   expect 'bot: dialog title=Hello dialog .*inputs=name:[a-z:_]*text,loud:[a-z:_]*boolean,times:[a-z:_]*number_range,mood:[a-z:_]*single_option buttons=Say hello,Cancel' dialog.log "the dialog the game received"
   expect 'bot: replayed the dialog answer' dialog.log "the forged and replayed answers sent"
@@ -333,7 +333,8 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   BOT_PID=$!
   wait_for 'Hi there, ArborBot' 30
   sleep 2
-  wait_bot() { for _ in $(seq 1 "$2"); do grep -q -- "$1" bot4.log && return 0; sleep 1; done; echo "timed out waiting for the bot: $1" >&2; tail -5 bot4.log >&2; exit 1; }
+  # Like wait_for, the bot waits are scaled by ARBOR_WAIT_SCALE (default 3): a bot step is slow on a busy machine.
+  wait_bot() { for _ in $(seq 1 $(( $2 * ${ARBOR_WAIT_SCALE:-3} ))); do grep -q -- "$1" bot4.log && return 0; sleep 1; done; echo "timed out waiting for the bot: $1" >&2; tail -5 bot4.log >&2; exit 1; }
   cue() { echo "tellraw ArborBot \"arbor-cue $1\"" >&3; }
   health() { echo "data get entity ArborBot Health" >&3; }
   # Damage: survival, no natural regeneration so health stays as the hits left it.
@@ -357,15 +358,25 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   wait_for 'cancelled 8.0 minecraft:generic damage to ArborBot (minecraft:player ' 60
   sleep 2
   health
-  for _ in $(seq 1 60); do [ "$(grep -c 'ArborBot has the following entity data: 16.0f' "$LOG")" = 2 ] && break; sleep 1; done
+  for _ in $(seq 1 $((60 * ${ARBOR_WAIT_SCALE:-3}))); do [ "$(grep -c 'ArborBot has the following entity data: 16.0f' "$LOG")" = 2 ] && break; sleep 1; done
   [ "$(grep -c 'ArborBot has the following entity data: 16.0f' "$LOG")" = 2 ] || { echo "health changed after the cancelled damage" >&2; grep -E 'entity data: [0-9.]+f|damage to ArborBot|ArborBot (was|died|fell)' "$LOG" | tail -12 >&2; exit 1; }
   echo "proof: health is still 16.0 after the cancelled 8.0 damage"
   # Death and respawn
+  # The bot's own inventory is emptied first: its berry pie (from the "pie" step) would drop as a pie item entity
+  # too, and the game merges equal item entities, so the 2 added pies could be seen as one stack of 3.
+  echo "clear ArborBot" >&3
+  sleep 1
   echo "kill ArborBot" >&3
   wait_for 'ArborBot died: .*(minecraft:generic_kill), killer none' 60
-  sleep 1
-  echo 'execute if entity @e[type=minecraft:item,nbt={Item:{id:"minecraft:paper",count:2}}]' >&3
-  wait_for 'Test passed' 60
+  # The drop is spawned on the death tick, but a loaded machine can be slow to run the next command: ask again
+  # for a few seconds; the first answer that finds the item entity of 2 pies says arbor-drop-proof.
+  drops_seen=0
+  for _ in $(seq 1 10); do
+    echo 'execute if entity @e[type=minecraft:item,nbt={Item:{id:"minecraft:paper",count:2}}] run say arbor-drop-proof' >&3
+    sleep 1
+    if grep -q 'arbor-drop-proof' "$LOG"; then drops_seen=1; break; fi
+  done
+  [ "$drops_seen" = 1 ] || { echo "no item entity of 2 paper (the pies) after the death" >&2; tail -20 "$LOG" >&2; exit 1; }
   echo "proof: PlayerDeath.addDrop dropped 2 berry pies as an item entity at the death"
   cue respawn
   wait_for 'ArborBot respawned at minecraft:overworld' 60
@@ -377,7 +388,7 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   echo "proof: PlayerDeath.killer is empty for /kill and the player for a player's damage"
   sleep 1
   cue respawn
-  for _ in $(seq 1 60); do [ "$(grep -c 'ArborBot respawned at minecraft:overworld' "$LOG")" = 2 ] && break; sleep 1; done
+  for _ in $(seq 1 $((60 * ${ARBOR_WAIT_SCALE:-3}))); do [ "$(grep -c 'ArborBot respawned at minecraft:overworld' "$LOG")" = 2 ] && break; sleep 1; done
   [ "$(grep -c 'ArborBot respawned at minecraft:overworld' "$LOG")" = 2 ] || { echo "no second respawn" >&2; exit 1; }
   expect 'bot: sent respawn request' bot4.log "the respawn request"
   # Item use, allowed and refused
@@ -467,7 +478,7 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   PASSED=$(grep -c 'Test passed' "$LOG" || true)
   echo 'execute if entity @e[type=minecraft:item,nbt={Item:{id:"minecraft:paper",count:64}}]' >&3
   echo 'execute if entity @e[type=minecraft:item,nbt={Item:{id:"minecraft:paper",count:6}}]' >&3
-  for _ in $(seq 1 60); do [ "$(grep -c 'Test passed' "$LOG" || true)" -ge $((PASSED + 2)) ] && break; sleep 1; done
+  for _ in $(seq 1 $((60 * ${ARBOR_WAIT_SCALE:-3}))); do [ "$(grep -c 'Test passed' "$LOG" || true)" -ge $((PASSED + 2)) ] && break; sleep 1; done
   [ "$(grep -c 'Test passed' "$LOG" || true)" -ge $((PASSED + 2)) ] || { echo "dropItem did not make a 64 and a 6 stack" >&2; exit 1; }
   echo "proof: Player.dropItem dropped 70 pies as item entities of 64 and 6"
   echo "clear ArborBot" >&3
@@ -508,7 +519,11 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   wait_for 'entity test: spawn unknown type false' 60
   echo "proof: EntityHandle spawn, custom name, tags, teleport, lookup by uuid, entitiesNear, persistent, AI and invulnerable on a real entity"
   echo "clear ArborBot" >&3
-  # Entities: interact, then a pig killed by the bot's damage source
+  # Entities: interact, then a pig killed by the bot's damage source. The bot may still be high up from the earlier
+  # steps (the Nether trip, y 100): a pig summoned in the air died of the fall before the bot interacted. Stand the
+  # bot on the flat world's grass (y -60) first, then summon.
+  echo "execute as ArborBot run tp @s ~ -60 ~" >&3
+  sleep 3
   echo "execute at ArborBot run summon minecraft:pig ~1 ~ ~ {Tags:[\"arbortest\"]}" >&3
   wait_bot 'bot: entity [0-9]* added (pig)' 60
   sleep 1
@@ -522,7 +537,7 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   for who in arbor_hands_off arbor_free; do
     pigs=$(grep -c 'added (pig)' bot4.log || true)
     echo "execute at ArborBot run summon minecraft:pig ~1 ~ ~ {Tags:[\"$who\"]}" >&3
-    for _ in $(seq 1 60); do [ "$(grep -c 'added (pig)' bot4.log || true)" -gt "$pigs" ] && break; sleep 1; done
+    for _ in $(seq 1 $((60 * ${ARBOR_WAIT_SCALE:-3}))); do [ "$(grep -c 'added (pig)' bot4.log || true)" -gt "$pigs" ] && break; sleep 1; done
     sleep 1
     cue interact
   done
@@ -618,7 +633,7 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   }
   plank_count 205 215 209 219; prot_left=$plank_n
   open_left=75
-  for _ in $(seq 1 60); do
+  for _ in $(seq 1 $((60 * ${ARBOR_WAIT_SCALE:-3}))); do
     plank_count 305 315 309 319; open_left=$plank_n
     [ "$open_left" -lt 75 ] && break
     sleep 2
@@ -678,7 +693,7 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   BOT2_PID=$!
   wait_for 'Hi there, ArborTwo' 30
   sleep 2
-  wait_bot2() { for _ in $(seq 1 "$2"); do grep -q -- "$1" bot4b.log && return 0; sleep 1; done; echo "timed out waiting for the second bot: $1" >&2; exit 1; }
+  wait_bot2() { for _ in $(seq 1 $(( $2 * ${ARBOR_WAIT_SCALE:-3} ))); do grep -q -- "$1" bot4b.log && return 0; sleep 1; done; echo "timed out waiting for the second bot: $1" >&2; exit 1; }
   echo "arborside shared line" >&3
   wait_bot "score 'shared line' = 1 in 'arbor_sidebar'" 60
   wait_bot2 "score 'shared line' = 1 in 'arbor_sidebar'" 60
@@ -698,7 +713,7 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   shown=$(grep -c "display slot 1 objective 'arbor_sidebar'" bot4.log)
   echo "arborpsideoff ArborBot" >&3
   wait_bot "objective 'arbor_psb' method 1" 60
-  for _ in $(seq 1 60); do [ "$(grep -c "display slot 1 objective 'arbor_sidebar'" bot4.log)" -gt "$shown" ] && break; sleep 1; done
+  for _ in $(seq 1 $((60 * ${ARBOR_WAIT_SCALE:-3}))); do [ "$(grep -c "display slot 1 objective 'arbor_sidebar'" bot4.log)" -gt "$shown" ] && break; sleep 1; done
   [ "$(grep -c "display slot 1 objective 'arbor_sidebar'" bot4.log)" -gt "$shown" ] || { echo "the shared sidebar did not come back" >&2; exit 1; }
   echo "arborpsideoff ArborTwo" >&3
   wait_bot2 "objective 'arbor_psb' method 1" 60
@@ -720,7 +735,7 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   # its id comes from the game's own entity counter: a pig spawned afterwards gets a higher id, never the same one
   pigs=$(grep -c 'bot: entity [0-9]* added (pig)' bot4.log || true)
   echo "execute at ArborBot run summon minecraft:pig" >&3
-  for _ in $(seq 1 60); do [ "$(grep -c 'bot: entity [0-9]* added (pig)' bot4.log || true)" -gt "$pigs" ] && break; sleep 1; done
+  for _ in $(seq 1 $((60 * ${ARBOR_WAIT_SCALE:-3}))); do [ "$(grep -c 'bot: entity [0-9]* added (pig)' bot4.log || true)" -gt "$pigs" ] && break; sleep 1; done
   [ "$(grep -c 'bot: entity [0-9]* added (pig)' bot4.log || true)" -gt "$pigs" ] || { echo "the new pig never reached the bot" >&2; exit 1; }
   PIG=$(grep 'bot: entity [0-9]* added (pig)' bot4.log | tail -1 | sed -E 's/bot: entity ([0-9]+) added.*/\1/')
   [ "$PIG" -gt "$HOLO" ] || { echo "FAIL: a real entity ($PIG) got an id not above the hologram's ($HOLO)" >&2; exit 1; }
@@ -731,7 +746,7 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   datas=$(grep -c "bot: hologram $HOLO data" bot4.log)
   echo "arborhololook" >&3
   wait_for 'hologram look set' 60
-  for _ in $(seq 1 60); do [ "$(grep -c "bot: hologram $HOLO data" bot4.log)" -gt "$datas" ] && break; sleep 1; done
+  for _ in $(seq 1 $((60 * ${ARBOR_WAIT_SCALE:-3}))); do [ "$(grep -c "bot: hologram $HOLO data" bot4.log)" -gt "$datas" ] && break; sleep 1; done
   [ "$(grep -c "bot: hologram $HOLO data" bot4.log)" -gt "$datas" ] || { echo "the look change was not sent" >&2; exit 1; }
   echo "arborholobad" >&3
   wait_for 'hologram bad input refused 5 of 5' 60
@@ -743,7 +758,7 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   adds=$(grep -c "bot: hologram $HOLO added" bot4.log)
   echo "arborholomove -200" >&3
   wait_for 'hologram moved by -200' 60
-  for _ in $(seq 1 60); do [ "$(grep -c "bot: hologram $HOLO added" bot4.log)" -gt "$adds" ] && break; sleep 1; done
+  for _ in $(seq 1 $((60 * ${ARBOR_WAIT_SCALE:-3}))); do [ "$(grep -c "bot: hologram $HOLO added" bot4.log)" -gt "$adds" ] && break; sleep 1; done
   [ "$(grep -c "bot: hologram $HOLO added" bot4.log)" -gt "$adds" ] || { echo "the hologram did not come back into range" >&2; exit 1; }
   echo "proof: hologram sent, text and look changed, per-mod cap (64) and bad input refused, gone when moved out of range, back when moved in"
   echo "save-all flush" >&3
@@ -872,7 +887,7 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   expect 'bot: used the item in the main hand' bot4.log "the use-item packet"
   expect 'bot: interacted with entity' bot4.log "the interact packet"
   stop_server 'server stopping after'
-  for _ in $(seq 1 60); do grep -q 'world saved (shutdown: true)' console4.log && break; sleep 1; done
+  for _ in $(seq 1 $((60 * ${ARBOR_WAIT_SCALE:-3}))); do grep -q 'world saved (shutdown: true)' console4.log && break; sleep 1; done
   expect 'world saved \(shutdown: true\)' console4.log "the world-saved event for the save on stop"
   echo "proof: world saved event on stop: $(grep -m1 'world saved (shutdown: true)' console4.log | sed 's/^.*\] //')"
   # Holograms leave no trace: the saved world has none, and the plain game (no agent, no mods) loads it without a
