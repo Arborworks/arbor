@@ -31,6 +31,18 @@ public interface EntityInteractEvent extends Cancellable {
         return Hand.parse(hand());
     }
 
+    /**
+     * The same as {@link #handType()}: an earlier name from the 0.8.0 development builds, kept so mods built against
+     * them still run.
+     *
+     * @deprecated use {@link #handType()}; removed in 1.0
+     * @since 0.8.0
+     */
+    @Deprecated(since = "0.8.0", forRemoval = true)
+    default Hand handSide() {
+        return handType();
+    }
+
     /** What the player holds in the hand used for the click (empty stack: {@code count() == 0}). */
     ItemView item();
 }

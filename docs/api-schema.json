@@ -66,6 +66,7 @@
       {"name": "blockId", "params": [], "returns": "String", "default": false, "static": false},
       {"name": "dimension", "params": [], "returns": "String", "default": false, "static": false},
       {"name": "hand", "params": [], "returns": "String", "default": false, "static": false},
+      {"name": "handSide", "params": [], "returns": "Hand", "default": true, "static": false},
       {"name": "handType", "params": [], "returns": "Hand", "default": true, "static": false},
       {"name": "player", "params": [], "returns": "Player", "default": false, "static": false},
       {"name": "pos", "params": [], "returns": "BlockPos", "default": false, "static": false}
@@ -324,6 +325,7 @@
     ]},
     {"name": "EntityInteractEvent", "kind": "interface", "extends": ["Cancellable"], "methods": [
       {"name": "hand", "params": [], "returns": "String", "default": false, "static": false},
+      {"name": "handSide", "params": [], "returns": "Hand", "default": true, "static": false},
       {"name": "handType", "params": [], "returns": "Hand", "default": true, "static": false},
       {"name": "item", "params": [], "returns": "ItemView", "default": false, "static": false},
       {"name": "player", "params": [], "returns": "Player", "default": false, "static": false},
@@ -452,6 +454,7 @@
     ]},
     {"name": "ItemUseEvent", "kind": "interface", "extends": ["Cancellable"], "methods": [
       {"name": "hand", "params": [], "returns": "String", "default": false, "static": false},
+      {"name": "handSide", "params": [], "returns": "Hand", "default": true, "static": false},
       {"name": "handType", "params": [], "returns": "Hand", "default": true, "static": false},
       {"name": "item", "params": [], "returns": "ItemView", "default": false, "static": false},
       {"name": "player", "params": [], "returns": "Player", "default": false, "static": false}
