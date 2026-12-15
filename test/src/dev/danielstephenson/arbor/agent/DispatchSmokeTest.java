@@ -466,6 +466,31 @@ public final class DispatchSmokeTest {
         reread.remove("home.default");
         check(new FileDataStore(file).keys().equals(java.util.Set.of("odd key = : #")), "remove is saved");
         check(!Files.exists(file.resolveSibling("x.properties.tmp")), "no temporary file left");
+        // a failed save changes nothing: block the temporary file with a folder so the write throws
+        Path blocker = file.resolveSibling("x.properties.tmp");
+        Files.createDirectories(blocker.resolve("in-the-way"));
+        FileDataStore failing = new FileDataStore(file);
+        boolean threw = false;
+        try {
+            failing.set("odd key = : #", "changed");
+        } catch (java.io.UncheckedIOException e) {
+            threw = true;
+        }
+        check(threw, "a save that cannot write throws");
+        check(failing.get("odd key = : #").orElse("").equals("value with = and : and ünïcode"), "a failed set leaves memory as it was");
+        threw = false;
+        try {
+            failing.setAll(java.util.Map.of("new", "x"));
+        } catch (java.io.UncheckedIOException e) {
+            threw = true;
+        }
+        check(threw && failing.get("new").isEmpty() && failing.keys().size() == 1, "a failed setAll leaves memory as it was");
+        Files.delete(blocker.resolve("in-the-way"));
+        Files.delete(blocker);
+        failing.set("later", "y");   // the next good save writes only what was committed
+        check(new FileDataStore(file).get("odd key = : #").orElse("").equals("value with = and : and ünïcode")
+                && new FileDataStore(file).get("new").isEmpty() && new FileDataStore(file).get("later").orElse("").equals("y"),
+                "the next save holds no change from the failed ones");
 
         // virtual items: ids are checked, definitions are shared, a failed give is a log line and false
         var itemLog = new java.util.ArrayList<String>();
