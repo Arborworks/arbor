@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Tab completion on 26.4.** `choose(...)` lists and `suggests(SuggestionProvider)` complete on 26.4 again: the providers are wrapped in the game's own
+  `ServerOnlyCustomSuggestion` (sent to clients as `ask_server`), which 26.4's serializable command tree accepts. No new hook points; 26.3 is
+  unchanged. See docs/spike-26.4.md.
 - **Chunk surface (bulk chunk read).** `Server.chunkSurface(dimension, chunkX, chunkZ, ChunkSurface.Kind)` -> `Optional<ChunkSurface>`: the top y,
   top block id and vanilla map colour id of all 256 columns of a loaded chunk in one call (`WORLD_SURFACE` or `MOTION_BLOCKING` heightmap), as a
   copy. Empty for an unloaded chunk or unknown dimension; never loads or generates a chunk. Default method throws "needs Arbor 0.8.0 or later".

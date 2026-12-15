@@ -360,12 +360,10 @@ final class CommandRegistry {
         nodes.add(g.literal.invoke(null, literalName));
         for (Arg a : def.args) {
             Object arg = g.argument.invoke(null, a.name(), g.type(a.type()));
-            if (g.serializableTree) {
-                // 26.4 only accepts its own suggestion types: no completion for choose() (it still validates) or suggests()
-            } else if (a.choices() != null) {
-                g.suggests.invoke(arg, g.suggestions(a.choices()));
+            if (a.choices() != null) {
+                g.suggests.invoke(arg, g.askServer(g.suggestions(a.choices())));
             } else if (a.provider() != null) {
-                g.suggests.invoke(arg, g.dynamicSuggestions(label, modId, a.provider()));
+                g.suggests.invoke(arg, g.askServer(g.dynamicSuggestions(label, modId, a.provider())));
             }
             nodes.add(arg);
         }
@@ -469,6 +467,57 @@ final class CommandRegistry {
         }
 
         /**
+         * 26.4 only accepts suggestion providers it can serialize: {@code CustomSuggestion.BrigadierWrapper}s, whose
+         * tree entry is {@code minecraft:ask_server}. A {@code ServerOnlyCustomSuggestion} is serialized as
+         * ask_server and its {@code generate(MinecraftServer, CommandContext, SuggestionsBuilder)} runs when the
+         * client asks. This wraps {@code inner} (a plain Brigadier provider) in one. On 26.3 it returns
+         * {@code inner} unchanged.
+         */
+        Object askServer(Object inner) throws ReflectiveOperationException {
+            if (!serializableTree) {
+                return inner;
+            }
+            Class<?> serverOnly = cls("net.minecraft.commands.suggestions.ServerOnlyCustomSuggestion");
+            Method getSuggestions = cls("com.mojang.brigadier.suggestion.SuggestionProvider")
+                    .getMethod("getSuggestions", cls("com.mojang.brigadier.context.CommandContext"),
+                            cls("com.mojang.brigadier.suggestion.SuggestionsBuilder"));
+            Object custom = Proxy.newProxyInstance(game, new Class<?>[] {serverOnly}, (proxy, method, args) -> {
+                if (method.getName().equals("generate") && args.length == 3) {
+                    try {
+                        return getSuggestions.invoke(inner, args[1], args[2]);
+                    } catch (InvocationTargetException e) {
+                        throw e.getCause();
+                    }
+                }
+                return switch (method.getName()) {
+                    case "hashCode" -> System.identityHashCode(proxy);
+                    case "equals" -> proxy == args[0];
+                    case "toString" -> "arbor ask-server " + inner;
+                    default -> {
+                        if (!method.isDefault()) {
+                            throw new UnsupportedOperationException(method.getName());
+                        }
+                        yield java.lang.reflect.InvocationHandler.invokeDefault(proxy, method, args);
+                    }
+                };
+            });
+            return cls("net.minecraft.commands.suggestions.CustomSuggestion").getMethod("toBrigadier").invoke(custom);
+        }
+
+        /**
+         * The command source behind a suggestion request. 26.3 passes the {@code CommandSourceStack}; 26.4 passes a
+         * {@code SuggestionContext}, whose entity (the asking player) makes one.
+         */
+        Object suggestionSource(Object context) throws ReflectiveOperationException {
+            Object source = Facades.call(context, "getSource");
+            if (serializableTree && source != null && !source.getClass().getName().endsWith("CommandSourceStack")) {
+                Object entity = Facades.call(source, "entity");
+                return entity.getClass().getMethod("createCommandSourceStack").invoke(entity);
+            }
+            return source;
+        }
+
+        /**
          * A Brigadier {@code SuggestionProvider} offering the words that start with what was typed. It is
          * not one the game knows by name, so the tree sent to clients says {@code minecraft:ask_server}: the client
          * asks on tab and this answers.
@@ -513,7 +562,7 @@ final class CommandRegistry {
                     String typed = (String) remaining.invoke(args[1]);
                     long start = System.nanoTime();
                     try {
-                        CommandSender sender = sender(Facades.call(args[0], "getSource"), Map.of());
+                        CommandSender sender = sender(suggestionSource(args[0]), Map.of());
                         for (String w : filterSuggestions(mod.suggest(sender, typed), typed)) {
                             suggest.invoke(args[1], w);
                         }
