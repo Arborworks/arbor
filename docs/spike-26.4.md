@@ -69,7 +69,7 @@ is offline: all 43 server hooks (and 24 client hooks) transform and pass the JDK
 the 26.4 agent builds. Not proven: that the server starts, that `hello-arbor` loads, that the dispatcher hook and the
 registries hook fire at the right time, a bot join. Command for the next session (fresh dir, new port, with
 `ARBOR_WAIT_SCALE=10` on a loaded box):
-`ARBOR_GAME_VERSION=26.4 MC_SERVER_JAR=/root/scratch/arbor-dl-26.4/jar/server.jar ARBOR_SERVER_DIR=/root/scratch/arbor-server-26.4 ARBOR_PORT=<leased> /root/scratch/heavy-run.sh scripts/run-test-server.sh`
+`ARBOR_GAME_VERSION=26.4 MC_SERVER_JAR=(local download folder)/jar/server.jar ARBOR_SERVER_DIR=arbor-server-26.4 ARBOR_PORT=<leased> heavy-run.sh scripts/run-test-server.sh`
 (without `ARBOR_JOIN_BOT=1`: the bot does not speak protocol 778).
 
 ## Effort estimate
@@ -128,7 +128,7 @@ ARBOR_GAME_VERSION=26.4 MC_SERVER_JAR=<26.4 server.jar> ARBOR_SERVER_DIR=<new di
 
 ## First real 26.4 server run (2026-12-14 09:43, queued run2)
 
-Log: /root/scratch/arbor-dl-26.4/run2.txt (exit 1).
+Log: (local download folder)/run2.txt (exit 1).
 
 **Works:**
 - The official 26.4 server started with the agent (Done in 0.7 s).
