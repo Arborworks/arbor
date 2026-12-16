@@ -102,7 +102,8 @@ fi
 wait_for 'repeating task ran 3 times, cancelled' 30
 if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   # In the background, so the console can target the bot while it is online; failures show up in the waits.
-  python3 -I "$BOT" "$PORT" ArborBot "$(bot_stay 30)" --act --place --mark --back --items --fetch-pack '--run=ruby' > bot.log 2>&1 &
+  # Long enough for every console step that names ArborBot (up to /dgem): at 30 it could leave before /dhello was sent.
+  python3 -I "$BOT" "$PORT" ArborBot "$(bot_stay 50)" --act --place --mark --back --items --fetch-pack '--run=ruby' > bot.log 2>&1 &
   BOT_PID=$!
   wait_for 'Hi there, ArborBot (permission level 0, at minecraft:overworld' 30
   echo "give ArborBot minecraft:stone 4" >&3      # something to place
@@ -139,7 +140,7 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   [ "$(grep -c 'dialog: dropped an answer' "$LOG")" = 7 ] || { echo "expected 7 dropped dialog answers" >&2; grep 'dialog: dropped' "$LOG" >&2; exit 1; }
   grep -q 'dialog: dropped an answer (unknown or expired dialog)' "$LOG" || { echo "the replay was not dropped as unknown" >&2; exit 1; }
   echo "proof: a vanilla client answered a dialog once; 7 forged or repeated answers were dropped: $(grep 'dialog: dropped' "$LOG" | sed 's/^.*(\(.*\)).*$/\1/' | tr '\n' ';')"
-  wait_for '40 ticks after join: sent message, action bar and title to ArborBot (online: 1)' 30
+  wait_for "$ARBOR_AFTER_JOIN_RE" 30   # not '(online: 1)': see test-server-lib.sh
   echo "poke ArborBot 3" >&3   # operator-only command from the console (permission level 4)
   wait_for '/poke run by Server: poked ArborBot 3 time(s) (sender is not a player, level 4: true)' 30
   # Food (A6): the game's own codecs took the pie's components; the saved form shows them as vanilla data.
@@ -234,7 +235,7 @@ expect 'duration: 600, [^}]*id: "?minecraft:speed' pie.line "the pie's 30-second
   # Back from another dimension: move the bot to the Nether; the bot then runs /back.
   echo "execute in minecraft:the_nether run tp ArborBot 8 100 8" >&3
   wait_for 'took ArborBot back from minecraft:the_nether .* to minecraft:overworld .*; now at minecraft:overworld' 30
-  wait_for 'ArborBot left' 40      # the bot leaves on its own: offline when the server stops
+  wait_for 'ArborBot left' 60      # the bot leaves on its own: offline when the server stops
   wait "$BOT_PID" || true
   cat bot.log
   # Virtual items (design A0): the bot ran /ruby; a vanilla client got a plain emerald with the components.
