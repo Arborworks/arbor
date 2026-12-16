@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Dynamic tab completion.** `CommandBuilder.suggests(SuggestionProvider)` after `argument(...)` / `optionalArgument(...)`: the
+  callback gets the sender and the partial word and returns candidates (known offline players, a mod's own names). Works for
+  unmodified vanilla clients (the command tree says `ask_server`). Results are filtered by the typed prefix, de-duplicated and
+  capped at 100; an exception is logged once and gives no suggestions; a slow callback is logged (it runs on the server thread).
+  New `Server.knownPlayerNames()` (the user cache's names, online or not). New `SuggestionProvider`. Default methods throw
+  "needs Arbor 0.8.0 or later". No new hook points. Proof: unit checks plus `scripts/run-test-server.sh` (the join bot asks for
+  completions of `/suggestdemo` and `/suggestboom`). See docs/hooks.md, "Subcommands, aliases and choices".
 - **Test harness:** the client test takes the first free display, a dropped bot says why, a stalled host is reported as such, the first
   bot stays for every step that names it, and the pets AI step waits for the wolf's chunk. No change to Arbor itself.
 - **Fixed: a crash no longer leaves Arbor's sidebar in the world.** A server killed while a mod showed a sidebar kept the

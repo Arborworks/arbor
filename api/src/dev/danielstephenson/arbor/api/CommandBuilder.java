@@ -49,6 +49,22 @@ public interface CommandBuilder {
     }
 
     /**
+     * Tab completion for the argument added last by {@link #argument(String, ArgType)} or
+     * {@link #optionalArgument(String, ArgType)}: when a player presses tab on it, {@code provider} is asked for words
+     * (for example players who joined before but are offline, or the mod's own names). Works for unmodified
+     * vanilla clients (the client asks the server). It only suggests: any word the argument's type accepts still runs.
+     * Not for {@link Choice} arguments or {@link ArgType#PLAYER}; a call with no argument before it, or twice on one
+     * argument, ignores the whole command with a warning.
+     * <pre>
+     *   commands.command("mail").literal("send", c -> c.argument("to", ArgType.WORD)
+     *       .suggests((sender, partial) -> knownNames).argument("text", ArgType.TEXT).executes(...)).register();
+     * </pre>
+     */
+    default CommandBuilder suggests(SuggestionProvider provider) {
+        throw new UnsupportedOperationException("suggests needs Arbor 0.8.0 or later");
+    }
+
+    /**
      * A literal subcommand: {@code /name literal ...}. {@code configure} gets a builder for the subcommand, which has
      * its own {@link #permission}, arguments, {@link #executes} (here it only sets the handler; the top-level command
      * is what registers) and further {@code literal}s, e.g. {@code /nations config set <key> <value>}. Each literal

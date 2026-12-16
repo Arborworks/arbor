@@ -547,4 +547,24 @@ final class GameAccess {
             return java.util.Optional.of((java.util.UUID) id.invoke(nameAndId));
         });
     }
+
+    /** The names in the server's user cache (as spelled there), online or not; empty if the cache cannot be read. */
+    static java.util.List<String> knownPlayerNames(Object server) {
+        java.util.List<String> names = unchecked("CachedUserNameToIdResolver.profilesByName", () -> {
+            Object cache = Reflect.call(Reflect.call(server, "services"), "nameToIdCache");
+            java.lang.reflect.Field field = cache.getClass().getDeclaredField("profilesByName");
+            field.setAccessible(true);
+            java.util.List<String> out = new java.util.ArrayList<>();
+            // copy first: the game's server thread owns this map
+            for (Object info : new java.util.ArrayList<>(((java.util.Map<?, ?>) field.get(cache)).values())) {
+                java.lang.reflect.Method accessor = info.getClass().getDeclaredMethod("nameAndId");
+                accessor.setAccessible(true);
+                Object nameAndId = accessor.invoke(info);
+                java.lang.reflect.Method name = nameAndId.getClass().getDeclaredMethod("name");
+                out.add((String) name.invoke(nameAndId));
+            }
+            return out;
+        });
+        return names == null ? java.util.List.of() : names;
+    }
 }
