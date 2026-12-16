@@ -348,6 +348,17 @@ Hooks: the three `entity_*` rows above (all in `ServerLevel$EntityCallbacks`, fo
 Proof: `scripts/run-pets-ai-test.sh` (run by `check.sh`): load/unload on a force-loaded chunk, load after a restart, the record deleted after a kill,
 a pig walked 8 blocks by `moveTo`, a wolf's own NBT showing `Owner` and `Sitting: 1b`, no `arbor` or mod string anywhere in the saved world
 (`scripts/check-world-clean.py`), and the plain game loading the world with no warning with the wolf still owned and sitting.
+### Effects: sounds and particles (`Server.effects()`, needs Arbor 0.8.0)
+
+No hook point: every name read with `javap -p` on the 26.3 server jar. Each call is one packet per player; nothing is added to a level.
+
+| Arbor API | Game names |
+|---|---|
+| `playSound` | `ClientboundSoundPacket(Holder<SoundEvent>, SoundSource, double, double, double, float, float, long)`; the holder is `BuiltInRegistries.SOUND_EVENT.get(Identifier)` for a registered id, else `Holder.direct(SoundEvent.createVariableRangeEvent(Identifier))` (the client looks the id up in its resource packs: custom sounds); `Channel` is `SoundSource` (`MASTER` ... `UI`) |
+| `spawnParticles` | `ClientboundLevelParticlesPacket(ParticleOptions, boolean overrideLimiter, boolean alwaysShow, double x3, float xDist, yDist, zDist, float maxSpeed, int count)`; the options are the `SimpleParticleType` from `BuiltInRegistries.PARTICLE_TYPE.getOptional(Identifier)` (a type that is not a `SimpleParticleType` needs options and is refused) |
+| ids, delivery | `Identifier.tryParse`, `Registry.get/getOptional(Identifier)`, `ServerPlayer.connection.send(Packet)`; viewers are the players of the dimension within `16 * max(volume, 1)` blocks (sound) or 32 blocks (particles) |
+
+Registry and packet ids the proof bot reads (data generator `registries.json` / `packets.json`): clientbound `sound` 119, `level_particles` 48; `sound_event` `entity.experience_orb.pickup` 622; `particle_type` `flame` 39, `happy_villager` 53. Proof: `scripts/run-test-server.sh` (`/arborfx`, `/arborfxprivate`, `/arborfxbad`; both bots decode the sound and particle packets, the private custom-id sound only reaches one).
 
 ### Display models (`Server.models()`, needs Arbor 0.8.0)
 

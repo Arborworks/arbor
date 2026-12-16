@@ -62,6 +62,15 @@ public interface Server {
     }
 
     /**
+     * Sounds and particles for vanilla clients (see {@link Effects}).
+     *
+     * @since 0.8.0
+     */
+    default Effects effects() {
+        throw new UnsupportedOperationException("Server.effects needs Arbor 0.8.0 or later");
+    }
+
+    /**
      * Multi-part block and item display models for vanilla clients (see {@link Models}). Each mod gets its own view,
      * with its own cap.
      *

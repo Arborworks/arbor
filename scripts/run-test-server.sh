@@ -797,6 +797,24 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   echo "proof: windmill of 14 packet-only display parts (13 block_display, 1 item_display): seen by the bot with $datas+ data packets for one part (blades turning), moved (teleport), turned, per-mod cap (16) and 8 bad inputs refused, removed from the client"
   echo "save-all flush" >&3
   wait_for 'Saved the game' 60
+  # Effects: a sound and particles as single packets. Both bots stand together: the public call reaches both, the private
+  # one (a custom sound id, resolved by the client's resource packs, plus particles) only ArborTwo.
+  echo "arborfx ArborBot" >&3
+  wait_for 'fx sent: sound to 2 players, particles to 2' 60
+  for log in bot4.log bot4b.log; do
+    for _ in $(seq 1 60); do grep -q 'bot: sound experience_orb.pickup source 7 .* volume 1.00 pitch 1.50' "$log" && break; sleep 1; done
+    grep -q 'bot: sound experience_orb.pickup source 7 .* volume 1.00 pitch 1.50' "$log" || { echo "FAIL: $log saw no sound" >&2; exit 1; }
+    grep -q 'bot: particles flame x12 at .* spread 0.50 speed 0.02' "$log" || { echo "FAIL: $log saw no particles" >&2; exit 1; }
+  done
+  echo "arborfxprivate ArborTwo" >&3
+  wait_for 'fx private sent to ArborTwo' 60
+  wait_bot2 'bot: sound arbor:custom.ding source 0 .* volume 0.80 pitch 1.00' 60
+  wait_bot2 'bot: particles happy_villager x7 at' 60
+  sleep 3
+  if grep -q 'arbor:custom.ding\|happy_villager' bot4.log; then echo "FAIL: the private effects reached the other player" >&2; exit 1; fi
+  echo "arborfxbad ArborBot" >&3
+  wait_for 'fx bad input refused 12 of 12' 60
+  echo "proof: sound and particles reached both bots, the private custom-id sound and particles only ArborTwo, 12 of 12 bad inputs refused"
   python3 -I "$REPO/scripts/check-world-clean.py" "$DIR/world" text_display block_display item_display || { echo "FAIL: the saved world holds a hologram or model" >&2; exit 1; }
   # Commands (A4): literal subcommands, nested literals, a Choice argument, per-literal permission, aliases, and the
   # tree the client got. The console is level 4; ArborBot is level 0.

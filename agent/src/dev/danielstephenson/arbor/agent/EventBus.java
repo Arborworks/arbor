@@ -61,6 +61,7 @@ final class EventBus implements ArborBridge.Sink {
     private volatile java.util.function.Supplier<List<String>> modList = List::of;
     private final Networking network = new Networking(() -> gameServer, () -> gameClient, () -> modList.get());
     private final GameHolograms holograms = new GameHolograms(() -> gameServer);
+    private final GameEffects effects = new GameEffects(() -> gameServer);
     private final GameModels models = new GameModels(() -> gameServer);
     private final Server server = new LiveServer(null);
     private final Map<String, Server> modServers = new java.util.concurrent.ConcurrentHashMap<>();
@@ -677,6 +678,10 @@ final class EventBus implements ArborBridge.Sink {
 
         LiveServer(String modId) {
             this.modId = modId;
+        }
+
+        @Override public dev.danielstephenson.arbor.api.Effects effects() {
+            return effects;
         }
 
         @Override public dev.danielstephenson.arbor.api.Models models() {
