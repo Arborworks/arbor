@@ -777,6 +777,13 @@ final class EventBus implements ArborBridge.Sink {
             return s == null || at == null ? java.util.Optional.empty() : WorldAccess.blockState(s, at);
         }
 
+        @Override public java.util.Optional<dev.danielstephenson.arbor.api.ChunkSurface> chunkSurface(String dimension, int chunkX,
+                int chunkZ, dev.danielstephenson.arbor.api.ChunkSurface.Kind kind) {
+            Object s = gameServer;
+            return s == null || dimension == null || kind == null ? java.util.Optional.empty()
+                    : WorldAccess.chunkSurface(s, dimension, chunkX, chunkZ, kind);
+        }
+
         @Override public boolean setBlockState(dev.danielstephenson.arbor.api.Location at, String state, boolean onlyIfReplaceable) {
             Object s = gameServer;
             return s != null && at != null && WorldAccess.setBlockState(s, at, state, onlyIfReplaceable);

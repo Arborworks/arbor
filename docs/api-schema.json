@@ -124,6 +124,14 @@
       {"name": "ofBlock", "params": [{"name": "dimension", "type": "String"}, {"name": "blockX", "type": "int"}, {"name": "blockZ", "type": "int"}], "returns": "ChunkPos", "default": false, "static": true},
       {"name": "toString", "params": [], "returns": "String", "default": false, "static": false}
     ]},
+    {"name": "ChunkSurface", "kind": "record", "components": [{"name": "dimension", "type": "String"}, {"name": "chunkX", "type": "int"}, {"name": "chunkZ", "type": "int"}, {"name": "minY", "type": "int"}, {"name": "topY", "type": "int[]"}, {"name": "blockIndex", "type": "int[]"}, {"name": "palette", "type": "List<String>"}, {"name": "mapColor", "type": "int[]"}], "methods": [
+      {"name": "blockId", "params": [{"name": "localX", "type": "int"}, {"name": "localZ", "type": "int"}], "returns": "String", "default": false, "static": false},
+      {"name": "color", "params": [{"name": "localX", "type": "int"}, {"name": "localZ", "type": "int"}], "returns": "int", "default": false, "static": false},
+      {"name": "equals", "params": [{"name": "o", "type": "Object"}], "returns": "boolean", "default": false, "static": false},
+      {"name": "hashCode", "params": [], "returns": "int", "default": false, "static": false},
+      {"name": "toString", "params": [], "returns": "String", "default": false, "static": false},
+      {"name": "top", "params": [{"name": "localX", "type": "int"}, {"name": "localZ", "type": "int"}], "returns": "int", "default": false, "static": false}
+    ]},
     {"name": "Client", "kind": "interface", "methods": [
       {"name": "closeScreen", "params": [], "returns": "void", "default": false, "static": false},
       {"name": "handle", "params": [], "returns": "Object", "default": false, "static": false},
@@ -696,6 +704,7 @@
       {"name": "bossBar", "params": [{"name": "id", "type": "String"}], "returns": "BossBar", "default": false, "static": false},
       {"name": "broadcast", "params": [{"name": "message", "type": "String"}], "returns": "void", "default": false, "static": false},
       {"name": "broadcast", "params": [{"name": "message", "type": "Text"}], "returns": "void", "default": true, "static": false},
+      {"name": "chunkSurface", "params": [{"name": "dimension", "type": "String"}, {"name": "chunkX", "type": "int"}, {"name": "chunkZ", "type": "int"}, {"name": "kind", "type": "Kind"}], "returns": "Optional<ChunkSurface>", "default": true, "static": false},
       {"name": "effects", "params": [], "returns": "Effects", "default": true, "static": false},
       {"name": "entitiesInBox", "params": [{"name": "dimension", "type": "String"}, {"name": "minX", "type": "double"}, {"name": "minY", "type": "double"}, {"name": "minZ", "type": "double"}, {"name": "maxX", "type": "double"}, {"name": "maxY", "type": "double"}, {"name": "maxZ", "type": "double"}], "returns": "List<EntityHandle>", "default": true, "static": false},
       {"name": "entitiesNear", "params": [{"name": "center", "type": "Location"}, {"name": "radius", "type": "double"}], "returns": "List<EntityHandle>", "default": true, "static": false},

@@ -62,6 +62,67 @@ final class WorldAccess {
         });
     }
 
+    /**
+     * One loaded chunk's surface (see {@code Server.chunkSurface}). 26.3 names (javap): {@code ServerChunkCache.getChunkNow(int,
+     * int)} (null when not loaded, never loads), {@code ChunkAccess.getHeight(Heightmap.Types, int, int)} (the y of the top block, minY - 1 when empty), {@code ChunkAccess.getMinY()}, {@code LevelChunk.getBlockState(BlockPos)}, {@code BlockState.getBlock()},
+     * {@code BuiltInRegistries.BLOCK.getKey(Block)}, {@code BlockStateBase.getMapColor(BlockGetter, BlockPos)}, {@code MapColor.id}.
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    static Optional<dev.danielstephenson.arbor.api.ChunkSurface> chunkSurface(Object srv, String dimension, int cx, int cz,
+            dev.danielstephenson.arbor.api.ChunkSurface.Kind kind) {
+        Optional<Object> level = GameAccess.level(srv, dimension);
+        if (level.isEmpty()) {
+            return Optional.empty();
+        }
+        return GameAccess.unchecked("chunk surface", () -> {
+            Object chunk = Reflect.call(Reflect.call(level.get(), "getChunkSource"), "getChunkNow", cx, cz);
+            if (chunk == null) {
+                return Optional.empty();
+            }
+            Class<?> typesClass = Reflect.gameClass(srv, P + "world.level.levelgen.Heightmap$Types");
+            Object type = Enum.valueOf((Class<Enum>) typesClass.asSubclass(Enum.class), kind.name());
+            Object blocks = Reflect.gameClass(srv, P + "core.registries.BuiltInRegistries").getField("BLOCK").get(null);
+            Class<?> posClass = Reflect.gameClass(srv, P + "core.BlockPos");
+            int minY = (Integer) Reflect.call(chunk, "getMinY");
+            int[] top = new int[256];
+            int[] index = new int[256];
+            int[] color = new int[256];
+            List<String> palette = new ArrayList<>();
+            java.util.Map<Object, Integer> byBlock = new java.util.IdentityHashMap<>();
+            for (int z = 0; z < 16; z++) {
+                for (int x = 0; x < 16; x++) {
+                    int i = z * 16 + x;
+                    int y = (Integer) Reflect.call(chunk, "getHeight", type, x, z);   // the top block itself (first free y minus 1)
+                    top[i] = y;
+                    if (y < minY) {
+                        index[i] = paletteIndex(palette, byBlock, "minecraft:air", "minecraft:air");
+                        continue;
+                    }
+                    Object pos = Reflect.create(posClass, cx * 16 + x, y, cz * 16 + z);
+                    Object state = Reflect.call(chunk, "getBlockState", pos);
+                    Object block = Reflect.call(state, "getBlock");
+                    String id = String.valueOf(Reflect.call(blocks, "getKey", block));
+                    index[i] = paletteIndex(palette, byBlock, block, id);
+                    color[i] = (Integer) Reflect.gameClass(srv, P + "world.level.material.MapColor")
+                            .getField("id").get(Reflect.call(state, "getMapColor", level.get(), pos));
+                }
+            }
+            return Optional.of(new dev.danielstephenson.arbor.api.ChunkSurface(dimension, cx, cz, minY, top, index,
+                    List.copyOf(palette), color));
+        });
+    }
+
+    private static int paletteIndex(List<String> palette, java.util.Map<Object, Integer> byBlock, Object key, String id) {
+        return byBlock.computeIfAbsent(key, k -> {
+            int at = palette.indexOf(id);
+            if (at >= 0) {
+                return at;
+            }
+            palette.add(id);
+            return palette.size() - 1;
+        });
+    }
+
     static boolean setBlockState(Object srv, Location at, String stateString, boolean onlyIfReplaceable) {
         Optional<Object> level = GameAccess.level(srv, at.dimension());
         if (level.isEmpty() || stateString == null) {
