@@ -2,7 +2,11 @@ package dev.danielstephenson.arbor.api;
 
 import java.util.List;
 
-/** What the loader hands a mod. One API for both sides: events of the other side never fire. */
+/**
+ * What the loader hands a mod. One API for both sides: events of the other side never fire.
+ *
+ * @since 0.1.0
+ */
 public interface ModContext {
     ModLogger logger();
 
@@ -19,6 +23,8 @@ public interface ModContext {
      * A file from this mod's own jar (an image, for {@link Ui#image(ModContext, String, int, int)}), or {@code null}
      * when the jar has no such file. The path is relative to the jar root ({@code assets/arrow.png}); {@code ..},
      * a leading {@code /} and directories give {@code null}. Files over 4 MiB give {@code null} too. Needs Arbor 0.7.0 or later.
+     *
+     * @since 0.7.0
      */
     default byte[] resource(String path) {
         throw new UnsupportedOperationException("ModContext.resource needs Arbor 0.7.0 or later");
@@ -27,6 +33,7 @@ public interface ModContext {
     /** This mod's config file. */
     ModConfig config();
 
+    /** Which side this mod instance runs on: SERVER or CLIENT. */
     Side side();
 
     /** The game version arbor detected ("26.3"), or "unknown" before it is known. */
@@ -50,12 +57,18 @@ public interface ModContext {
      * chunk unloads, works for an entity that is not loaded, and is deleted by Arbor when the entity is removed
      * for good ({@link Events#onEntityRemove}); a record left behind by a removal Arbor did not see (the mod was
      * off) is harmless and can be found with {@link #knownEntities()}. Needs Arbor 0.8.0 or later.
+     *
+     * @since 0.8.0
      */
     default DataStore entityData(java.util.UUID entity) {
         throw new UnsupportedOperationException("entityData needs Arbor 0.8.0 or later");
     }
 
-    /** The entities this mod keeps {@link #entityData} for: one uuid per entity whose data is not empty. Needs Arbor 0.8.0 or later. */
+    /**
+     * The entities this mod keeps {@link #entityData} for: one uuid per entity whose data is not empty. Needs Arbor 0.8.0 or later.
+     *
+     * @since 0.8.0
+     */
     default java.util.Set<java.util.UUID> knownEntities() {
         throw new UnsupportedOperationException("knownEntities needs Arbor 0.8.0 or later");
     }

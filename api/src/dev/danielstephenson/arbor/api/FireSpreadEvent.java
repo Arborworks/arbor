@@ -7,6 +7,8 @@ import java.util.Optional;
  * air block next to something flammable) or {@code "burn"} (the flammable block at {@link #pos()} is about to
  * be burnt away or replaced by fire). {@link #cancel()} leaves the block as it is; fire placed by a player or
  * lightning is not reported, only fire the game spreads on its own.
+ *
+ * @since 0.6.0
  */
 public interface FireSpreadEvent extends Cancellable {
     String dimension();

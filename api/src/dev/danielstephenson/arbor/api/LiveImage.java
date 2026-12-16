@@ -5,6 +5,8 @@ package dev.danielstephenson.arbor.api;
  * {@link Client#liveImage}, draw it in a canvas with {@link UiCanvas#liveImage}, feed it with {@link #update}. The
  * loader owns the game texture and uploads on the render thread; {@code update} may be called from any thread.
  * Sizes and rates are bounded by {@link LiveImageLimits}.
+ *
+ * @since 0.8.0
  */
 public interface LiveImage extends AutoCloseable {
     /** The resource id to pass to {@link UiCanvas#texture} (it is {@code arbor:live/<name>}). */

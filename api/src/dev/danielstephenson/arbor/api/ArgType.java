@@ -2,7 +2,11 @@ package dev.danielstephenson.arbor.api;
 
 import java.util.List;
 
-/** Command argument types (each is a type the game client already knows, so tab completion works). */
+/**
+ * Command argument types (each is a type the game client already knows, so tab completion works).
+ *
+ * @since 0.1.0
+ */
 public enum ArgType {
     /** One word: letters, digits and {@code _-.+}. Read with {@link CommandArgs#string}. */
     WORD,

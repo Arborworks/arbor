@@ -1,6 +1,10 @@
 package dev.danielstephenson.arbor.api;
 
-/** A version-independent view of the running game client. */
+/**
+ * A version-independent view of the running game client.
+ *
+ * @since 0.1.0
+ */
 public interface Client {
     /** Client ticks seen by the loader since start (counted by arbor). */
     long tickCount();
@@ -22,6 +26,7 @@ public interface Client {
      * the player sees; it replaces the current screen. Returns a handle to change or close it.
      *
      * @throws UnsupportedOperationException on a loader older than Arbor 0.6.0
+     * @since 0.7.0
      */
     default UiHandle openScreen(UiScreen screen) {
         throw new UnsupportedOperationException("Client.openScreen(UiScreen) needs Arbor 0.7.0 or later");
@@ -43,6 +48,7 @@ public interface Client {
      * ask {@link #serverPolicy} whether the server allows it.
      *
      * @throws UnsupportedOperationException on a loader older than Arbor 0.7.0
+     * @since 0.7.0
      */
     default java.util.Optional<ClientWorld> world() {
         throw new UnsupportedOperationException("Client.world() needs Arbor 0.7.0 or later");
@@ -58,6 +64,7 @@ public interface Client {
      * {@code [a-z0-9_.-]}, at most 24 characters.
      *
      * @throws UnsupportedOperationException on a loader older than Arbor 0.7.0
+     * @since 0.7.0
      */
     default java.util.Optional<String> serverPolicy(String key) {
         throw new UnsupportedOperationException("Client.serverPolicy(String) needs Arbor 0.7.0 or later");
@@ -66,6 +73,8 @@ public interface Client {
     /**
      * Creates a {@link LiveImage} of {@code width} by {@code height} pixels (see {@link LiveImageLimits}); {@code name}
      * must be unique among the open live images. Draw it with {@link UiCanvas#liveImage}.
+     *
+     * @since 0.8.0
      */
     default LiveImage liveImage(String name, int width, int height) {
         throw new UnsupportedOperationException("Client.liveImage needs Arbor 0.8.0 or later");
@@ -74,6 +83,8 @@ public interface Client {
     /**
      * Whether the key with GLFW key code {@code glfwKey} (e.g. 87 for W, 262 for the right arrow) is held down right
      * now. Works while a mod screen is open; this is how a screen forwards raw key state to a game it shows.
+     *
+     * @since 0.8.0
      */
     default boolean isKeyDown(int glfwKey) {
         throw new UnsupportedOperationException("Client.isKeyDown needs Arbor 0.8.0 or later");

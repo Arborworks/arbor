@@ -1,6 +1,10 @@
 package dev.danielstephenson.arbor.api;
 
-/** The game screens a client mod can add widgets to (see {@link ClientEvents#onScreenBuilt}). */
+/**
+ * The game screens a client mod can add widgets to (see {@link ClientEvents#onScreenBuilt}).
+ *
+ * @since 0.7.0
+ */
 public enum ScreenKind {
     /** The title (main menu) screen. */
     TITLE,

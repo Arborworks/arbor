@@ -15,6 +15,8 @@ import java.util.function.Consumer;
  * the scroll bar); buttons added with {@link Builder#footerButton} stay below it. Text fields
  * ({@link Builder#field}) are edit boxes; a {@link Builder#formButton form button} gets their current
  * values, by id.
+ *
+ * @since 0.1.0
  */
 public final class ModScreen {
     /**

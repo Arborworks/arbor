@@ -162,6 +162,27 @@ the Javadoc of the classes that use them.
 `arbor-data` backup advice; `@since` coverage (section 1E); the player/server `handle()` escape hatch is
 described in `docs/versioning.md` but not in the type docs of `EntityHandle`.
 
+**Done in 0.8.0** (branch `docs/completeness-080`, checked against the code):
+
+- `@since` is on every public `api` type (the first release that shipped it, found from the release tags) and on every
+  default method that throws "needs Arbor X or later". Exceptions, owned by another change: `BlockInteractEvent`,
+  `EntityInteractEvent`, `ItemUseEvent` (their `hand()` Javadoc) and `Content.registerBlock/registerItem`, `BlockSpec`,
+  `BlockHandle` (the `@Experimental` change).
+- Javadoc added to the accessors that had none and where the behaviour is stated by the type's own docs or code:
+  `Cancellable`, `DataStore.get`, `CommandArgs`, `ModConfig.get*`, `ScreenSession.status/isOpen`, `Player.name/uuid/hasPermission(int)`,
+  `Server.player`, `Network` text overloads, `EntityHandle` setters (the setters write vanilla data), `Text` styles and others.
+- `DataStore` Javadoc, `docs/hooks.md` and the README now describe the real write path: forced to disk, copy-on-write on a
+  failed save (top findings 1 and 2 are fixed in code on this branch: `FileDataStore.commit`, `FileChannel.force`).
+- "Back up `arbor-data/` together with the world" is in the `DataStore` Javadoc, `docs/hooks.md`, the README Install
+  section and `dist/README-INSTALL.md`.
+- README server-event row lists the 0.8.0 capabilities (entity events, chunk surface, dynamic suggestions, dialogs,
+  explosion/piston/fire events); the API types index names `ModelSpec`, `ModelPart` and the four virtual-block handler types
+  (the only `api` types left unnamed in the docs).
+
+Still open: the recipe pack's effect on `level.dat` and the "Missing data pack" line after removal; the `EntityHandle`
+`handle()` escape hatch in the type docs; about 60 trivial accessors (record-style getters on event types, builder
+setters on `ItemSpec`/`VirtualBlockSpec`/`BlockSpec`, `UiCanvas`/`HudCanvas` getters) still have no one-line Javadoc.
+
 ## 4. Test coverage gaps
 
 Method: for each public method of the main interfaces, grep the Arbor test sources (`scripts/`, `test/`,

@@ -8,6 +8,8 @@ import java.util.function.Consumer;
  *   commands.command("hello").optionalArgument("name", ArgType.WORD).executes(sender -> ...);
  *   commands.command("poke").permission(2).argument("target", ArgType.PLAYER).executes(...);
  * </pre>
+ *
+ * @since 0.1.0
  */
 public interface CommandBuilder {
     /**
@@ -24,6 +26,8 @@ public interface CommandBuilder {
      * "Unknown command", as with {@link #permission(int)}; the console always may. Changes to the properties file are
      * picked up while the server runs, but a player's client keeps the command list it was sent until it rejoins.
      * Replaces any {@link #permission(int)} on the same command or subcommand.
+     *
+     * @since 0.7.0
      */
     default CommandBuilder permission(String node, int defaultLevel) {
         throw new UnsupportedOperationException("permission(String, int) needs Arbor 0.7.0 or later");
@@ -59,6 +63,8 @@ public interface CommandBuilder {
      *   commands.command("mail").literal("send", c -> c.argument("to", ArgType.WORD)
      *       .suggests((sender, partial) -> knownNames).argument("text", ArgType.TEXT).executes(...)).register();
      * </pre>
+     *
+     * @since 0.8.0
      */
     default CommandBuilder suggests(SuggestionProvider provider) {
         throw new UnsupportedOperationException("suggests needs Arbor 0.8.0 or later");

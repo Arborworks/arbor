@@ -12,6 +12,8 @@ import java.util.function.Consumer;
  *
  * <p>Ids of buttons and text fields must be unique on a screen and match {@code [a-z0-9_.-]{1,64}}; see
  * {@link UiLimits} for the other limits (tree depth, node count, text length).
+ *
+ * @since 0.7.0
  */
 public final class Ui {
     private Ui() {}

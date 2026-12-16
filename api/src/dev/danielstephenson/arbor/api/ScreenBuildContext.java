@@ -6,6 +6,8 @@ import java.util.function.Consumer;
  * What a {@link ClientEvents#onScreenBuilt} listener gets: a game screen whose own widgets were just built
  * (and are rebuilt on every window resize, which runs the listeners again). Mods add to it through this
  * view; no game object is exposed.
+ *
+ * @since 0.7.0
  */
 public interface ScreenBuildContext {
     /** A screen corner a button is stacked from. */

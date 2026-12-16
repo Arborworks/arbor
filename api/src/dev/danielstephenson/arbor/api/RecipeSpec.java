@@ -21,6 +21,7 @@ import java.util.regex.Pattern;
  * @param pattern     shaped: 1 to 3 rows of 1 to 3 characters each, all rows the same width; a space is empty
  * @param key         shaped: what each pattern character stands for (all of them, see {@link #checked})
  * @param ingredients shapeless: 1 to 9 ingredients
+ * @since 0.6.0
  */
 public record RecipeSpec(boolean shaped, String result, int count, List<String> pattern, Map<Character, String> key,
                          List<String> ingredients) {

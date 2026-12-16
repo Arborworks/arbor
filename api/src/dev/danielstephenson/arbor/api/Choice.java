@@ -7,6 +7,8 @@ import java.util.List;
  * the words that start with what was typed (the game's client asks the server); any other word is refused
  * with the game's own red error and the handler does not run. Matching ignores case and
  * {@link CommandArgs#string} returns the word as spelled here.
+ *
+ * @since 0.6.0
  */
 public record Choice(List<String> values) {
     public Choice {

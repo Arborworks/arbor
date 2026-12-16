@@ -15,6 +15,8 @@ import java.util.function.Consumer;
  * <p>Arbor says hello on every join: {@link #onPlayerReady} (server) and {@link #onServerReady}
  * (client) fire once both ends run Arbor. Sending to a player without Arbor sends nothing and
  * returns false, so vanilla players never see Arbor traffic.
+ *
+ * @since 0.1.0
  */
 public interface Network {
     // ---- server side ----
@@ -31,6 +33,7 @@ public interface Network {
     /** Sends to one player; false if they do not run Arbor or the game refused. */
     boolean sendToPlayer(Player player, String channel, byte[] data);
 
+    /** Like {@link #sendToPlayer(Player, String, byte[])}, with the text as UTF-8. */
     default boolean sendToPlayer(Player player, String channel, String text) {
         return sendToPlayer(player, channel, text.getBytes(StandardCharsets.UTF_8));
     }
@@ -49,6 +52,7 @@ public interface Network {
     /** Sends to the server; false if not connected to an Arbor server or the game refused. */
     boolean sendToServer(String channel, byte[] data);
 
+    /** Like {@link #sendToServer(String, byte[])}, with the text as UTF-8. */
     default boolean sendToServer(String channel, String text) {
         return sendToServer(channel, text.getBytes(StandardCharsets.UTF_8));
     }
@@ -66,12 +70,17 @@ public interface Network {
      *
      * @throws IllegalArgumentException for a bad key or value, or more than 16 policies
      * @throws UnsupportedOperationException on a loader older than Arbor 0.7.0
+     * @since 0.7.0
      */
     default void setFeaturePolicy(String key, String value) {
         throw new UnsupportedOperationException("Network.setFeaturePolicy needs Arbor 0.7.0 or later");
     }
 
-    /** Removes a policy, so clients see no policy for the key. Does nothing when there was none. */
+    /**
+     * Removes a policy, so clients see no policy for the key. Does nothing when there was none.
+     *
+     * @since 0.7.0
+     */
     default void clearFeaturePolicy(String key) {
         throw new UnsupportedOperationException("Network.clearFeaturePolicy needs Arbor 0.7.0 or later");
     }

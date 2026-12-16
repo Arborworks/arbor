@@ -513,7 +513,10 @@ Arbor does not rewrite stacks per player.
 `Scheduler` and `DataStore` use no game code: the scheduler runs from `server_tick`; data lives in
 `arbor-data/<mod id>/server.properties`, `arbor-data/<mod id>/<name>.properties` (`ModContext.data(name)`) and
 `arbor-data/<mod id>/players/<uuid>.properties` next to `mods/`, written through a temporary file and an atomic
-rename (`setAll`/`removeAll` change several keys in that one rename). A store that becomes empty deletes its file;
+rename (`setAll`/`removeAll` change several keys in that one rename). The temporary file is forced to disk (`FileChannel.force`)
+before the rename and the folder afterwards where the platform allows, so a power loss leaves the old or the new file. A change
+is saved first and only then becomes the store's contents: a save that throws (disk full, no permission) reaches the mod as an
+exception and leaves memory and disk as they were (`FileDataStore.commit`). Every call is `synchronized`. A store that becomes empty deletes its file;
 `knownPlayers()` lists the player files that hold data.
 
 **Back up `arbor-data/` with the world.** The data lives next to `mods/`, not inside the world folder, so restoring
@@ -570,6 +573,8 @@ machine-readable list of every public type is [api-schema.json](api-schema.json)
 | `DialogAnswer` | What a player answered in a `DialogSpec` dialog, already checked against the spec by the agent. |
 | `ClientWorld`, `KeyBinding`, `UiLimits` | Client side: a read-only view of the loaded world for maps, a registered key (rebindable in Controls), and the hard limits of a UI tree. |
 | `ModDependency`, `ModLogger` | A dependency entry of a mod's metadata (id and optional lowest version), and the logger that writes `[arbor/<mod id>]` lines. |
+| `ModelSpec`, `ModelPart` | What a display model is made of: named parts (a block state, a vanilla item or a virtual item) each with an offset, scale and rotation; at most `ModelSpec.MAX_PARTS` parts, names `a-z 0-9 _ -`. |
+| `VirtualBlockPlace`, `VirtualBlockUse`, `VirtualBlockBreak`, `VirtualBlockRecord` | The handler arguments of a virtual block (place: choose the final state or refuse; use: before the stand-in reacts; break: Arbor removes stand-in and record and drops the item unless cancelled) and the identity record Arbor keeps in `arbor-data/`. |
 
 ## Stopping and reloading
 

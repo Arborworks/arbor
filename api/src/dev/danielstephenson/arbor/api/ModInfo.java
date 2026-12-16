@@ -8,6 +8,7 @@ import java.util.List;
  * dependencies.
  *
  * @param requiresArbor the lowest Arbor API version the mod needs ({@code null} = any)
+ * @since 0.2.0
  */
 public record ModInfo(String id, String version, String name, String description, List<String> authors,
                       String requiresArbor, List<ModDependency> depends, List<ModDependency> optionalDepends) {
