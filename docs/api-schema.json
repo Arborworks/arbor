@@ -524,6 +524,7 @@
       {"name": "modInfos", "params": [], "returns": "List<ModInfo>", "default": true, "static": false},
       {"name": "network", "params": [], "returns": "Network", "default": false, "static": false},
       {"name": "playerData", "params": [{"name": "player", "type": "UUID"}], "returns": "DataStore", "default": false, "static": false},
+      {"name": "playerSave", "params": [{"name": "player", "type": "Player"}], "returns": "PlayerSave", "default": true, "static": false},
       {"name": "resource", "params": [{"name": "path", "type": "String"}], "returns": "byte[]", "default": true, "static": false},
       {"name": "scheduler", "params": [], "returns": "Scheduler", "default": false, "static": false},
       {"name": "server", "params": [], "returns": "Server", "default": false, "static": false},
@@ -664,6 +665,14 @@
       {"name": "equals", "params": [{"name": "o", "type": "Object"}], "returns": "boolean", "default": false, "static": false},
       {"name": "hashCode", "params": [], "returns": "int", "default": false, "static": false},
       {"name": "toString", "params": [], "returns": "String", "default": false, "static": false}
+    ]},
+    {"name": "PlayerSave", "kind": "interface", "methods": [
+      {"name": "flush", "params": [], "returns": "boolean", "default": true, "static": false},
+      {"name": "get", "params": [{"name": "key", "type": "String"}], "returns": "Optional<String>", "default": false, "static": false},
+      {"name": "keys", "params": [], "returns": "Set<String>", "default": false, "static": false},
+      {"name": "remove", "params": [{"name": "key", "type": "String"}], "returns": "void", "default": false, "static": false},
+      {"name": "set", "params": [{"name": "key", "type": "String"}, {"name": "value", "type": "String"}], "returns": "void", "default": false, "static": false},
+      {"name": "supported", "params": [], "returns": "boolean", "default": false, "static": false}
     ]},
     {"name": "RecipeSpec", "kind": "record", "components": [{"name": "shaped", "type": "boolean"}, {"name": "result", "type": "String"}, {"name": "count", "type": "int"}, {"name": "pattern", "type": "List<String>"}, {"name": "key", "type": "Map<Character, String>"}, {"name": "ingredients", "type": "List<String>"}], "methods": [
       {"name": "checked", "params": [], "returns": "RecipeSpec", "default": false, "static": false},

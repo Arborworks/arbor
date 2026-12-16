@@ -52,6 +52,15 @@ public interface ModContext {
     DataStore playerData(java.util.UUID player);
 
     /**
+     * This mod's values inside one online player's own save, written together with their inventory (see {@link PlayerSave}).
+     * Never throws; on an older Arbor or a game that cannot do it, the result's {@link PlayerSave#supported()} is false.
+     * Needs Arbor 0.9.0 or later (an older Arbor does not have the method).
+     *
+     * @since 0.9.0
+     */
+    default PlayerSave playerSave(Player player) { return PlayerSave.UNSUPPORTED; }
+
+    /**
      * This mod's data for one entity, by uuid: a side file ({@code arbor-data/<mod id>/entities/<uuid>.properties}),
      * never the entity's own saved data, so removing the mod leaves ordinary vanilla mobs. It survives restarts and
      * chunk unloads, works for an entity that is not loaded, and is deleted by Arbor when the entity is removed

@@ -359,6 +359,9 @@ final class ModLoader {
                 }
                 return store(modData.resolve("players").resolve(player + ".properties"));
             }
+            @Override public dev.danielstephenson.arbor.api.PlayerSave playerSave(dev.danielstephenson.arbor.api.Player player) {
+                return Facades.playerSave(id, player);
+            }
             @Override public dev.danielstephenson.arbor.api.DataStore data(String name) {
                 if (name == null || !DATA_NAME.matcher(name).matches()) {
                     throw new IllegalArgumentException("data name must be 1-64 of a-z 0-9 _ -: " + name);

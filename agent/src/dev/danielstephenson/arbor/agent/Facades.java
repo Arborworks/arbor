@@ -105,6 +105,50 @@ final class Facades {
         };
     }
 
+    /**
+     * The mod's values in this player's own save (scoreboard tags, see {@link PlayerSaveTags}). Unsupported (reads empty,
+     * writes throw) for a null player, one that is not a game player, or a game without the tag methods.
+     */
+    static dev.danielstephenson.arbor.api.PlayerSave playerSave(String modId, Player player) {
+        Object handle = player == null ? null : player.handle();
+        if (handle == null || !GameAccess.isServerPlayer(handle)) {
+            return dev.danielstephenson.arbor.api.PlayerSave.UNSUPPORTED;
+        }
+        try {
+            if (!(Reflect.call(handle, "entityTags") instanceof java.util.Set<?>)) {
+                return dev.danielstephenson.arbor.api.PlayerSave.UNSUPPORTED;
+            }
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return dev.danielstephenson.arbor.api.PlayerSave.UNSUPPORTED;
+        }
+        return new PlayerSaveTags(modId, new PlayerSaveTags.Tags() {
+            @Override public java.util.Set<String> all() {
+                try {
+                    return java.util.Set.copyOf(((java.util.Set<?>) Reflect.call(handle, "entityTags")).stream().map(String::valueOf).toList());
+                } catch (ReflectiveOperationException e) {
+                    throw new IllegalStateException("entityTags is not available on this game version: " + e, e);
+                }
+            }
+            @Override public boolean add(String tag) { return Boolean.TRUE.equals(callWith(handle, "addTag", tag)); }
+            @Override public boolean remove(String tag) { return Boolean.TRUE.equals(callWith(handle, "removeTag", tag)); }
+        }, () -> flushPlayer(handle));
+    }
+
+    /** {@code PlayerDataStorage.save(player)}: what the game's own autosave calls for this player's file (26.3: PlayerList.playerIo). */
+    private static boolean flushPlayer(Object handle) {
+        try {
+            Object server = Reflect.call(Reflect.call(handle, "level"), "getServer");
+            Object io = field(Reflect.call(server, "getPlayerList"), "playerIo");
+            if (io == null) {
+                return false;
+            }
+            Reflect.call(io, "save", handle);
+            return true;
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return false;
+        }
+    }
+
     /** An entity view; a player entity also gives its {@link Player}. */
     static EntityRef entity(Object handle) {
         if (handle == null) {
