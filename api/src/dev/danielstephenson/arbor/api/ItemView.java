@@ -8,6 +8,8 @@ import java.util.Optional;
  * is the Arbor virtual-item id stored in the stack's {@code minecraft:custom_data} component under
  * the string key {@code arbor_id}, if any. {@code slot} is the index in the player's 36 main inventory slots
  * (0-8 the hotbar, 9-35 the rest) when the view came from {@link Player#inventory()}, else -1.
+ *
+ * @since 0.1.0
  */
 public record ItemView(String id, int count, Optional<String> arborId, int slot) {
     /** A stack that is not in a numbered inventory slot (the held item, a UI icon): {@code slot} is -1. */

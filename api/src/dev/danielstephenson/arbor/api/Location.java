@@ -3,6 +3,8 @@ package dev.danielstephenson.arbor.api;
 /**
  * A position in a world: dimension id (e.g. "minecraft:overworld", "minecraft:the_nether"),
  * coordinates, and facing (yaw and pitch in degrees, as the game uses them).
+ *
+ * @since 0.1.0
  */
 public record Location(String dimension, double x, double y, double z, float yaw, float pitch) {
     public static final String OVERWORLD = "minecraft:overworld";

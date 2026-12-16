@@ -5,6 +5,8 @@ package dev.danielstephenson.arbor.api;
  * survive {@code /reload}. Names: lowercase letters, digits, '-' and '_'; a name already registered
  * is ignored with a warning, as is a malformed command (e.g. an optional argument before a required one).
  * A command can have literal subcommands ({@link CommandBuilder#literal}) and aliases.
+ *
+ * @since 0.1.0
  */
 public interface Commands {
     /** A plain {@code /name} with no arguments that everyone may run. */

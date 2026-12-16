@@ -5,10 +5,14 @@ import java.util.UUID;
 /**
  * A version-independent view of a player. Methods that touch the world (location, teleport,
  * messages) must be called on the server thread: in events, commands and scheduler tasks.
+ *
+ * @since 0.1.0
  */
 public interface Player {
+    /** The player's name as the game shows it. */
     String name();
 
+    /** The player's unique id; stable across name changes, so key saved data by it. */
     UUID uuid();
 
     /** Where the player is now. */
@@ -29,6 +33,7 @@ public interface Player {
     /** The player's operator level, 0 (everyone) to 4 (owner). */
     int permissionLevel();
 
+    /** True when {@link #permissionLevel()} is at least {@code level} (0 everyone to 4 owners). For named permissions use {@link #hasPermission(String)}. */
     default boolean hasPermission(int level) {
         return permissionLevel() >= level;
     }
@@ -38,17 +43,27 @@ public interface Player {
      * if a mod supplies one, else by {@code config/arbor-permissions.properties}, else by the node's default
      * operator level: the one given to {@link CommandBuilder#permission(String, int)} for this node, or 2 (game
      * masters) for a node nothing declared.
+     *
+     * @since 0.7.0
      */
     default boolean hasPermission(String node) {
         throw new UnsupportedOperationException("hasPermission(String) needs Arbor 0.7.0 or later");
     }
 
-    /** Like {@link #hasPermission(String)} with an explicit default operator level (0 everyone to 4 owners). */
+    /**
+     * Like {@link #hasPermission(String)} with an explicit default operator level (0 everyone to 4 owners).
+     *
+     * @since 0.7.0
+     */
     default boolean hasPermission(String node, int defaultLevel) {
         throw new UnsupportedOperationException("hasPermission(String, int) needs Arbor 0.7.0 or later");
     }
 
-    /** A line of rich text in the player's chat (colours, click and hover events). */
+    /**
+     * A line of rich text in the player's chat (colours, click and hover events).
+     *
+     * @since 0.7.0
+     */
     default void sendMessage(Text message) {
         throw new UnsupportedOperationException("sendMessage(Text) needs Arbor 0.7.0 or later");
     }
@@ -127,6 +142,8 @@ public interface Player {
      * Unlocks recipes in this player's recipe book (vanilla or a mod's {@link Content#recipe}, by full id such as
      * {@code my-mod:ruby}) and returns how many were newly unlocked. Ids the server does not know are skipped.
      * Server thread only.
+     *
+     * @since 0.6.0
      */
     default int awardRecipes(String... recipeIds) {
         throw new UnsupportedOperationException("awardRecipes needs Arbor 0.6.0 or later");
@@ -137,6 +154,8 @@ public interface Player {
      * (the handlers on {@code screen} are ignored; {@code events} gets what the player does). Only after the
      * player's Arbor said hello. A newer screen past the per-player limit closes the older one. Without client
      * support the result has a status such as NO_ARBOR instead of an exception.
+     *
+     * @since 0.7.0
      */
     default ScreenSession openScreen(UiScreen screen, ScreenEvents events) {
         throw new UnsupportedOperationException("Player.openScreen needs Arbor 0.7.0 or later");
@@ -159,12 +178,20 @@ public interface Player {
     /** The game object, for mods that accept a dependency on one game version. */
     Object handle();
 
-    /** True when the player is in creative mode ({@code Player.isCreative}). Needs Arbor 0.8.0 or later. */
+    /**
+     * True when the player is in creative mode ({@code Player.isCreative}). Needs Arbor 0.8.0 or later.
+     *
+     * @since 0.8.0
+     */
     default boolean creative() {
         throw new UnsupportedOperationException("creative() needs Arbor 0.8.0 or later");
     }
 
-    /** True while the player holds sneak ({@code Entity.isShiftKeyDown}). Needs Arbor 0.8.0 or later. */
+    /**
+     * True while the player holds sneak ({@code Entity.isShiftKeyDown}). Needs Arbor 0.8.0 or later.
+     *
+     * @since 0.8.0
+     */
     default boolean sneaking() {
         throw new UnsupportedOperationException("sneaking() needs Arbor 0.8.0 or later");
     }

@@ -1,5 +1,6 @@
 package dev.danielstephenson.arbor.agent;
 
+import dev.danielstephenson.arbor.api.Hand;
 import dev.danielstephenson.arbor.api.BlockInteractEvent;
 import dev.danielstephenson.arbor.api.BlockPos;
 import dev.danielstephenson.arbor.api.CancellableBlockEvent;
@@ -339,7 +340,8 @@ final class VirtualBlocks {
             @Override public String blockId() { return ev.blockId(); }
             @Override public BlockPos pos() { return ev.pos(); }
             @Override public String dimension() { return ev.dimension(); }
-            @Override public String hand() { return ev.hand(); }
+            @SuppressWarnings("removal") @Override public String hand() { return ev.hand(); }
+            @Override public Hand handType() { return ev.handType(); }
             @Override public void cancel() { ev.cancel(); }
             @Override public boolean isCancelled() { return ev.isCancelled(); }
         });

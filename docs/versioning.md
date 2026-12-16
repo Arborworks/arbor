@@ -35,6 +35,10 @@ a deprecation period:
   virtual blocks and registry work ([design-registries.md](design-registries.md)). The save format of
   anything a mod writes into a world through these is part of what is being proven; read the CHANGELOG
   before upgrading a server that uses them.
+- **`@Experimental` API**: types and methods annotated `dev.danielstephenson.arbor.api.Experimental` (since 0.8.0:
+  `Content.registerItem`, `registeredItemIds`, `registerBlock`, `registeredBlockIds`, `BlockSpec`, `BlockHandle`) are
+  **outside the 1.0 freeze**: not covered by semantic versioning, they may change or go away in any release. The annotation
+  has runtime retention and `docs/api-schema.json` carries `"experimental": true` on them, so tools can tell.
 - Anything the CHANGELOG introduces with the word "experimental".
 
 Everything outside the `api` module is **internal** and may change in any release: the agent, the bridge, the

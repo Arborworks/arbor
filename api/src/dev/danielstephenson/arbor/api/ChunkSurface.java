@@ -16,6 +16,7 @@ import java.util.List;
  * @param blockIndex index into {@code palette} of each column's top block
  * @param palette    the distinct block ids of the top blocks, e.g. {@code minecraft:grass_block}
  * @param mapColor   the game's map colour id (0 to 63, vanilla {@code MapColor}) of each top block, as a filled map shows it
+ * @since 0.8.0
  */
 public record ChunkSurface(String dimension, int chunkX, int chunkZ, int minY, int[] topY, int[] blockIndex,
                            List<String> palette, int[] mapColor) {

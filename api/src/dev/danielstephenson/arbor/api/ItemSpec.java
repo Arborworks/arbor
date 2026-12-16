@@ -31,6 +31,7 @@ import java.util.regex.Pattern;
  * @param maxStack       the {@code max_stack_size} component, or 0 to keep the stand-in's
  * @param food           what eating it does ({@code food} + {@code consumable} + {@code use_remainder}), or null
  * @param profileTexture the {@code profile} component's {@code textures} value (base64, as on a player head), or null
+ * @since 0.1.0
  */
 public record ItemSpec(String standIn, String name, String customName, String model, List<String> lore, int maxStack,
                        Food food, String profileTexture) {

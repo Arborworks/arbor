@@ -15,6 +15,8 @@ import java.util.regex.Pattern;
  *
  * <p>Handlers run on the client thread, are wrapped like every mod callback (an exception is logged and
  * skipped) and must not block.
+ *
+ * @since 0.7.0
  */
 public final class UiScreen {
     private static final Pattern ID = Pattern.compile(UiLimits.ID_PATTERN);

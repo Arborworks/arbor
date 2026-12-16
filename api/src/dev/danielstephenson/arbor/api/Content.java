@@ -31,9 +31,11 @@ public interface Content {
      * without the mod); {@code spec.maxStack()} is the stack size. Same id rules as {@link #item}; a
      * duplicate id throws.
      */
+    @Experimental
     ItemHandle registerItem(String id, ItemSpec spec);
 
     /** The ids of the items registered with {@link #registerItem}, sorted (also their registry order). */
+    @Experimental
     List<String> registeredItemIds();
 
     /**
@@ -44,9 +46,11 @@ public interface Content {
      * <b>Removing the mod later:</b> see {@code docs/registries-phase0.md}, "Phase 0 for blocks": the plain game
      * replaces the unknown block and logs it; read what else is lost before using this.
      */
+    @Experimental
     BlockHandle registerBlock(String id, BlockSpec spec);
 
     /** The ids of the blocks registered with {@link #registerBlock}, sorted. */
+    @Experimental
     List<String> registeredBlockIds();
 
     /**

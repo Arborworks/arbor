@@ -18,11 +18,13 @@ public interface DialogAnswer {
     /** Every input's answer as text, by key. */
     Map<String, String> values();
 
+    /** The answer to a text or option input as text; an empty string when the key has no answer. */
     default String text(String key) {
         String v = values().get(key);
         return v == null ? "" : v;
     }
 
+    /** The answer to a toggle input; false when the key has no answer. */
     default boolean flag(String key) {
         return "true".equals(values().get(key));
     }

@@ -1,6 +1,10 @@
 package dev.danielstephenson.arbor.api;
 
-/** A box of blocks, both corners inclusive. The corners may be given in any order. */
+/**
+ * A box of blocks, both corners inclusive. The corners may be given in any order.
+ *
+ * @since 0.2.0
+ */
 public record Box(BlockPos min, BlockPos max) {
     public Box {
         BlockPos a = min;

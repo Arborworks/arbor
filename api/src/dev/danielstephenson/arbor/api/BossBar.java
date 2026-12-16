@@ -4,6 +4,8 @@ package dev.danielstephenson.arbor.api;
  * A boss bar at the top of the screen. Vanilla clients show it; no client mod is needed. Get one with
  * {@link Server#bossBar(String)}; it shows to nobody until {@link #show(Player)} (or {@link #showToAll()}).
  * Setters return the bar for chaining and push the change to everyone who sees it. Server thread only.
+ *
+ * @since 0.2.0
  */
 public interface BossBar {
     enum Color { PINK, BLUE, RED, GREEN, YELLOW, PURPLE, WHITE }
@@ -14,6 +16,7 @@ public interface BossBar {
     /** The id this bar was created with. */
     String id();
 
+    /** Sets the title (plain text). */
     BossBar title(String title);
 
     /** Fill, 0 (empty) to 1 (full); values outside are clamped. */

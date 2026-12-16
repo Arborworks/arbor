@@ -5,6 +5,12 @@
 - **Tab completion on 26.4.** `choose(...)` lists and `suggests(SuggestionProvider)` complete on 26.4 again: the providers are wrapped in the game's own
   `ServerOnlyCustomSuggestion` (sent to clients as `ask_server`), which 26.4's serializable command tree accepts. No new hook points; 26.3 is
   unchanged. See docs/spike-26.4.md.
+- **API freeze markers (audit 1.0 findings 4, 5, 9).** New `@Experimental` annotation (runtime retention): not covered by semantic
+  versioning, outside the 1.0 freeze. Applied to `Content.registerItem`, `registeredItemIds`, `registerBlock`, `registeredBlockIds`,
+  `BlockSpec` and `BlockHandle`; `docs/api-schema.json` records `"experimental": true`. `BlockInteractEvent`, `EntityInteractEvent` and
+  `ItemUseEvent` get `Hand handType()` (replaces the unreleased `handSide()`; the default maps `hand()`, unknown text and null are
+  `MAIN_HAND`, never throws); `String hand()` is deprecated for removal in 1.0. No new hook points. Proof: unit checks in
+  `DispatchSmokeTest`. See docs/versioning.md.
 - **Chunk surface (bulk chunk read).** `Server.chunkSurface(dimension, chunkX, chunkZ, ChunkSurface.Kind)` -> `Optional<ChunkSurface>`: the top y,
   top block id and vanilla map colour id of all 256 columns of a loaded chunk in one call (`WORLD_SURFACE` or `MOTION_BLOCKING` heightmap), as a
   copy. Empty for an unloaded chunk or unknown dimension; never loads or generates a chunk. Default method throws "needs Arbor 0.8.0 or later".
@@ -25,6 +31,8 @@
   New `Server.knownPlayerNames()` (the user cache's names, online or not). New `SuggestionProvider`. Default methods throw
   "needs Arbor 0.8.0 or later". No new hook points. Proof: unit checks plus `scripts/run-test-server.sh` (the join bot asks for
   completions of `/suggestdemo` and `/suggestboom`). See docs/hooks.md, "Subcommands, aliases and choices".
+- **Test harness:** the client test takes the first free display, a dropped bot says why, a stalled host is reported as such, the first
+  bot stays for every step that names it, and the pets AI step waits for the wolf's chunk. No change to Arbor itself.
 - **Fixed: a crash no longer leaves Arbor's sidebar in the world.** A server killed while a mod showed a sidebar kept the
   `arbor_sidebar` objective in `scoreboard.dat`; the next start removes it before any mod runs (one log line), and the plain
   game no longer lists it. Proved by `scripts/run-test-sidebar-crash.sh` (SIGKILL, restart, clean stop), part of `check.sh`.
@@ -44,7 +52,7 @@
   (`arbor-data/<mod>/entities/<uuid>.properties`), **never in the entity's saved data**, deleted when the entity is removed for
   good; `EntityHandle.moveTo(Location, speed)` / `stopMoving()` / `moving()` (the mob's own navigation); `tameable()`,
   `ownerId()`, `setOwner(uuid)`, `sitting()`, `setSitting(boolean)` for wolves, cats and parrots (these write the game's own
-  saved owner and sitting fields: vanilla data that works without Arbor); `Hand` and `handSide()` on the interaction events.
+  saved owner and sitting fields: vanilla data that works without Arbor); `Hand` and `handType()` on the interaction events.
   Default methods throw "needs Arbor 0.8.0 or later". Proof: `scripts/run-pets-ai-test.sh` (in `check.sh`): events,
   record cleanup, a walking pig, the wolf's own NBT, no Arbor key in the saved world, the plain game loads it with no
   warning. See docs/hooks.md, "Pets AI pack".

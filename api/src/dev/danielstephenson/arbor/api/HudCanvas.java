@@ -4,6 +4,8 @@ package dev.danielstephenson.arbor.api;
  * Draws text and rectangles on the in-game HUD for one frame. Coordinates are GUI pixels (after the GUI
  * scale), from the top-left corner. Only valid inside the listener call. Colors are 0xAARRGGBB; a color
  * with alpha 0 (e.g. 0xFFFFFF) is drawn opaque, so use an alpha of 1 to 254 for a translucent one.
+ *
+ * @since 0.1.0
  */
 public interface HudCanvas {
     /** Where something is anchored on the screen. */
@@ -50,6 +52,7 @@ public interface HudCanvas {
      *
      * @throws IllegalArgumentException for a null or too short array, a size or scale out of range, or a bad slot
      * @throws UnsupportedOperationException on a loader older than Arbor 0.7.0
+     * @since 0.7.0
      */
     default void image(int slot, int[] argb, int width, int height, int x, int y, int scale) {
         throw new UnsupportedOperationException("HudCanvas.image needs Arbor 0.7.0 or later");

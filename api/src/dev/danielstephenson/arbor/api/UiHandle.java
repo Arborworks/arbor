@@ -1,6 +1,10 @@
 package dev.danielstephenson.arbor.api;
 
-/** A screen opened with {@link Client#openScreen(UiScreen)}: change it while it is open, or close it. */
+/**
+ * A screen opened with {@link Client#openScreen(UiScreen)}: change it while it is open, or close it.
+ *
+ * @since 0.7.0
+ */
 public interface UiHandle {
     /** The live values of the screen's fields. */
     UiState state();

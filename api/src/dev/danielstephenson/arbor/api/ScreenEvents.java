@@ -7,6 +7,8 @@ import java.util.Map;
  * server thread. The defaults do nothing, so a mod overrides only what it needs. Events are checked before
  * they get here: only ids that exist in the screen's tree arrive, values are at most
  * {@link UiLimits#MAX_FIELD_VALUE} characters, and a closed or unknown screen gets no events at all.
+ *
+ * @since 0.7.0
  */
 public interface ScreenEvents {
     /** A button without text fields on the screen was pressed. */

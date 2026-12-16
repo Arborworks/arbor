@@ -12,6 +12,8 @@ import java.util.Optional;
  * other projectile counts as its owner. A player who died of their own doing is their own killer.
  * {@code drops} are the extra drops listeners asked for with {@link #addDrop}; Arbor drops them at the
  * player's death location once every listener has run.
+ *
+ * @since 0.1.0
  */
 public record PlayerDeath(Player player, String message, String damageType, Optional<Player> killer, List<Drop> drops) {
     /** An extra drop: {@code count} of a mod's item. */

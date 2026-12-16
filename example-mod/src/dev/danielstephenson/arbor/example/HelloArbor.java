@@ -146,7 +146,7 @@ public final class HelloArbor implements ArborMod {
         events.onEntityDeath(d -> log.info("entity died: " + d.entity().typeId() + " " + d.entity().uuid()
                 + ", killer " + d.killer().map(Player::name).orElse("none") + ", " + d.damageType()));
         events.onBeforeItemUse(e -> {
-            String what = e.item().id() + " x" + e.item().count() + " (" + e.hand() + ")";
+            String what = e.item().id() + " x" + e.item().count() + " (" + e.handType() + ")";
             if (!denyUseItem.isEmpty() && e.item().id().equals(denyUseItem)) {
                 e.cancel();
                 log.info("refused " + e.player().name() + " using " + what);
@@ -506,7 +506,7 @@ public final class HelloArbor implements ArborMod {
         String denyBlock = context.config().get("deny-interact-block", "");
         Events events = context.events();
         events.onBeforeBlockInteract(e -> {
-            String what = e.blockId() + " at " + e.pos() + " (" + e.dimension() + ", " + e.hand() + ")";
+            String what = e.blockId() + " at " + e.pos() + " (" + e.dimension() + ", " + e.handType() + ")";
             if (!denyBlock.isEmpty() && e.blockId().equals(denyBlock)) {
                 e.cancel();
                 log.info("refused " + e.player().name() + " interacting with " + what);
@@ -516,7 +516,7 @@ public final class HelloArbor implements ArborMod {
         });
         // A refusable entity click: a tag marks what this mod protects (the shape a claims mod or a taming mod uses)
         events.onBeforeEntityInteract(e -> {
-            String what = e.target().typeId() + " " + e.target().uuid() + " with " + e.item().id() + " (" + e.hand() + ")";
+            String what = e.target().typeId() + " " + e.target().uuid() + " with " + e.item().id() + " (" + e.handType() + ")";
             if (e.target().hasTag("arbor_hands_off")) {
                 e.cancel();
                 log.info("refused " + e.player().name() + " interacting with " + what);

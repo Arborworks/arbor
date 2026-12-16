@@ -343,7 +343,7 @@ Hooks: the three `entity_*` rows above (all in `ServerLevel$EntityCallbacks`, fo
 | `EntityHandle.moveTo(Location, speed)` / `stopMoving()` / `moving()` | `Mob.getNavigation()`, `PathNavigation.moveTo(double, double, double, double)` (boolean: a path was made), `stop()`, `isInProgress()`; refused for a non-`Mob` and for another dimension |
 | `EntityHandle.tameable()` / `ownerId()` / `setOwner(uuid)` | `TamableAnimal` (wolf, cat, parrot): `getOwnerReference()`, `setOwnerReference(EntityReference)`, `EntityReference.of(UUID)` / `getUUID()`, `setTame(boolean, boolean)`. **The game saves these itself** (`Owner`, tame flag): vanilla data, valid and working without Arbor |
 | `EntityHandle.sitting()` / `setSitting(boolean)` | `TamableAnimal.isOrderedToSit()`, `setOrderedToSit(boolean)`, `setInSittingPose(boolean)`; the game saves `Sitting` itself |
-| `Hand` / `handSide()` | none (parses the existing `hand()` text, `InteractionHand.name()`) |
+| `Hand` / `handType()` | none (maps `InteractionHand.name()`; `hand()` (text) is deprecated, removed in 1.0) |
 
 Proof: `scripts/run-pets-ai-test.sh` (run by `check.sh`): load/unload on a force-loaded chunk, load after a restart, the record deleted after a kill,
 a pig walked 8 blocks by `moveTo`, a wolf's own NBT showing `Owner` and `Sitting: 1b`, no `arbor` or mod string anywhere in the saved world
@@ -513,7 +513,10 @@ Arbor does not rewrite stacks per player.
 `Scheduler` and `DataStore` use no game code: the scheduler runs from `server_tick`; data lives in
 `arbor-data/<mod id>/server.properties`, `arbor-data/<mod id>/<name>.properties` (`ModContext.data(name)`) and
 `arbor-data/<mod id>/players/<uuid>.properties` next to `mods/`, written through a temporary file and an atomic
-rename (`setAll`/`removeAll` change several keys in that one rename). A store that becomes empty deletes its file;
+rename (`setAll`/`removeAll` change several keys in that one rename). The temporary file is forced to disk (`FileChannel.force`)
+before the rename and the folder afterwards where the platform allows, so a power loss leaves the old or the new file. A change
+is saved first and only then becomes the store's contents: a save that throws (disk full, no permission) reaches the mod as an
+exception and leaves memory and disk as they were (`FileDataStore.commit`). Every call is `synchronized`. A store that becomes empty deletes its file;
 `knownPlayers()` lists the player files that hold data.
 
 **Back up `arbor-data/` with the world.** The data lives next to `mods/`, not inside the world folder, so restoring
@@ -555,7 +558,7 @@ machine-readable list of every public type is [api-schema.json](api-schema.json)
 | `AdvancementEarned` | A player completed an advancement (once, when it becomes done). |
 | `ChatMessage`, `CancellableChat` | A player's chat message: after (observe) and before (cancellable) it is broadcast. |
 | `CancellableBlockEvent` | A player is about to break or place a block; `cancel()` keeps the world as it was (the client is resynced). |
-| `ItemUseEvent` | A player used the item in a hand, before anything happens; `cancel()` refuses it. `hand()` is `MAIN_HAND` or `OFF_HAND`. |
+| `ItemUseEvent` | A player used the item in a hand, before anything happens; `cancel()` refuses it. `handType()` is `Hand.MAIN_HAND` or `Hand.OFF_HAND` (`hand()`, the text, is deprecated). |
 | `EntityInteract`, `EntityInteractEvent` | A player right-clicked an entity: observe only, and the cancellable one that fires before the entity or the held item reacts. Both fire per hand. |
 | `ExplosionEvent` | An explosion is about to change the world: cancel it or remove entries from `blocks()`. |
 | `PistonMoveEvent` | A piston is about to push or pull blocks; cancelling makes it fail like one blocked by obsidian. |
@@ -570,6 +573,8 @@ machine-readable list of every public type is [api-schema.json](api-schema.json)
 | `DialogAnswer` | What a player answered in a `DialogSpec` dialog, already checked against the spec by the agent. |
 | `ClientWorld`, `KeyBinding`, `UiLimits` | Client side: a read-only view of the loaded world for maps, a registered key (rebindable in Controls), and the hard limits of a UI tree. |
 | `ModDependency`, `ModLogger` | A dependency entry of a mod's metadata (id and optional lowest version), and the logger that writes `[arbor/<mod id>]` lines. |
+| `ModelSpec`, `ModelPart` | What a display model is made of: named parts (a block state, a vanilla item or a virtual item) each with an offset, scale and rotation; at most `ModelSpec.MAX_PARTS` parts, names `a-z 0-9 _ -`. |
+| `VirtualBlockPlace`, `VirtualBlockUse`, `VirtualBlockBreak`, `VirtualBlockRecord` | The handler arguments of a virtual block (place: choose the final state or refuse; use: before the stand-in reacts; break: Arbor removes stand-in and record and drops the item unless cancelled) and the identity record Arbor keeps in `arbor-data/`. |
 
 ## Stopping and reloading
 

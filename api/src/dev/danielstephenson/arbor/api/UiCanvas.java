@@ -11,6 +11,8 @@ import java.util.List;
  *
  * <p>Every draw call counts as one primitive; after {@link #MAX_PRIMITIVES} in one frame the rest are ignored (the
  * loader logs one line per screen). The painter runs on the render thread every frame, so keep it cheap.
+ *
+ * @since 0.7.0
  */
 public interface UiCanvas {
     /** Most draw calls per frame (all canvases of the screen together); later ones are ignored. */
@@ -123,17 +125,27 @@ public interface UiCanvas {
      * Saves the pose (translate, scale and rotate state); the matching {@link #pop} restores it. At most
      * {@link #MAX_POSE_DEPTH} levels. Pushes left open when the painter returns are popped by the loader with one log line;
      * a {@link #pop} without a push is ignored with one log line.
+     *
+     * @since 0.7.0
      */
     default void push() {
         throw new UnsupportedOperationException("canvas pose needs Arbor 0.7.0 or later");
     }
 
-    /** Restores the pose saved by the last {@link #push}. */
+    /**
+     * Restores the pose saved by the last {@link #push}.
+     *
+     * @since 0.7.0
+     */
     default void pop() {
         throw new UnsupportedOperationException("canvas pose needs Arbor 0.7.0 or later");
     }
 
-    /** Moves the origin by {@code dx, dy} GUI pixels (finite, at most 100000 either way) for the draws after it. */
+    /**
+     * Moves the origin by {@code dx, dy} GUI pixels (finite, at most 100000 either way) for the draws after it.
+     *
+     * @since 0.7.0
+     */
     default void translate(float dx, float dy) {
         throw new UnsupportedOperationException("canvas pose needs Arbor 0.7.0 or later");
     }
@@ -142,12 +154,18 @@ public interface UiCanvas {
      * Multiplies the size of later draws by {@code sx, sy} around the origin; each factor is in
      * {@code 1/MAX_SCALE .. MAX_SCALE} and the product of all nested levels stays within {@code 1/MAX_TOTAL_SCALE ..
      * MAX_TOTAL_SCALE}, otherwise an IllegalArgumentException is thrown.
+     *
+     * @since 0.7.0
      */
     default void scale(float sx, float sy) {
         throw new UnsupportedOperationException("canvas pose needs Arbor 0.7.0 or later");
     }
 
-    /** Rotates later draws clockwise by {@code degrees} around the origin (translate first to pick the pivot). */
+    /**
+     * Rotates later draws clockwise by {@code degrees} around the origin (translate first to pick the pivot).
+     *
+     * @since 0.7.0
+     */
     default void rotate(float degrees) {
         throw new UnsupportedOperationException("canvas pose needs Arbor 0.7.0 or later");
     }
@@ -156,12 +174,18 @@ public interface UiCanvas {
      * Limits later draws to the rectangle (in the current pose, so an axis-aligned bounding box when rotated), inside
      * every clip pushed before it and inside the canvas itself. At most {@link #MAX_CLIP_DEPTH} levels; the matching
      * {@link #popClip} removes it. Clips left open when the painter returns are removed by the loader with one log line.
+     *
+     * @since 0.7.0
      */
     default void pushClip(int x, int y, int width, int height) {
         throw new UnsupportedOperationException("canvas clip needs Arbor 0.7.0 or later");
     }
 
-    /** Removes the last {@link #pushClip}; without one it is ignored with one log line. */
+    /**
+     * Removes the last {@link #pushClip}; without one it is ignored with one log line.
+     *
+     * @since 0.7.0
+     */
     default void popClip() {
         throw new UnsupportedOperationException("canvas clip needs Arbor 0.7.0 or later");
     }
@@ -170,6 +194,8 @@ public interface UiCanvas {
      * Draws the local player's model (as the inventory screen does) filling the rectangle at {@code x, y}, with
      * {@code scale} GUI pixels per block (about 30 for a 50 by 80 rectangle); the model turns to face
      * {@code lookX, lookY} (canvas coordinates). Does nothing outside a world.
+     *
+     * @since 0.7.0
      */
     default void player(int x, int y, int width, int height, int scale, float lookX, float lookY) {
         throw new UnsupportedOperationException("canvas player needs Arbor 0.7.0 or later");
