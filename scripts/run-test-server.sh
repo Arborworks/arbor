@@ -139,7 +139,7 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   [ "$(grep -c 'dialog: dropped an answer' "$LOG")" = 7 ] || { echo "expected 7 dropped dialog answers" >&2; grep 'dialog: dropped' "$LOG" >&2; exit 1; }
   grep -q 'dialog: dropped an answer (unknown or expired dialog)' "$LOG" || { echo "the replay was not dropped as unknown" >&2; exit 1; }
   echo "proof: a vanilla client answered a dialog once; 7 forged or repeated answers were dropped: $(grep 'dialog: dropped' "$LOG" | sed 's/^.*(\(.*\)).*$/\1/' | tr '\n' ';')"
-  wait_for '40 ticks after join: sent message, action bar and title to ArborBot (online: 1)' 30
+  wait_for "$ARBOR_AFTER_JOIN_RE" 30   # not '(online: 1)': see test-server-lib.sh
   echo "poke ArborBot 3" >&3   # operator-only command from the console (permission level 4)
   wait_for '/poke run by Server: poked ArborBot 3 time(s) (sender is not a player, level 4: true)' 30
   # Food (A6): the game's own codecs took the pie's components; the saved form shows them as vanilla data.

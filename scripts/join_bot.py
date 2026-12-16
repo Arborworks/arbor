@@ -50,6 +50,7 @@ PLACE_AFTER = float(os.environ.get("ARBOR_BOT_PLACE_AFTER", "4"))
 SB_INTENTION, SB_HELLO, SB_LOGIN_ACK = 0, 0, 3
 SB_CFG_FINISH, SB_CFG_KEEPALIVE, SB_CFG_PONG, SB_CFG_KNOWN_PACKS = 3, 4, 5, 7
 SB_PLAY_KEEPALIVE = 28
+CB_PLAY_DISCONNECT = 32   # reason: a text component as nameless NBT
 SB_ACCEPT_TELEPORT, SB_CHAT_COMMAND, SB_CHAT, SB_PLAYER_ACTION, SB_PLAYER_LOADED, SB_USE_ITEM_ON = 0, 7, 9, 41, 44, 66
 # clientbound ids
 CB_LOGIN_DISCONNECT, CB_LOGIN_FINISHED, CB_LOGIN_COMPRESSION = 0, 2, 3
@@ -114,13 +115,19 @@ class Conn:
         self.sock = socket.create_connection(("127.0.0.1", port), timeout=30)
         self.threshold = -1
         self.buf = bytearray()
+        self.connected_at = time.time()
+        self.last_pid = None      # the id of the last whole packet received, named when the server closes the connection
 
     def _fill(self, n):
         """Buffer at least n bytes. A timeout keeps what arrived so far in self.buf (never drops part of a packet)."""
         while len(self.buf) < n:
-            chunk = self.sock.recv(65536)
+            try:
+                chunk = self.sock.recv(65536)
+            except ConnectionResetError:
+                chunk = b""   # a reset is the server closing the connection too (a kick on a stalled server arrives as one)
             if not chunk:
-                raise EOFError("server closed the connection")
+                raise EOFError("server closed the connection after %.0f s (last packet id %s)"
+                               % (time.time() - self.connected_at, self.last_pid))
             self.buf += chunk
 
     def send(self, packet_id, payload=b""):
@@ -150,6 +157,7 @@ class Conn:
             data_len, pos = _varint_at(data, pos)
             data = zlib.decompress(data[pos:]) if data_len else data[pos:]
         pid, pos = _varint_at(data, 0)
+        self.last_pid = pid
         return pid, data[pos:]
 
 
@@ -392,6 +400,14 @@ def text_of(component):
     if isinstance(component, dict):
         return str(component.get("text", "")) + "".join(text_of(c) for c in component.get("extra", []))
     return str(component)
+
+
+def kick_reason(data):
+    """The reason of a play-state disconnect packet, or a note when it cannot be read."""
+    try:
+        return text_of(nbt_nameless(data, 0)[0])
+    except Exception as e:
+        return "(unreadable: %s)" % e
 
 
 def decode_stack(data, pos):
@@ -691,6 +707,8 @@ def main():
             continue
         if pid == CB_PLAY_KEEPALIVE:
             c.send(SB_PLAY_KEEPALIVE, data)
+        elif pid == CB_PLAY_DISCONNECT:
+            sys.exit("bot: kicked by the server after %.0f s: %s" % (time.time() - c.connected_at, kick_reason(data)))
         elif pid == CB_PLAY_PACK_PUSH:
             answer_pack(c, data, SB_PLAY_PACK)
         elif pid in (CB_CONTAINER_CONTENT, CB_CONTAINER_SLOT, CB_CURSOR_ITEM, CB_PLAYER_INVENTORY):
