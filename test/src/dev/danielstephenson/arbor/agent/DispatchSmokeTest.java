@@ -247,6 +247,11 @@ public final class DispatchSmokeTest {
             check(badSpeed, "moveTo with speed 0 is refused");
             check(dev.danielstephenson.arbor.api.Hand.parse("OFF_HAND") == dev.danielstephenson.arbor.api.Hand.OFF_HAND
                     && dev.danielstephenson.arbor.api.Hand.parse("MAIN_HAND") == dev.danielstephenson.arbor.api.Hand.MAIN_HAND, "Hand.parse");
+            check(dev.danielstephenson.arbor.api.Hand.parse("nonsense") == dev.danielstephenson.arbor.api.Hand.MAIN_HAND
+                    && dev.danielstephenson.arbor.api.Hand.parse(null) == dev.danielstephenson.arbor.api.Hand.MAIN_HAND, "Hand.parse: unknown text and null are MAIN_HAND, no throw");
+            check(handTypeOfLegacy("OFF_HAND") == dev.danielstephenson.arbor.api.Hand.OFF_HAND
+                    && handTypeOfLegacy("MAIN_HAND") == dev.danielstephenson.arbor.api.Hand.MAIN_HAND
+                    && handTypeOfLegacy("???") == dev.danielstephenson.arbor.api.Hand.MAIN_HAND, "handType() default maps a legacy hand() text");
             ArborBridge.fire(HookPoint.ENTITY_LOAD, new FakeMob());
             ArborBridge.fire(HookPoint.ENTITY_UNLOAD, new FakeMob());
             ArborBridge.fire(HookPoint.ENTITY_LOAD, new FakePlayer());   // players: no event
@@ -701,5 +706,17 @@ public final class DispatchSmokeTest {
         if (!ok) {
             throw new AssertionError("FAILED: " + what);
         }
+    }
+
+    /** An event written the pre-0.8 way (only {@code hand()}): the default {@code handType()} must map it. */
+    @SuppressWarnings("removal")
+    private static dev.danielstephenson.arbor.api.Hand handTypeOfLegacy(String text) {
+        return new dev.danielstephenson.arbor.api.ItemUseEvent() {
+            @Override public dev.danielstephenson.arbor.api.Player player() { return null; }
+            @Override public dev.danielstephenson.arbor.api.ItemView item() { return null; }
+            @Override public String hand() { return text; }
+            @Override public void cancel() { }
+            @Override public boolean isCancelled() { return false; }
+        }.handType();
     }
 }

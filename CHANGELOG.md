@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **API freeze markers (audit 1.0 findings 4, 5, 9).** New `@Experimental` annotation (runtime retention): not covered by semantic
+  versioning, outside the 1.0 freeze. Applied to `Content.registerItem`, `registeredItemIds`, `registerBlock`, `registeredBlockIds`,
+  `BlockSpec` and `BlockHandle`; `docs/api-schema.json` records `"experimental": true`. `BlockInteractEvent`, `EntityInteractEvent` and
+  `ItemUseEvent` get `Hand handType()` (replaces the unreleased `handSide()`; the default maps `hand()`, unknown text and null are
+  `MAIN_HAND`, never throws); `String hand()` is deprecated for removal in 1.0. No new hook points. Proof: unit checks in
+  `DispatchSmokeTest`. See docs/versioning.md.
 - **Chunk surface (bulk chunk read).** `Server.chunkSurface(dimension, chunkX, chunkZ, ChunkSurface.Kind)` -> `Optional<ChunkSurface>`: the top y,
   top block id and vanilla map colour id of all 256 columns of a loaded chunk in one call (`WORLD_SURFACE` or `MOTION_BLOCKING` heightmap), as a
   copy. Empty for an unloaded chunk or unknown dimension; never loads or generates a chunk. Default method throws "needs Arbor 0.8.0 or later".
@@ -43,7 +49,7 @@
   (`arbor-data/<mod>/entities/<uuid>.properties`), **never in the entity's saved data**, deleted when the entity is removed for
   good; `EntityHandle.moveTo(Location, speed)` / `stopMoving()` / `moving()` (the mob's own navigation); `tameable()`,
   `ownerId()`, `setOwner(uuid)`, `sitting()`, `setSitting(boolean)` for wolves, cats and parrots (these write the game's own
-  saved owner and sitting fields: vanilla data that works without Arbor); `Hand` and `handSide()` on the interaction events.
+  saved owner and sitting fields: vanilla data that works without Arbor); `Hand` and `handType()` on the interaction events.
   Default methods throw "needs Arbor 0.8.0 or later". Proof: `scripts/run-pets-ai-test.sh` (in `check.sh`): events,
   record cleanup, a walking pig, the wolf's own NBT, no Arbor key in the saved world, the plain game loads it with no
   warning. See docs/hooks.md, "Pets AI pack".

@@ -343,13 +343,13 @@ final class ReachChecks {
         Events events = bus.events("reach-smoke");
         List<String> seen = new ArrayList<>();
         events.onBeforeBlockInteract(e -> {
-            seen.add(e.player().name() + " " + e.blockId() + " " + e.pos() + " " + e.dimension() + " " + e.hand());
-            if (e.hand().equals("OFF_HAND")) {
+            seen.add(e.player().name() + " " + e.blockId() + " " + e.pos() + " " + e.dimension() + " " + e.handType());
+            if (e.handType() == dev.danielstephenson.arbor.api.Hand.OFF_HAND) {
                 e.cancel();
             }
         });
         events.onBeforeEntityInteract(e -> {
-            seen.add("entity " + e.player().name() + " " + e.target().typeId() + " " + e.hand() + " " + e.item().count()
+            seen.add("entity " + e.player().name() + " " + e.target().typeId() + " " + e.handType() + " " + e.item().count()
                     + " tagged " + e.target().hasTag("no_touch"));
             if (e.target().hasTag("no_touch")) {
                 e.cancel();

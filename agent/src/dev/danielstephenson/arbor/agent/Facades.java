@@ -1,5 +1,6 @@
 package dev.danielstephenson.arbor.agent;
 
+import dev.danielstephenson.arbor.api.Hand;
 import dev.danielstephenson.arbor.api.BlockEvent;
 import dev.danielstephenson.arbor.api.BlockInteractEvent;
 import dev.danielstephenson.arbor.api.BlockPos;
@@ -286,7 +287,8 @@ final class Facades {
             private volatile boolean cancelled;
             @Override public Player player() { return p; }
             @Override public ItemView item() { return item; }
-            @Override public String hand() { return handName; }
+            @SuppressWarnings("removal") @Override public String hand() { return handName; }
+            @Override public Hand handType() { return Hand.parse(handName); }
             @Override public void cancel() { cancelled = true; }
             @Override public boolean isCancelled() { return cancelled; }
         };
@@ -303,7 +305,8 @@ final class Facades {
             private volatile boolean cancelled;
             @Override public Player player() { return p; }
             @Override public EntityHandle target() { return target; }
-            @Override public String hand() { return handName; }
+            @SuppressWarnings("removal") @Override public String hand() { return handName; }
+            @Override public Hand handType() { return Hand.parse(handName); }
             @Override public ItemView item() { return item; }
             @Override public void cancel() { cancelled = true; }
             @Override public boolean isCancelled() { return cancelled; }
@@ -328,7 +331,8 @@ final class Facades {
             @Override public String blockId() { return block; }
             @Override public BlockPos pos() { return pos; }
             @Override public String dimension() { return dimension; }
-            @Override public String hand() { return handName; }
+            @SuppressWarnings("removal") @Override public String hand() { return handName; }
+            @Override public Hand handType() { return Hand.parse(handName); }
             @Override public void cancel() { cancelled = true; }
             @Override public boolean isCancelled() { return cancelled; }
         };

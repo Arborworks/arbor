@@ -8,6 +8,7 @@ package dev.danielstephenson.arbor.api;
  * @param hardness   mining hardness (1.5 is stone, 0 breaks instantly)
  * @param resistance blast resistance (6 is stone)
  */
+@Experimental
 public record BlockSpec(String name, float hardness, float resistance) {
     public BlockSpec {
         if (hardness < 0 || resistance < 0) {
