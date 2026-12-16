@@ -289,12 +289,16 @@ final class CommandRegistry {
 
     /** Called with the game's Commands object; adds every registered command to its dispatcher. */
     void install(Object gameCommands) {
+        ModLoader.log("commands_created: " + (gameCommands == null ? "null" : gameCommands.getClass().getName())
+                + ", " + commands.size() + " command(s) held");
         if (commands.isEmpty() && aliases.isEmpty()) {
             return;
         }
         try {
             Brigadier g = new Brigadier(gameCommands.getClass().getClassLoader());
-            Object dispatcher = gameCommands.getClass().getMethod("getDispatcher").invoke(gameCommands);
+            // 26.3: the game's Commands object (getDispatcher()); 26.4: the CommandDispatcher itself (Commands keeps none)
+            Object dispatcher = gameCommands.getClass().getSimpleName().equals("CommandDispatcher") ? gameCommands
+                    : gameCommands.getClass().getMethod("getDispatcher").invoke(gameCommands);
             Method register = dispatcher.getClass().getMethod("register", g.literalBuilder);
             Map<String, Object> registered = new LinkedHashMap<>(); // name -> the dispatcher's LiteralCommandNode
             for (Map.Entry<String, Entry> e : commands.entrySet()) {
@@ -344,16 +348,21 @@ final class CommandRegistry {
      * from the end, and a literal's children are built before it is attached to its parent.
      */
     private static Object tree(Brigadier g, String name, Entry entry) throws ReflectiveOperationException {
-        return tree(g, entry.modId(), name, name, entry.root());
+        return tree(g, entry.modId(), name, name, entry.root(), null);
     }
 
-    private static Object tree(Brigadier g, String modId, String label, String literalName, Node def) throws ReflectiveOperationException {
-        Object run = def.handler == null ? null : g.command(label, modId, def);
+    /** {@code inherited}: the nearest enclosing node's permission node (a subcommand is gated by its parent's). */
+    private static Object tree(Brigadier g, String modId, String label, String literalName, Node def, Node inherited)
+            throws ReflectiveOperationException {
+        Node gate = def.permissionNode != null ? def : inherited;
+        Object run = def.handler == null ? null : g.command(label, modId, def, g.serializableTree ? gate : null);
         List<Object> nodes = new ArrayList<>();
         nodes.add(g.literal.invoke(null, literalName));
         for (Arg a : def.args) {
             Object arg = g.argument.invoke(null, a.name(), g.type(a.type()));
-            if (a.choices() != null) {
+            if (g.serializableTree) {
+                // 26.4 only accepts its own suggestion types: no completion for choose() (it still validates) or suggests()
+            } else if (a.choices() != null) {
                 g.suggests.invoke(arg, g.suggestions(a.choices()));
             } else if (a.provider() != null) {
                 g.suggests.invoke(arg, g.dynamicSuggestions(label, modId, a.provider()));
@@ -369,9 +378,13 @@ final class CommandRegistry {
             }
         }
         for (Map.Entry<String, Node> c : def.children.entrySet()) {
-            g.then.invoke(nodes.get(0), tree(g, modId, label + " " + c.getKey(), c.getKey(), c.getValue()));
+            g.then.invoke(nodes.get(0), tree(g, modId, label + " " + c.getKey(), c.getKey(), c.getValue(), gate));
         }
-        if (def.permissionNode != null) {
+        if (def.permissionNode != null && g.serializableTree) {
+            // 26.4 sends the tree to clients and only accepts checks it can serialize (PermissionProviderCheck),
+            // not a custom predicate. The tree shows the command to everyone; the node is enforced when it runs.
+            g.requires.invoke(nodes.get(0), g.permission(0));
+        } else if (def.permissionNode != null) {
             String permNode = def.permissionNode;
             int permLevel = def.nodeLevel;
             // evaluated live, so a change to config/arbor-permissions.properties applies at the next run
@@ -397,9 +410,19 @@ final class CommandRegistry {
         final Method child;
         final Method nodeRequirement;
         final Method nodeCommand;
+        /** 26.4+: the game's own serializable argument and permission types (see {@code argType}). */
+        final boolean serializableTree;
 
         Brigadier(ClassLoader game) throws ReflectiveOperationException {
             this.game = game;
+            boolean serializable;
+            try {
+                Class.forName("net.minecraft.commands.arguments.SerializableArgument", false, game);
+                serializable = true;
+            } catch (ClassNotFoundException e) {
+                serializable = false;
+            }
+            serializableTree = serializable;
             literalBuilder = cls("com.mojang.brigadier.builder.LiteralArgumentBuilder");
             Class<?> argumentBuilder = cls("com.mojang.brigadier.builder.ArgumentBuilder");
             commandType = cls("com.mojang.brigadier.Command");
@@ -424,11 +447,25 @@ final class CommandRegistry {
 
         Object type(ArgType type) throws ReflectiveOperationException {
             return switch (type) {
-                case WORD -> cls("com.mojang.brigadier.arguments.StringArgumentType").getMethod("word").invoke(null);
-                case TEXT -> cls("com.mojang.brigadier.arguments.StringArgumentType").getMethod("greedyString").invoke(null);
-                case INTEGER -> cls("com.mojang.brigadier.arguments.IntegerArgumentType").getMethod("integer").invoke(null);
+                case WORD -> argType("StringArgument", "StringArgumentType", "word");
+                case TEXT -> argType("StringArgument", "StringArgumentType", "greedyString");
+                case INTEGER -> argType("IntegerArgument", "IntegerArgumentType", "integer");
                 case PLAYER -> cls("net.minecraft.commands.arguments.EntityArgument").getMethod("player").invoke(null);
             };
+        }
+
+        /**
+         * 26.4 only sends and rebuilds trees of its own serializable argument types, so Brigadier's
+         * {@code StringArgumentType}/{@code IntegerArgumentType} are rejected ("Invalid argument type").
+         * It has same-named factories on {@code net.minecraft.commands.arguments.StringArgument/IntegerArgument};
+         * 26.3 has no such classes and keeps the Brigadier ones.
+         */
+        private Object argType(String gameClass, String brigadierClass, String factory) throws ReflectiveOperationException {
+            try {
+                return cls("net.minecraft.commands.arguments." + gameClass).getMethod(factory).invoke(null);
+            } catch (ClassNotFoundException | NoSuchMethodException e) {
+                return cls("com.mojang.brigadier.arguments." + brigadierClass).getMethod(factory).invoke(null);
+            }
         }
 
         /**
@@ -519,7 +556,7 @@ final class CommandRegistry {
         /** {@code Commands.hasPermission(Commands.LEVEL_x)}: the game's own Predicate on the source. */
         Object permission(int level) throws ReflectiveOperationException {
             Class<?> commands = cls("net.minecraft.commands.Commands");
-            Object check = commands.getField(LEVELS[level]).get(null);
+            Object check = GameAccess.levelCheck(commands, level);
             Method has = null;
             for (Method m : commands.getMethods()) {
                 if (m.getName().equals("hasPermission") && m.getParameterCount() == 1) {
@@ -533,11 +570,16 @@ final class CommandRegistry {
         }
 
         /** A Brigadier {@code Command}: reads the arguments, then runs the mod's handler. */
-        Object command(String name, String modId, Node entry) {
+        Object command(String name, String modId, Node entry, Node gate) {
             return Proxy.newProxyInstance(game, new Class<?>[] {commandType},
                     (proxy, method, args) -> switch (method.getName()) {
                         case "run" -> {
                             Object source = Facades.call(args[0], "getSource");
+                            if (gate != null && !Permissions.checkSource(source, gate.permissionNode, gate.nodeLevel)) {
+                                CommandSender denied = sender(source, Map.of());
+                                denied.reply("You do not have permission to use this command");
+                                yield 0;
+                            }
                             yield run(name, modId, entry.handler, source, arguments(args[0], entry));
                         }
                         case "hashCode" -> System.identityHashCode(proxy);

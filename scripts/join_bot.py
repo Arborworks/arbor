@@ -44,7 +44,7 @@ Usage: python3 -I join_bot.py <port> [name] [seconds] [--act] [--place] [--mark]
 """
 import hashlib, json, os, socket, struct, sys, time, zlib
 
-PROTOCOL = 777
+PROTOCOL = int(os.environ.get("ARBOR_BOT_PROTOCOL", "777"))   # 26.4 is 778 (packet ids unverified there)
 # Seconds after the first actions before --place places a block (ARBOR_BOT_PLACE_AFTER; a test that gives
 # the bot its stone later, through the console, raises it).
 PLACE_AFTER = float(os.environ.get("ARBOR_BOT_PLACE_AFTER", "4"))

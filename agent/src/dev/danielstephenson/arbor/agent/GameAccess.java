@@ -226,13 +226,35 @@ final class GameAccess {
                     ? player : Reflect.call(player, "createCommandSourceStack");
             Class<?> commands = Reflect.gameClass(subject, "net.minecraft.commands.Commands");
             for (int level = LEVELS.length - 1; level > 0; level--) {
-                Object check = commands.getField(LEVELS[level]).get(null);
+                Object check = levelCheck(commands, level);
                 if (((Predicate<Object>) Reflect.call(commands, "hasPermission", check)).test(subject)) {
                     return level;
                 }
             }
             return 0;
         });
+    }
+
+    private static final String[] LEVEL_PERMISSIONS = {null, "COMMANDS_MODERATOR", "COMMANDS_GAMEMASTER", "COMMANDS_ADMIN", "COMMANDS_OWNER"};
+
+    /**
+     * The game's {@code PermissionCheck} for an operator level 0..4. 26.3 keeps them as
+     * {@code Commands.LEVEL_*}; 26.4 removed those fields, so they are built the way 26.3's static
+     * initializer does: {@code PermissionCheck$AlwaysPass.INSTANCE} and {@code new PermissionCheck$Require(Permissions.COMMANDS_*)}.
+     */
+    static Object levelCheck(Class<?> commands, int level) throws ReflectiveOperationException {
+        try {
+            return commands.getField(LEVELS[level]).get(null);
+        } catch (NoSuchFieldException e) {
+            ClassLoader game = commands.getClassLoader();
+            String p = "net.minecraft.server.permissions.";
+            if (level == 0) {
+                return Class.forName(p + "PermissionCheck$AlwaysPass", false, game).getField("INSTANCE").get(null);
+            }
+            Class<?> permission = Class.forName(p + "Permission", false, game);
+            Object perm = Class.forName(p + "Permissions", false, game).getField(LEVEL_PERMISSIONS[level]).get(null);
+            return Class.forName(p + "PermissionCheck$Require", false, game).getConstructor(permission).newInstance(perm);
+        }
     }
 
     static List<Object> players(Object server) {

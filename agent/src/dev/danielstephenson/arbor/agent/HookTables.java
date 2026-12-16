@@ -17,7 +17,11 @@ final class HookTables {
     private static final Map<String, Map<Side, Table>> BY_VERSION = Map.of(
             "26.3", Map.of(
                     Side.SERVER, new Table("server-26.3", HookPoint.SERVER_26_3),
-                    Side.CLIENT, new Table("client-26.3", HookPoint.CLIENT_26_3)));
+                    Side.CLIENT, new Table("client-26.3", HookPoint.CLIENT_26_3)),
+            // SPIKE: 26.4 (docs/spike-26.4.md).
+            "26.4", Map.of(
+                    Side.SERVER, new Table("server-26.4", HookPoint.SERVER_26_4),
+                    Side.CLIENT, new Table("client-26.4", HookPoint.CLIENT_26_4)));
 
     private HookTables() {}
 

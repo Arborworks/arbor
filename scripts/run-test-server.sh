@@ -75,7 +75,7 @@ trap 'arbor_cleanup; stop_pack' EXIT
 
 rm -rf arbor-data/hello-arbor/server.properties arbor-data/hello-arbor/starts.properties   # the start counter begins at 1 for this world
 start_server console.log
-wait_for 'game version 26.3 -> hook table server-26.3' 60
+wait_for "game version ${ARBOR_GAME_VERSION:-26.3} -> hook table server-${ARBOR_GAME_VERSION:-26.3}" 60
 wait_for 'server started; hello from arbor' 240
 wait_for 'server start #1 (from mod data)' 10
 wait_for 'named data: last=1, 1 start(s) kept' 10

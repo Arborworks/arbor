@@ -420,6 +420,15 @@ final class EventBus implements ArborBridge.Sink {
             case HookPoint.SCREEN_DRAW -> screens.draw(a, b); // then the onScreenDraw listeners below
             case HookPoint.REGISTRIES_OPEN -> {
                 if (a instanceof Class<?> registries) {
+                    if (registries.getSimpleName().equals("BuiltinRegistryBuilder")) { // 26.4: freeze() moved there
+                        try {
+                            registries = Class.forName("net.minecraft.core.registries.BuiltInRegistries", false,
+                                    registries.getClassLoader());
+                        } catch (ClassNotFoundException x) {
+                            ModLoader.log("registries_open: BuiltInRegistries not found: " + x);
+                            return null;
+                        }
+                    }
                     registeredItems.open(registries);
                     registeredBlocks.open(registries);
                 }
