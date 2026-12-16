@@ -498,6 +498,65 @@ public final class DispatchSmokeTest {
                 && new FileDataStore(file).get("new").isEmpty() && new FileDataStore(file).get("later").orElse("").equals("y"),
                 "the next save holds no change from the failed ones");
 
+        // a file that cannot be read is never treated as an empty store: every later read throws again and a
+        // write never replaces it (the old balance, home or pet record stays on disk for a person to repair)
+        Path unreadableFile = root.resolve("data-test/players/unreadable.properties");
+        Files.createDirectories(unreadableFile.getParent());
+        Files.write(unreadableFile, new byte[] {'c', 'o', 'i', 'n', 's', '=', '9', '9', '9', '\n', 'x', '=', (byte) 0xff, (byte) 0xfe, '\n'});
+        FileDataStore unreadable = new FileDataStore(unreadableFile);
+        int unreadableThrows = 0;
+        for (int i = 0; i < 2; i++) {
+            try {
+                unreadable.get("coins");
+            } catch (RuntimeException e) {
+                unreadableThrows++;
+            }
+        }
+        check(unreadableThrows == 2, "an unreadable file throws on every read, not only the first: " + unreadableThrows);
+        try {
+            unreadable.set("coins", "5");
+        } catch (RuntimeException e) {
+            // expected: the write is refused
+        }
+        check(Files.readAllBytes(unreadableFile).length == 15, "a write after an unreadable load does not replace the file");
+        Files.delete(unreadableFile);
+
+        // a big give is cut into stacks of at most 64: the leftover that does not fit the inventory is dropped as one
+        // item entity, and the game cannot save a stack above 99
+        check(java.util.Arrays.equals(VirtualItems.pieces(1), new int[] {1}) && java.util.Arrays.equals(VirtualItems.pieces(64), new int[] {64})
+                && java.util.Arrays.equals(VirtualItems.pieces(65), new int[] {64, 1})
+                && VirtualItems.pieces(2304).length == 36,
+                "a give is cut into stacks of at most 64");
+        int pieceTotal = 0;
+        for (int c : new int[] {1, 63, 64, 65, 99, 100, 129, 2304, VirtualItems.MAX_GIVE}) {
+            pieceTotal = 0;
+            for (int p : VirtualItems.pieces(c)) {
+                check(p >= 1 && p <= 64, "piece size of " + c + ": " + p);
+                pieceTotal += p;
+            }
+            check(pieceTotal == c, "the pieces of " + c + " add up: " + pieceTotal);
+        }
+
+        // a give that fails part way is never reported as "nothing given" (the caller would refund coins the player keeps)
+        java.util.List<Object> threeStacks = java.util.List.of("a", "b", "c");
+        var handed = new java.util.ArrayList<Object>();
+        check(VirtualItems.giveAll(threeStacks, handed::add) == 3 && handed.equals(threeStacks), "every stack is handed over, in order");
+        int partGiven = VirtualItems.giveAll(threeStacks, o -> {
+            if (o.equals("b")) {
+                throw new IllegalStateException("full");
+            }
+        });
+        check(partGiven == 1, "a later failure says how many went through: " + partGiven);
+        boolean firstThrew = false;
+        try {
+            VirtualItems.giveAll(threeStacks, o -> {
+                throw new IllegalStateException("no such method");
+            });
+        } catch (IllegalStateException e) {
+            firstThrew = true;
+        }
+        check(firstThrew, "a failure on the first stack is thrown: nothing was given");
+
         // virtual items: ids are checked, definitions are shared, a failed give is a log line and false
         var itemLog = new java.util.ArrayList<String>();
         var itemRegistry = new VirtualItems.Registry();

@@ -53,8 +53,12 @@ step "build, smoke test, TransformCheck"
 
 step "release tooling and mod-author docs: release notes, doc snippets, the standalone mod build (api jar from build/release)"
 python3 -I scripts/test_release_notes.py
+python3 -I scripts/test_join_bot.py
 python3 -I scripts/check-doc-snippets.py --self-test
 python3 -I scripts/check-doc-snippets.py
+scripts/test-free-display.sh
+scripts/test-failure-report.sh
+scripts/test-after-join-line.sh
 ./gradlew --console=plain -q releaseAssets
 (cd build/release && sha256sum -c SHA256SUMS)
 scripts/test-standalone-build.sh
