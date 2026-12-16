@@ -687,6 +687,10 @@ public final class HelloArbor implements ArborMod {
             made[0].setPixels(testPicture(true));
             log.info("map redrawn: id " + made[0].id());
         });
+        commands.command("arbormapfind").permission(2).argument("id", ArgType.INTEGER).executes(sender -> {
+            int id = sender.args().integer("id");
+            log.info("map find: id " + id + " found " + context.server().mapImages().get(id).isPresent());
+        });
         commands.command("arbormapbad").permission(2).argument("target", ArgType.PLAYER).executes(sender -> {
             Player target = sender.args().player("target");
             var maps = context.server().mapImages();
