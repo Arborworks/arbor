@@ -86,8 +86,8 @@ None of them contains game files. The builds are reproducible: the same sources 
 6. Verify: download the assets of the release into an empty folder and run `sha256sum -c SHA256SUMS`; check
    that `arbor-agent.jar` is byte-identical to a local `./gradlew releaseAssets` of the tag (reproducible
    build); open the release page and read the notes.
-7. After the release: set `version = "X.Y.(Z+1)-SNAPSHOT"` (or the next minor) and `Versions.ARBOR` to match,
-   and tell the projects that pin the release (the sha256 values) about the new one.
+7. After the release: set `version = "X.Y.(Z+1)-SNAPSHOT"` (or the next minor) and `Versions.ARBOR` to
+   the same version without `-SNAPSHOT` (`check.sh` compares the two), and tell the projects that pin the release (the sha256 values) about the new one.
 
 A tag that is wrong is deleted and recreated before anyone downloads from it; a published release is never
 edited, it is superseded by the next patch version.
