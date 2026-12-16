@@ -253,13 +253,59 @@ final class VirtualItems implements Content {
         return new ArrayList<>(registry.order);
     }
 
+    /** The most one give may hand out (about 1500 stacks): more is a mistake, and refused before anything is given. */
+    static final int MAX_GIVE = 100_000;
+
+    /** {@code count} split into stacks of at most 64 (the last one smaller), in order. */
+    static int[] pieces(int count) {
+        int n = (count + 63) / 64;
+        int[] out = new int[n];
+        for (int i = 0; i < n; i++) {
+            out[i] = Math.min(64, count - i * 64);
+        }
+        return out;
+    }
+
+    /**
+     * Hands over each stack in order and returns how many went through. When the first one fails nothing was given, so the
+     * failure is thrown and the caller reports false. A later failure is not thrown: a caller that hears "false" refunds
+     * the whole price, and the player would keep the stacks already given (free coins).
+     */
+    static int giveAll(List<Object> stacks, java.util.function.Consumer<Object> give) {
+        int given = 0;
+        for (Object stack : stacks) {
+            try {
+                give.accept(stack);
+            } catch (IllegalStateException | IllegalArgumentException e) {
+                if (given == 0) {
+                    throw e;
+                }
+                return given;
+            }
+            given++;
+        }
+        return given;
+    }
+
     private boolean giveTo(ItemHandle item, Player player, int count) {
-        if (player == null || count < 1) {
+        if (player == null || count < 1 || count > MAX_GIVE) {
             return false;
         }
         try {
             Object handle = player.handle();
-            ItemAccess.give(handle, ItemAccess.stack(handle, item.spec(), item.id(), count));
+            // Never one stack above 64: what does not fit the inventory is dropped as ONE item entity, and the game
+            // cannot save a stack above 99 (the item count codec is 1..99), so a big drop would vanish at the next save.
+            // Every stack is built before any is handed over, so a bad item fails with nothing given.
+            List<Object> stacks = new ArrayList<>();
+            for (int piece : pieces(count)) {
+                stacks.add(ItemAccess.stack(handle, item.spec(), item.id(), piece));
+            }
+            int given = giveAll(stacks, stack -> ItemAccess.give(handle, stack));
+            if (given < stacks.size()) {
+                log.warn("gave only " + given + " of " + stacks.size() + " stacks of " + item.id() + " to " + player.name()
+                        + " (" + count + " in all); the rest must be given by hand");
+                return true;
+            }
             log.info("gave " + count + " x " + item.id() + " (stand-in " + item.spec().standIn() + ") to " + player.name());
             return true;
         } catch (IllegalStateException | IllegalArgumentException e) {
