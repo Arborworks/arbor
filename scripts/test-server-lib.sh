@@ -44,6 +44,16 @@ max-tick-time=-1
 EOF
 }
 
+# A free X display number for a private Xvfb: the first of :91, :92, ... with no socket in the X11 folder (ARBOR_X11_DIR, default
+# /tmp/.X11-unix) and no /tmp/.X<n>-lock. A fixed :91 failed a whole check when another run (or a leftover Xvfb) held it.
+arbor_free_display() {
+  local n dir="${ARBOR_X11_DIR:-/tmp/.X11-unix}" lockdir="${ARBOR_X11_LOCK_DIR:-/tmp}"
+  for n in $(seq 91 190); do
+    [ -e "$dir/X$n" ] || [ -e "$lockdir/.X$n-lock" ] || { echo ":$n"; return 0; }
+  done
+  return 1
+}
+
 PID=""
 LOG=""
 start_server() { # log file; run in the server folder. Console commands go to fd 3.
@@ -85,13 +95,36 @@ arbor_cleanup() { # for an EXIT trap
 bot_stay() { # seconds
   echo $(( $1 * ${ARBOR_WAIT_SCALE:-3} ))
 }
+# The mod's "40 ticks after join" line names how many players are online WHEN THE TASK RUNS, 40 ticks (2 s on a healthy
+# server) after the join. A busy machine slows the ticks, and the next bot of the test joins first: "(online: 2)" is as
+# right as "(online: 1)". The line is proof that the delayed task ran for that player, so the count is not pinned.
+ARBOR_AFTER_JOIN_RE='40 ticks after join: sent message, action bar and title to ArborBot (online: [12])'
+
+# What a failed wait should say about the host: the game kicks a player whose keepalive answer is over 15 s late, and a
+# tick loop stalled by an overloaded machine cannot read the answer (a clean player "Timed out" while the server "can't keep
+# up"). That looks like a product failure and is not one. Prints the evidence from the server log $1 (and keeps a copy of the
+# log in $ARBOR_KEEP_LOG_DIR if set, because the test folder is deleted); prints nothing for a healthy log.
+arbor_failure_report() { # log
+  local log=$1 stalls kicks
+  [ -f "$log" ] || return 0
+  if [ -n "${ARBOR_KEEP_LOG_DIR:-}" ] && mkdir -p "$ARBOR_KEEP_LOG_DIR"; then
+    cp "$log" "$ARBOR_KEEP_LOG_DIR/$(basename "$PWD")-$(basename "$log")" 2>/dev/null || true
+  fi
+  stalls=$(sed -n "s/.*Can't keep up! Is the server overloaded? Running \([0-9]*\)ms.*/\1/p" "$log" | sort -n | tail -1)
+  kicks=$(grep -c "lost connection: Timed out" "$log" || true)
+  if [ "${kicks:-0}" -gt 0 ] || [ "${stalls:-0}" -ge 10000 ]; then
+    echo "HOST OVERLOAD? the server's tick loop stalled up to ${stalls:-0} ms and kicked ${kicks:-0} player(s) with 'Timed out' (log: $log)." >&2
+    echo "This is the machine, not Arbor: rerun when the load is lower (uptime: $(cut -d' ' -f1-3 /proc/loadavg 2>/dev/null))." >&2
+  fi
+}
+
 wait_for() { # pattern seconds
   for _ in $(seq 1 $(( $2 * ${ARBOR_WAIT_SCALE:-3} ))); do
     grep -q -- "$1" "$LOG" && return 0
-    kill -0 "$PID" 2>/dev/null || { echo "server exited early" >&2; tail -40 "$LOG"; exit 1; }
+    kill -0 "$PID" 2>/dev/null || { echo "server exited early" >&2; tail -40 "$LOG"; arbor_failure_report "$LOG"; exit 1; }
     sleep 1
   done
-  echo "timed out waiting for: $1" >&2; tail -30 "$LOG" >&2; exit 1
+  echo "timed out waiting for: $1" >&2; tail -30 "$LOG" >&2; arbor_failure_report "$LOG"; exit 1
 }
 
 expect() { # regex file what
