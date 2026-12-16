@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Tab completion on 26.4.** `choose(...)` lists and `suggests(SuggestionProvider)` complete on 26.4 again: the providers are wrapped in the game's own
+  `ServerOnlyCustomSuggestion` (sent to clients as `ask_server`), which 26.4's serializable command tree accepts. No new hook points; 26.3 is
+  unchanged. See docs/spike-26.4.md.
 - **API freeze markers (audit 1.0 findings 4, 5, 9).** New `@Experimental` annotation (runtime retention): not covered by semantic
   versioning, outside the 1.0 freeze. Applied to `Content.registerItem`, `registeredItemIds`, `registerBlock`, `registeredBlockIds`,
   `BlockSpec` and `BlockHandle`; `docs/api-schema.json` records `"experimental": true`. `BlockInteractEvent`, `EntityInteractEvent` and
