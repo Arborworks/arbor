@@ -114,6 +114,11 @@ WASM="$(mktemp -d "${TMPDIR:-/tmp}/arbor-wasm.XXXXXX")"
 trap 'rm -rf "$WORK" "$AI" "$REG" "$SBC" "$WASM"' EXIT
 if grep -qs '^eula=true' "$EULA_FILE"; then cp "$EULA_FILE" "$WASM/eula.txt"; fi
 ARBOR_SERVER_DIR="$WASM" scripts/run-test-wasm.sh
+step "world API proofs (setBlockState, blockState, isLoaded, containers, item entities, velocity) on a real server"
+WAPI="$(mktemp -d "${TMPDIR:-/tmp}/arbor-worldapi.XXXXXX")"
+trap 'rm -rf "$WORK" "$AI" "$REG" "$SBC" "$WASM" "$WAPI"' EXIT
+if grep -qs '^eula=true' "$EULA_FILE"; then cp "$EULA_FILE" "$WAPI/eula.txt"; fi
+ARBOR_SERVER_DIR="$WAPI" scripts/run-test-world-api.sh
 if command -v npm >/dev/null 2>&1; then
   step "AssemblyScript demo rebuilds to the checked-in wasm (npm present)"
   ASB="$(mktemp -d "${TMPDIR:-/tmp}/arbor-asb.XXXXXX")"
