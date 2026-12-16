@@ -11,7 +11,7 @@
 # The player is the offline dev user ArborDev (no Microsoft login; the test server runs in offline
 # mode on 127.0.0.1 only). Nothing is copied into this repo; the game jars are never modified.
 #
-# Options (environment): ARBOR_PORT (server, default 25591), ARBOR_DISPLAY (default :91),
+# Options (environment): ARBOR_PORT (server, default 25591), ARBOR_DISPLAY (default: the first free one from :91),
 # ARBOR_CLIENT_DIR (game dir; default a fresh temp folder, deleted afterwards unless ARBOR_KEEP=1),
 # ARBOR_SERVER_DIR (default a fresh temp folder), ARBOR_SHOTS (screenshot folder, default the game dir),
 # ARBOR_CLIENT_MODS (extra client mod jars, space separated), ARBOR_SERVER_MODS (extra server mod jars),
@@ -28,9 +28,9 @@ REPO="$PWD"
 : "${JAVA_HOME:?set JAVA_HOME to a JDK 25}"
 DL="${ARBOR_DL:-/root/scratch/arbor-dl}"
 PORT="${ARBOR_PORT:-25591}"
-DISPLAY_NUM="${ARBOR_DISPLAY:-:91}"
 export MC_SERVER_JAR="${MC_SERVER_JAR:-$DL/jar/server.jar}"
 source scripts/test-server-lib.sh
+DISPLAY_NUM="${ARBOR_DISPLAY:-$(arbor_free_display)}" || { echo "no free X display from :91 to :190" >&2; exit 1; }
 
 for f in "$DL/client/client.jar" "$DL/26.3.json" "$MC_SERVER_JAR"; do
   [ -f "$f" ] || { echo "missing $f" >&2; exit 1; }

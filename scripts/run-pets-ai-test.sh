@@ -125,7 +125,13 @@ stop_server 'server stopping after'
 # ---- removal: the plain game ----
 start_server_vanilla console3.log
 wait_for 'Done (' 240
-echo "data get entity @e[type=minecraft:wolf,tag=aitest,limit=1]" >&3
+# The plain game answers "No entity was found" until the wolf's chunk is loaded, which on a busy machine is later than "Done":
+# ask again every 2 s (one command per try) until the entity is found.
+for _ in $(seq 1 $(( 15 * ${ARBOR_WAIT_SCALE:-3} ))); do
+  echo "data get entity @e[type=minecraft:wolf,tag=aitest,limit=1]" >&3
+  sleep 2
+  grep -q 'has the following entity data' console3.log && break
+done
 wait_for 'has the following entity data' 30
 grep -q 'Sitting: 1b' console3.log && grep -q 'Owner: \[I; 0, 16384, -2147483648, 662316' console3.log \
   || { echo "FAIL: the plain game lost the owner or sitting flag" >&2; exit 1; }
