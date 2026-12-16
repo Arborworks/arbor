@@ -21,6 +21,8 @@
   128 x 128 size, name and lore lengths. Server-thread only, enforced. Default method throws "needs Arbor 0.9.0 or later". No new hook points (no
   TransformCheck rows). Proof so far: unit checks in `ReachChecks.mapImageChecks` (run); `/arbormap`, `/arbormapagain`, `/arbormapbad` and their assertions in
   `scripts/run-test-server.sh` are written but NOT yet run on a real server. See docs/hooks.md, "Map images".
+- **Test bot: a survival dig works.** `join_bot.py`'s `break <dx> <dy> <dz> <seconds>` and `stopbreak` cues ended the dig with player
+  action 2 (abort in 26.3) instead of 3 (stop), so the block stayed. Instant breaks were not affected. Pinned in `scripts/test_join_bot.py`.
 
 ## 0.8.0 (2026-12-15)
 

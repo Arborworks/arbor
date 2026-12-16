@@ -51,5 +51,30 @@ class ConnectionDiagnostics(unittest.TestCase):
         self.assertIn("unreadable", join_bot.kick_reason(b"\xff\xff"))
 
 
+class DigCues(unittest.TestCase):
+    """ServerboundPlayerActionPacket.Action in 26.3: START_DESTROY_BLOCK 0, CHANGE_DESTROY_DIRECTION 1, ABORT_DESTROY_BLOCK 2,
+    STOP_DESTROY_BLOCK 3. A dig ended with 2 is cancelled: the block stays, and only a survival dig shows it."""
+
+    def actions(self, cue, *args):
+        sent = []
+
+        class Recorder:
+            def send(self, packet_id, payload=b""):
+                sent.append((packet_id, payload[0], payload[1:9]))
+
+        join_bot.run_cue(Recorder(), cue, [], args, (1.5, -60.0, 3.5))
+        self.assertTrue(all(pid == join_bot.SB_PLAYER_ACTION and where == join_bot.block_pos(2, -60, 3) for pid, _, where in sent))
+        return [action for _, action, _ in sent]
+
+    def test_a_timed_break_starts_and_finishes(self):
+        self.assertEqual(self.actions("break", "1", "0", "0", "0.01"), [0, 3])
+
+    def test_an_instant_break_only_starts(self):
+        self.assertEqual(self.actions("break", "1", "0", "0"), [0])
+
+    def test_stopbreak_finishes(self):
+        self.assertEqual(self.actions("stopbreak", "1", "0", "0"), [3])
+
+
 if __name__ == "__main__":
     unittest.main()
