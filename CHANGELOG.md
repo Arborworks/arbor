@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Test harness:** the client test takes the first free display, a dropped bot says why, a stalled host is reported as such, the first
+  bot stays for every step that names it, and the pets AI step waits for the wolf's chunk. No change to Arbor itself.
 - **Fixed: a crash no longer leaves Arbor's sidebar in the world.** A server killed while a mod showed a sidebar kept the
   `arbor_sidebar` objective in `scoreboard.dat`; the next start removes it before any mod runs (one log line), and the plain
   game no longer lists it. Proved by `scripts/run-test-sidebar-crash.sh` (SIGKILL, restart, clean stop), part of `check.sh`.
