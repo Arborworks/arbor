@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 0.8.0 (2026-12-15)
+
+- **Fixed: a data file that cannot be read is no longer treated as an empty store.** Bad UTF-8, a malformed escape or a lock makes every
+  read throw again, and a write never replaces the file, so a mod's old balance, home or pet record stays on disk instead of being
+  overwritten by the next save (`FileDataStore`).
+- **Fixed: `Content.give` of a virtual item with a large count** hands out stacks of at most 64 (what does not fit drops as ordinary
+  stacks; the game cannot save a stack above 99). More than 100,000 in one give is refused. A partly delivered give is never reported as failed.
 - **Tab completion on 26.4.** `choose(...)` lists and `suggests(SuggestionProvider)` complete on 26.4 again: the providers are wrapped in the game's own
   `ServerOnlyCustomSuggestion` (sent to clients as `ask_server`), which 26.4's serializable command tree accepts. No new hook points; 26.3 is
   unchanged. See docs/spike-26.4.md.
