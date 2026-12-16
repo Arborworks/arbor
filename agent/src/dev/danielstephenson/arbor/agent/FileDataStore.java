@@ -41,16 +41,20 @@ final class FileDataStore implements DataStore {
 
     private TreeMap<String, String> values() {
         if (values == null) {
-            values = new TreeMap<>();
+            // Built aside and kept only once the whole file was read: a file that cannot be read (bad bytes, a lock
+            // held by a scanner) must fail every read, never become an empty store that the next write replaces it with.
+            TreeMap<String, String> loaded = new TreeMap<>();
             if (Files.exists(file)) {
                 java.util.Properties p = new java.util.Properties();
                 try (Reader r = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
                     p.load(r);
-                } catch (IOException e) {
-                    throw new UncheckedIOException("could not read " + file, e);
+                } catch (IOException | IllegalArgumentException e) {
+                    throw new UncheckedIOException("could not read " + file,
+                            e instanceof IOException io ? io : new IOException(e));
                 }
-                p.stringPropertyNames().forEach(k -> values.put(k, p.getProperty(k)));
+                p.stringPropertyNames().forEach(k -> loaded.put(k, p.getProperty(k)));
             }
+            values = loaded;
         }
         return values;
     }
