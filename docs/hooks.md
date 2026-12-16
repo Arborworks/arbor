@@ -377,6 +377,21 @@ No hook point: every name read with `javap -p` on the 26.3 server jar. A model i
 
 Every part entity sits at the model's origin; its offset, scale and turn live in its transformation, so turning the model or a part is a data change and moving the model is a teleport; both are interpolated by the client. Registry ids the proof bot reads (data generator `registries.json` / `packets.json`): `block_display` 15, `item_display` 73, `teleport_entity` 128.
 
+### Map images (`Server.mapImages()`, needs Arbor 0.9.0)
+
+No hook point: every name read with `javap -p` / `-c` on the 26.3 server jar (details and the design choice: `docs/design-map-images.md`). A picture is a real filled map of the game, locked, so a vanilla client shows it in hand and in item frames with no pack and no mod, and the game itself saves the pixels in `data/map_<id>.dat`: removing the mod leaves a normal map that still shows the picture.
+
+| Arbor API | Game names |
+|---|---|
+| `MapImages.create` | `ServerLevel.getFreeMapId()` (the game's `MapIndex` counter, so an id is never reused), `MapItemSavedData.createFresh(double, double, byte, boolean, boolean, ResourceKey)` at scale 0 without position tracking, `locked()`, public `colors` (16384 bytes, index x + 128 y), `ServerLevel.setMapData(MapId, MapItemSavedData)`, `SavedData.setDirty()` |
+| owner mark | public `MapItemSavedData.centerX/centerZ/scale/locked`: a picture map is locked, scale 0, with a centre beyond the world border built from the mod id's hash (`MapRules`); `Level.getMapData(MapId)`, `MapId(int)` |
+| `MapImage.setPixels` | `MapItemSavedData.updateColor(int, int, byte)` (writes only a changed pixel and marks it for every `HoldingPlayer`; the game then sends a `MapPatch` to players holding the map or seeing it in a frame) |
+| palette | `MapColor.byId(int)`, public `col`, `NONE`; map byte = id * 4 + shade, shades 180, 220, 255, 135 of 255 (`MapColor$Brightness`, `ARGB.scaleRGB`); the nearest-colour code is `MapPalette` (pure, unit-tested) |
+| `MapImage.give` | `Items.FILLED_MAP`, `ItemStack(ItemLike, int)`, `DataComponents.MAP_ID / CUSTOM_NAME / LORE`, `ItemLore(List)`, `Inventory.placeItemBackInInventory` |
+| main thread | `BlockableEventLoop.isSameThread()` on the server (a call from another thread throws IllegalStateException) |
+
+How the game treats such a map: `MapItem.inventoryTick` calls `update` only for an unlocked map, so the world never repaints it; a cartography table copies the stack with the same `map_id` (every copy shows the one picture; a redraw changes all of them); scaling needs an unlocked map and locking skips a locked one, so no vanilla step makes a new id from a picture map. Limits: 256 new pictures per mod per run, exactly 128 x 128 pixels, names up to 64 and lore up to 8 lines of 96 characters without control characters. The picture is approximated by the 61 map colours (4 shades each); alpha below 128 stays transparent. No hook points, so no TransformCheck rows.
+
 ### Block states, containers, item entities and velocity (conveyor API, needs Arbor 0.8.0)
 
 No hook: reflection, every name read with `javap -public` on the 26.3 server jar. Built for virtual blocks (design A0): a mod puts

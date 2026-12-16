@@ -492,6 +492,15 @@
       {"name": "hashCode", "params": [], "returns": "int", "default": false, "static": false},
       {"name": "toString", "params": [], "returns": "String", "default": false, "static": false}
     ]},
+    {"name": "MapImage", "kind": "interface", "methods": [
+      {"name": "give", "params": [{"name": "player", "type": "Player"}, {"name": "name", "type": "String"}, {"name": "lore", "type": "List<String>"}], "returns": "boolean", "default": false, "static": false},
+      {"name": "id", "params": [], "returns": "int", "default": false, "static": false},
+      {"name": "setPixels", "params": [{"name": "argb", "type": "int[]"}], "returns": "void", "default": false, "static": false}
+    ]},
+    {"name": "MapImages", "kind": "interface", "methods": [
+      {"name": "create", "params": [{"name": "argb", "type": "int[]"}], "returns": "MapImage", "default": false, "static": false},
+      {"name": "get", "params": [{"name": "mapId", "type": "int"}], "returns": "Optional<MapImage>", "default": false, "static": false}
+    ]},
     {"name": "Message", "kind": "record", "components": [{"name": "channel", "type": "String"}, {"name": "data", "type": "byte[]"}], "methods": [
       {"name": "equals", "params": [{"name": "o", "type": "Object"}], "returns": "boolean", "default": false, "static": false},
       {"name": "hashCode", "params": [], "returns": "int", "default": false, "static": false},
@@ -728,6 +737,7 @@
       {"name": "isContainer", "params": [{"name": "location", "type": "Location"}], "returns": "boolean", "default": true, "static": false},
       {"name": "isLoaded", "params": [{"name": "location", "type": "Location"}], "returns": "boolean", "default": true, "static": false},
       {"name": "knownPlayerNames", "params": [], "returns": "List<String>", "default": true, "static": false},
+      {"name": "mapImages", "params": [], "returns": "MapImages", "default": true, "static": false},
       {"name": "models", "params": [], "returns": "Models", "default": true, "static": false},
       {"name": "player", "params": [{"name": "name", "type": "String"}], "returns": "Optional<Player>", "default": false, "static": false},
       {"name": "player", "params": [{"name": "uuid", "type": "UUID"}], "returns": "Optional<Player>", "default": false, "static": false},

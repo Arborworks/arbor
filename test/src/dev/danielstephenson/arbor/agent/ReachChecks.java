@@ -335,10 +335,134 @@ final class ReachChecks {
         }
     }
 
+    /** The 26.3 map colour table (id 0 transparent), read with javap from {@code MapColor}'s static initialiser. */
+    private static final int[] MAP_BASE = {
+        0x000000, 0x7FB238, 0xF7E9A3, 0xC7C7C7, 0xFF0000, 0xA0A0FF, 0xA7A7A7, 0x007C00,
+        0xFFFFFF, 0xA4A8B8, 0x976D4D, 0x707070, 0x4040FF, 0x8F7748, 0xFFFCF5, 0xD87F33,
+        0xB24CD8, 0x6699D8, 0xE5E533, 0x7FCC19, 0xF27FA5, 0x4C4C4C, 0x999999, 0x4C7F99,
+        0x7F3FB2, 0x334CB2, 0x664C33, 0x667F33, 0x993333, 0x191919, 0xFAEE4D, 0x5CDBD5,
+        0x4A80FF, 0x00D93A, 0x815631, 0x700200, 0xD1B1A1, 0x9F5224, 0x95576C, 0x706C8A,
+        0xBA8524, 0x677535, 0xA04D4E, 0x392923, 0x876B62, 0x575C5C, 0x7A4958, 0x4C3E5C,
+        0x4C3223, 0x4C522A, 0x8E3C2E, 0x251610, 0xBD3031, 0x943F61, 0x5C191D, 0x167E86,
+        0x3A8E8C, 0x562C3E, 0x14B485, 0x646464, 0xD8AF93, 0x7FA796
+    };
+
+    /** Picture maps: the pure palette conversion, the owner mark, text limits, argument checks and the 0.9.0 default. */
+    static void mapImageChecks() {
+        MapPalette palette = new MapPalette(MAP_BASE);
+        int[] shades = {180, 220, 255, 135};
+        for (int id = 1; id < MAP_BASE.length; id++) {
+            for (int shade = 0; shade < 4; shade++) {
+                int rgb = MapPalette.scale(MAP_BASE[id], shades[shade]);
+                byte b = palette.nearest(0xFF000000 | rgb, new java.util.HashMap<>());
+                check(palette.rgbOf(b) == rgb, "an exact map colour maps to itself: id " + id + " shade " + shade);
+            }
+        }
+        check(palette.nearest(0xFFFFFFFF, new java.util.HashMap<>()) == (byte) (8 * 4 + 2), "white is snow at full shade");
+        check(palette.nearest(0xFF7FB238, new java.util.HashMap<>()) == (byte) (1 * 4 + 2), "the grass colour is grass at full shade");
+        check(palette.nearest(0x7FFFFFFF, new java.util.HashMap<>()) == 0, "alpha 127 is transparent");
+        check(palette.nearest(0x80FFFFFF, new java.util.HashMap<>()) == (byte) (8 * 4 + 2), "alpha 128 is opaque");
+        check(palette.nearest(0x00112233, new java.util.HashMap<>()) == 0, "alpha 0 is transparent whatever the colour");
+        check(MapPalette.scale(0xFFFFFF, 135) == 0x878787, "shade scaling uses integer division by 255");
+        int[] image = new int[MapPalette.PIXELS];
+        for (int i = 0; i < image.length; i++) {
+            image[i] = i % 5 == 0 ? 0 : 0xFF000000 | (int) (i * 2654435761L);
+        }
+        byte[] converted = palette.convert(image);
+        check(converted.length == MapPalette.PIXELS, "a converted image has 16384 bytes");
+        check(converted[0] == 0 && converted[5] == 0, "transparent pixels stay byte 0");
+        int[] again = new int[MapPalette.PIXELS];
+        for (int i = 0; i < again.length; i++) {
+            again[i] = converted[i] == 0 ? 0 : 0xFF000000 | palette.rgbOf(converted[i]);
+        }
+        check(java.util.Arrays.equals(converted, palette.convert(again)), "converting an already converted image changes nothing");
+        for (int[] bad : new int[][] {null, new int[0], new int[MapPalette.PIXELS - 1], new int[MapPalette.PIXELS + 1]}) {
+            boolean threw = false;
+            try {
+                palette.convert(bad);
+            } catch (IllegalArgumentException e) {
+                threw = true;
+            }
+            check(threw, "a wrong-sized image is refused");
+        }
+        for (int[] bad : new int[][] {null, new int[1]}) {
+            try {
+                new MapPalette(bad);
+                check(false, "a bad colour table is refused");
+            } catch (IllegalArgumentException e) {
+                check(true, "a bad colour table is refused");
+            }
+        }
+        // owner mark
+        int[] a = MapRules.center("emblems");
+        int[] b = MapRules.center("worldmap");
+        check(MapRules.isFar(a[0], a[1]) && MapRules.isFar(b[0], b[1]), "a mark is outside the world border");
+        check(MapRules.isMarked("emblems", a[0], a[1]) && !MapRules.isMarked("emblems", b[0], b[1]), "a mark names its mod");
+        check(a[0] != b[0] || a[1] != b[1], "two mods get different marks");
+        check(!MapRules.isFar(0, 0) && !MapRules.isFar(29_999_872, -29_999_872) && !MapRules.isFar(128 * 1000, 0),
+                "the centre of an ordinary map is never a mark");
+        check(!MapRules.isMarked("emblems", 0, 0), "a map at the origin is nobody's picture map");
+        long big = (long) MapRules.FAR * 2 * MapRules.BLOCKS_PER_STEP;
+        check(big < Integer.MAX_VALUE, "the largest mark fits an int");
+        // text limits
+        MapRules.checkText(null, null);
+        MapRules.checkText("Arms of Anna", java.util.List.of("one", "two"));
+        for (java.util.function.Supplier<Object> bad : java.util.List.<java.util.function.Supplier<Object>>of(
+                () -> { MapRules.checkText("x".repeat(dev.danielstephenson.arbor.api.MapImage.MAX_NAME + 1), null); return 0; },
+                () -> { MapRules.checkText("tab\there", null); return 0; },
+                () -> { MapRules.checkText(null, java.util.List.of("ok", "line\nbreak")); return 0; },
+                () -> { MapRules.checkText(null, java.util.Collections.nCopies(dev.danielstephenson.arbor.api.MapImage.MAX_LORE_LINES + 1, "x")); return 0; },
+                () -> { MapRules.checkText(null, java.util.Arrays.asList("a", null)); return 0; },
+                () -> { MapRules.checkText(null, java.util.List.of("y".repeat(dev.danielstephenson.arbor.api.MapImage.MAX_LORE + 1))); return 0; })) {
+            boolean threw = false;
+            try {
+                bad.get();
+            } catch (IllegalArgumentException e) {
+                threw = true;
+            }
+            check(threw, "bad map text is refused");
+        }
+        // argument and state checks (no server)
+        GameMapImages none = new GameMapImages(() -> null);
+        var mine = none.forMod("m");
+        try {
+            mine.create(new int[3]);
+            check(false, "a wrong-sized image is refused");
+        } catch (IllegalArgumentException e) {
+            check(true, "a wrong-sized image is refused before the server is asked");
+        }
+        try {
+            mine.create(new int[MapPalette.PIXELS]);
+            check(false, "creating before the server started throws");
+        } catch (IllegalStateException e) {
+            check(none.madeThisRun("m") == 0, "a refused picture map is not counted");
+        }
+        try {
+            mine.get(1);
+            check(false, "get before the server started throws");
+        } catch (IllegalStateException e) {
+            check(e.getMessage().contains("not started"), "get before the server started says so");
+        }
+        dev.danielstephenson.arbor.api.Server bare = (dev.danielstephenson.arbor.api.Server) java.lang.reflect.Proxy.newProxyInstance(
+                ReachChecks.class.getClassLoader(), new Class<?>[] {dev.danielstephenson.arbor.api.Server.class},
+                (proxy, method, args) -> method.isDefault()
+                        ? java.lang.invoke.MethodHandles.privateLookupIn(dev.danielstephenson.arbor.api.Server.class,
+                                java.lang.invoke.MethodHandles.lookup()).unreflectSpecial(method, dev.danielstephenson.arbor.api.Server.class)
+                                .bindTo(proxy).invokeWithArguments(args == null ? new Object[0] : args)
+                        : null);
+        try {
+            bare.mapImages();
+            check(false, "the default mapImages() throws");
+        } catch (UnsupportedOperationException e) {
+            check(e.getMessage().contains("needs Arbor 0.9.0 or later"), "the default mapImages() names the version: " + e.getMessage());
+        }
+    }
+
     static void run() {
         hologramChecks();
         effectChecks();
         modelChecks();
+        mapImageChecks();
         EventBus bus = new EventBus(new CommandRegistry());
         Events events = bus.events("reach-smoke");
         List<String> seen = new ArrayList<>();
