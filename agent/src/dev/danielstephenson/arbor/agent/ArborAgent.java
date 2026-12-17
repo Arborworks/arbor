@@ -82,10 +82,16 @@ public final class ArborAgent {
         return ClassLoader.getSystemResource(CLIENT_MAIN) != null ? Side.CLIENT : Side.SERVER;
     }
 
-    /** {@code /arbor} lists the loaded mods; {@code /arbor reload <mod>} (operators, level 3) re-reads a mod's config file. */
-    static void registerBuiltins(CommandRegistry commands, List<String> mods, java.util.function.Function<String, String> reload) {
-        dev.danielstephenson.arbor.api.CommandBuilder arbor = commands.forMod("arbor").command("arbor");
-        arbor.literal("reload", sub -> {
+    /**
+     * {@code /arbor} lists the mods; {@code /arbor reload <mod>} (level 3) re-reads a mod's config file;
+     * {@code /arbor report} (level 2) saves a support report. With {@code admin}: {@code /arbor settings} lists the shared
+     * config values, {@code settings resend} pushes them to joined Arbor clients, {@code settings reload} re-reads the
+     * config files first (operators, level 3; the console always may).
+     */
+    static void registerBuiltins(CommandRegistry commands, List<String> mods, java.util.function.Function<String, String> reload,
+                                 SettingsAdmin admin, ModRegistry registry, Side side) {
+        dev.danielstephenson.arbor.api.CommandBuilder builder = commands.forMod("arbor").command("arbor");
+        builder.literal("reload", sub -> {
             sub.permission(3);
             if (mods.isEmpty()) {
                 sub.argument("mod", dev.danielstephenson.arbor.api.ArgType.WORD);
@@ -94,7 +100,25 @@ public final class ArborAgent {
             }
             sub.executes(sender -> sender.reply(reload.apply(sender.args().string("mod"))));
         });
-        arbor.executes(sender ->
-                sender.reply("arbor: " + mods.size() + " mod(s) loaded: " + String.join(", ", mods))); // also registers the tree
+        if (admin != null) {
+            builder.literal("settings", c -> {
+                c.permission(3);
+                c.literal("resend", r -> r.executes(sender -> {
+                    admin.resend();
+                    sender.reply("arbor: shared settings sent to joined Arbor clients");
+                }));
+                c.literal("reload", r -> r.executes(sender -> {
+                    int changed = admin.reload();
+                    admin.resend();
+                    sender.reply("arbor: config files re-read (" + changed + " shared value(s) changed), sent to joined Arbor clients");
+                }));
+                c.executes(sender -> {
+                    List<String> lines = admin.lines();
+                    sender.reply("arbor: " + lines.size() + " shared setting(s)" + (lines.isEmpty() ? "" : ":"));
+                    lines.forEach(l -> sender.reply("  " + l));
+                });
+            });
+        }
+        builder.executes(sender -> sender.reply("arbor: " + mods.size() + " mod(s) loaded: " + String.join(", ", mods))); // also registers the tree
     }
 }

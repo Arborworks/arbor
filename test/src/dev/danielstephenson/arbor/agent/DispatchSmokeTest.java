@@ -204,7 +204,7 @@ public final class DispatchSmokeTest {
         try {
             EventBus bus = new EventBus(commands);
             mods = new ModLoader(root.resolve("mods"), Side.SERVER, bus, commands).loadAll();
-            ArborAgent.registerBuiltins(commands, mods, id -> "reloaded " + id);
+            ArborAgent.registerBuiltins(commands, mods, id -> "reloaded " + id, null, bus.modRegistry(), Side.SERVER);
             ArborBridge.install(bus);
             Object server = new Object();
             ArborBridge.fireIfTrue(false, HookPoint.SERVER_STARTED, server); // must not fire
