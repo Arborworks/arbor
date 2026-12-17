@@ -28,6 +28,8 @@
 #   - nothing is ever deleted: -Uninstall removes only the installation entry and the shortcuts that
 #     <Arbor>\install-record.json says Arbor wrote, and keeps every file you or a mod changed;
 #   - -RestoreBackup puts back the launcher installation list from the newest backup (the current one is copied aside first).
+# -FreshMachineTest plays a stranger's first run in a throwaway sandbox (never your real launcher or folders) and prints
+# PASS/FAIL lines; exit code 5 if anything failed. -SandboxDir picks the sandbox folder.
 # Testing options: -ProfilesPath, -InstallTo, -ShortcutDirs, -NoLaunch, -Quiet (no dialogs), -NoSplash,
 # -AssumeLauncherClosed (only with a copied -ProfilesPath: skips the running-launcher check).
 param(
@@ -40,7 +42,9 @@ param(
     [switch]$Quiet,
     [switch]$NoSplash,
     [switch]$AssumeLauncherClosed,
-    [switch]$RestoreBackup
+    [switch]$RestoreBackup,
+    [switch]$FreshMachineTest,
+    [string]$SandboxDir
 )
 $ErrorActionPreference = 'Stop'
 $ProfileKey = 'arbor'
@@ -73,8 +77,8 @@ function Get-Sha256([string]$path) {
 # One backup set per app run that changes something: <app>\backups\<yyyyMMdd-HHmmss-fff>\. Created on first use,
 # then the oldest sets beyond the newest $KeepBackupSets are removed (only backups are ever rotated away).
 function Get-BackupSet([string]$appDir) {
-    if ($script:BackupSet -and (Test-Path -LiteralPath $script:BackupSet)) { return $script:BackupSet }
     $root = Join-Path $appDir 'backups'
+    if ($script:BackupSet -and $script:BackupSet.StartsWith($root) -and (Test-Path -LiteralPath $script:BackupSet)) { return $script:BackupSet }
     New-Item -ItemType Directory -Force -Path $root | Out-Null
     $set = Join-Path $root (Get-Date -Format 'yyyyMMdd-HHmmss-fff')
     New-Item -ItemType Directory -Force -Path $set | Out-Null
@@ -290,12 +294,12 @@ function New-Shortcut([string]$dir, [string]$appDir) {
 }
 
 # Sets $script:LaunchExit to 3 when the launcher is open and the user keeps it open (nothing was changed).
-function Invoke-Launch([string]$appDir) {
+function Invoke-Launch([string]$appDir, [string]$profilesPath = $ProfilesPath, [bool]$launch = (-not $NoLaunch)) {
     $script:LaunchExit = 0
     if (-not (Test-Path -LiteralPath (Join-Path $appDir 'arbor-agent.jar'))) { throw "arbor-agent.jar is missing in $appDir" }
     if (-not (Test-Path -LiteralPath (Join-Path $appDir 'arbor-bridge.jar'))) { throw "arbor-bridge.jar is missing in $appDir" }
     New-Item -ItemType Directory -Force -Path (Join-Path $appDir 'client-game\mods') | Out-Null
-    $data = Read-Profiles $ProfilesPath
+    $data = Read-Profiles $profilesPath
     $running = Test-LauncherRunning
     if ($running) {
         if (-not (Test-ProfileCurrent $data $appDir)) {
@@ -311,15 +315,15 @@ function Invoke-Launch([string]$appDir) {
                 return
             }
             $running = $false
-            $data = Read-Profiles $ProfilesPath # the launcher saved its list on the way out
+            $data = Read-Profiles $profilesPath # the launcher saved its list on the way out
         }
     }
     if (-not $running) {
         Set-ArborProfile $data $appDir
-        Write-Profiles $ProfilesPath $data $appDir
+        Write-Profiles $profilesPath $data $appDir
         $script:ProfileWritten = $true
     }
-    if (-not $NoLaunch) { Start-Launcher }
+    if ($launch) { Start-Launcher }
 }
 
 # --- The Arbor window ----------------------------------------------------------------------------------
@@ -501,53 +505,148 @@ function Show-Splash([string]$appDir) {
     return $true
 }
 
-try {
-    if ($Install) {
-        $src = $PSScriptRoot
-        New-Item -ItemType Directory -Force -Path $InstallTo | Out-Null
-        $appFiles = @('arbor-agent.jar', 'arbor-bridge.jar', 'arbor-app.ps1', 'arbor.ico', 'arbor.png', 'arbor_splash_banner.png', 'arbor_splash_bg.png', 'ART-LICENSE.txt', 'VERSION.txt', 'README-INSTALL.md', 'LICENSE')
-        $replaced = @()   # files that existed before and were overwritten: @{ To; Saved }
-        $written = @()
-        try {
-            foreach ($f in $appFiles) {
-                $from = Join-Path $src $f
-                if (Test-Path -LiteralPath $from) {
-                    $to = Join-Path (Convert-Path -LiteralPath $InstallTo) $f
-                    if ((Convert-Path -LiteralPath $from) -ne $to) {
-                        if ((Test-Path -LiteralPath $to) -and ((Get-Sha256 $to) -ne (Get-Sha256 $from))) {
-                            $replaced += @{ To = $to; Saved = (Backup-File $InstallTo $to (Join-Path 'app' $f)) }
-                        }
-                        Copy-Item -LiteralPath $from -Destination $InstallTo -Force
+# Copies Arbor into $installTo (backing up whatever it replaces), adds the shortcuts, sets up the launcher installation.
+function Install-Arbor([string]$src, [string]$installTo, [string[]]$shortcutDirs, [string]$profilesPath, [bool]$launch) {
+    New-Item -ItemType Directory -Force -Path $installTo | Out-Null
+    $script:ProfileWritten = $false
+    $appFiles = @('arbor-agent.jar', 'arbor-bridge.jar', 'arbor-app.ps1', 'arbor.ico', 'arbor.png', 'arbor_splash_banner.png', 'arbor_splash_bg.png', 'ART-LICENSE.txt', 'VERSION.txt', 'README-INSTALL.md', 'LICENSE')
+    $replaced = @()   # files that existed before and were overwritten: @{ To; Saved }
+    $written = @()
+    try {
+        foreach ($f in $appFiles) {
+            $from = Join-Path $src $f
+            if (Test-Path -LiteralPath $from) {
+                $to = Join-Path (Convert-Path -LiteralPath $installTo) $f
+                if ((Convert-Path -LiteralPath $from) -ne $to) {
+                    if ((Test-Path -LiteralPath $to) -and ((Get-Sha256 $to) -ne (Get-Sha256 $from))) {
+                        $replaced += @{ To = $to; Saved = (Backup-File $installTo $to (Join-Path 'app' $f)) }
                     }
-                    $written += $f
-                } elseif ($f -like 'arbor-*.jar' -or $f -eq 'arbor-app.ps1') { throw "$f is missing in $src" }
-            }
-            [void](Backup-ClientMods $InstallTo)
-            $links = @()
-            foreach ($d in $ShortcutDirs) { if ($d) { New-Shortcut $d $InstallTo; $links += (Join-Path $d 'Arbor.lnk') } }
-            Write-Host "Arbor installed in $InstallTo. Client mods go in $(Join-Path $InstallTo 'client-game\mods')."
-            Invoke-Launch $InstallTo
-            Write-InstallRecord $InstallTo $written $links $script:ProfileWritten
-        } catch {
-            $why = $_.Exception.Message
-            foreach ($r in $replaced) { if ($r.Saved) { Copy-Item -LiteralPath $r.Saved -Destination $r.To -Force } }
-            throw "$why (Files Arbor had replaced were put back from $($script:BackupSet).)"
+                    Copy-Item -LiteralPath $from -Destination $installTo -Force
+                }
+                $written += $f
+            } elseif ($f -like 'arbor-*.jar' -or $f -eq 'arbor-app.ps1') { throw "$f is missing in $src" }
         }
+        [void](Backup-ClientMods $installTo)
+        $links = @()
+        foreach ($d in $shortcutDirs) { if ($d) { New-Shortcut $d $installTo; $links += (Join-Path $d 'Arbor.lnk') } }
+        Write-Host "Arbor installed in $installTo. Client mods go in $(Join-Path $installTo 'client-game\mods')."
+        Invoke-Launch $installTo $profilesPath $launch
+        Write-InstallRecord $installTo $written $links $script:ProfileWritten
+    } catch {
+        $why = $_.Exception.Message
+        foreach ($r in $replaced) { if ($r.Saved) { Copy-Item -LiteralPath $r.Saved -Destination $r.To -Force } }
+        throw "$why (Files Arbor had replaced were put back from $($script:BackupSet).)"
+    }
+}
+
+# Removes the launcher installation and the shortcuts the install record names. Never deletes app files, mods or worlds.
+function Uninstall-Arbor([string]$installTo, [string[]]$shortcutDirs, [string]$profilesPath) {
+    if (Test-Path -LiteralPath $profilesPath) {
+        $data = Read-Profiles $profilesPath
+        if ($data.profiles -and $data.profiles.PSObject.Properties[$ProfileKey]) {
+            $data.profiles.PSObject.Properties.Remove($ProfileKey)
+            Write-Profiles $profilesPath $data $installTo
+        }
+    }
+    $rec = Read-InstallRecord $installTo
+    $links = @()
+    if ($rec -and $rec.shortcuts) { $links = @($rec.shortcuts) }
+    else { foreach ($d in $shortcutDirs) { if ($d) { $links += (Join-Path $d 'Arbor.lnk') } } }
+    # Only shortcuts: a hand-edited or damaged record can never make the uninstall delete anything else.
+    foreach ($l in $links) { if ("$l" -like '*.lnk') { Remove-Item -LiteralPath $l -ErrorAction SilentlyContinue } }
+}
+
+# --- Fresh-machine test (-FreshMachineTest) ----------------------------------------------------------------
+# Plays a stranger's first run in an empty sandbox (a temp folder: its own launcher_profiles.json, install folder
+# and shortcut folder; the real launcher, %LOCALAPPDATA%\Arbor and desktop are never touched, nothing is launched).
+# The sandbox path has spaces and brackets on purpose. States: clean (nothing installed), existing-launcher (many
+# other installations that must stay as they are), many-mods (hundreds of files in the mods folder), no-launcher
+# (the launcher was never opened: a plain message, not a stack trace). Prints PASS/FAIL lines; returns the number of FAILs.
+function Invoke-FreshMachineTest([string]$src, [string]$sandboxRoot) {
+    $fails = 0
+    $check = {
+        param([string]$name, [bool]$ok, [string]$detail = '')
+        if ($ok) { Write-Host "PASS  $name" } else { Write-Host "FAIL  $name $detail"; $script:FreshFails++ }
+    }
+    $script:FreshFails = 0
+    if (-not $sandboxRoot) { $sandboxRoot = Join-Path ([IO.Path]::GetTempPath()) ('arbor-fresh-' + [Guid]::NewGuid().ToString('N').Substring(0, 8)) }
+    New-Item -ItemType Directory -Force -Path $sandboxRoot | Out-Null
+    foreach ($state in 'clean', 'existing-launcher', 'many-mods', 'no-launcher') {
+        Write-Host "== state: $state"
+        $base = Join-Path $sandboxRoot "$state [first run]"
+        $app = Join-Path $base 'Arbor Folder'
+        $links = Join-Path $base 'shortcuts'
+        $profiles = Join-Path $base 'launcher\launcher_profiles.json'
+        New-Item -ItemType Directory -Force -Path (Split-Path -Parent $profiles), $links | Out-Null
+        $others = [ordered]@{}
+        if ($state -ne 'no-launcher') {
+            $count = if ($state -eq 'existing-launcher') { 40 } else { 1 }
+            for ($i = 0; $i -lt $count; $i++) { $others["other$i"] = [pscustomobject]@{ name = "Other $i"; type = 'custom'; lastVersionId = "1.$i"; javaArgs = '-Xmx1G' } }
+            $doc = [pscustomobject]@{ profiles = [pscustomobject]$others; settings = [pscustomobject]@{ crashAssistance = $true }; version = 3 }
+            [IO.File]::WriteAllText($profiles, ($doc | ConvertTo-Json -Depth 16), $Utf8)
+        }
+        if ($state -eq 'many-mods') {
+            $mods = Join-Path $app 'client-game\mods'
+            New-Item -ItemType Directory -Force -Path $mods | Out-Null
+            1..300 | ForEach-Object { [IO.File]::WriteAllText((Join-Path $mods "data-$_.txt"), "x$_") }
+            1..40 | ForEach-Object { [IO.File]::WriteAllBytes((Join-Path $mods "mod$_.jar"), [byte[]](1, 2, 3, $_)) }
+        }
+        $beforeOthers = if (Test-Path -LiteralPath $profiles) { ([IO.File]::ReadAllText($profiles, $Utf8) | ConvertFrom-Json).profiles | ConvertTo-Json -Depth 16 } else { $null }
+        $failure = $null
+        try { Install-Arbor $src $app @($links) $profiles $false } catch { $failure = $_.Exception.Message }
+        if ($state -eq 'no-launcher') {
+            & $check 'install says to open the launcher first (plain words)' ([bool]($failure -match 'Open the Minecraft Launcher once')) $failure
+            & $check 'nothing but Arbor files created for a launcher that does not exist' (-not (Test-Path -LiteralPath $profiles))
+            continue
+        }
+        & $check 'install finished without an error' (-not $failure) $failure
+        if ($failure) { continue }
+        $rec = Read-InstallRecord $app
+        & $check 'install record exists and lists the agent and bridge' ([bool]($rec -and @($rec.files | Where-Object { $_.path -in 'arbor-agent.jar', 'arbor-bridge.jar' }).Count -eq 2))
+        $bad = @($rec.files | Where-Object { (Get-Sha256 (Join-Path $app $_.path)) -ne $_.sha256 })
+        & $check 'every recorded file matches its sha256' ($bad.Count -eq 0) ($bad.path -join ', ')
+        $data = Read-Profiles $profiles
+        $p = $data.profiles.$ProfileKey
+        & $check 'launcher has the Arbor installation for 26.3' ([bool]($p -and $p.lastVersionId -eq $GameVersion))
+        & $check 'its game folder is inside the Arbor folder' ([bool]($p -and $p.gameDir -eq (Join-Path $app 'client-game')))
+        & $check 'its JVM arguments carry the agent, quoted because the path has spaces' ([bool]($p -and "$($p.javaArgs)".Contains('"-javaagent:') -and "$($p.javaArgs)".Contains('arbor-agent.jar')))
+        $agentOk = $false
+        if ($p -and "$($p.javaArgs)" -match '-javaagent:(.+?)arbor-agent\.jar=') { $agentOk = Test-Path -LiteralPath ($Matches[1] + 'arbor-agent.jar') }
+        & $check 'the agent path in the arguments exists' $agentOk
+        $now = $data.profiles | ConvertTo-Json -Depth 16
+        $afterOthers = (($data.profiles.PSObject.Properties | Where-Object { $_.Name -ne $ProfileKey } | ForEach-Object { $_ }) | Measure-Object).Count
+        & $check 'the launcher kept its other installations' ($afterOthers -eq $others.Count) "$afterOthers of $($others.Count)"
+        $t0 = Get-Date
+        $listed = @(Get-ClientMods $app)
+        & $check 'the mod list reads fast and has one line per jar' (($listed.Count -eq $(if ($state -eq 'many-mods') { 40 } else { 0 })) -and (((Get-Date) - $t0).TotalSeconds -lt 20)) "$($listed.Count) lines"
+        $shortcut = Join-Path $links 'Arbor.lnk'
+        & $check 'the shortcut exists' (Test-Path -LiteralPath $shortcut)
+        $again = $null
+        try { Install-Arbor $src $app @($links) $profiles $false } catch { $again = $_.Exception.Message }
+        & $check 'a second install changes nothing it should not (no error, still one Arbor installation)' (-not $again -and @((Read-Profiles $profiles).profiles.PSObject.Properties | Where-Object { $_.Name -eq $ProfileKey }).Count -eq 1) $again
+        if ($state -eq 'many-mods') {
+            & $check 'client mods were backed up (copy only, originals still there)' ((Test-Path -LiteralPath (Join-Path $app 'client-game\mods\mod1.jar')) -and @(Get-ChildItem -LiteralPath $app -Recurse -Filter 'mod1.jar' -File).Count -ge 2)
+        }
+        Uninstall-Arbor $app @($links) $profiles
+        $after = (Read-Profiles $profiles).profiles
+        & $check 'uninstall removed only the Arbor installation' (-not $after.PSObject.Properties[$ProfileKey] -and @($after.PSObject.Properties).Count -eq $others.Count)
+        & $check 'uninstall removed the shortcut' (-not (Test-Path -LiteralPath $shortcut))
+        & $check 'uninstall kept the Arbor folder and the mods' ((Test-Path -LiteralPath (Join-Path $app 'arbor-agent.jar')) -and (($state -ne 'many-mods') -or (Test-Path -LiteralPath (Join-Path $app 'client-game\mods\mod40.jar'))))
+    }
+    Write-Host "Sandbox: $sandboxRoot"
+    if ($script:FreshFails -eq 0) { Write-Host 'FRESH MACHINE TEST: all checks passed' } else { Write-Host "FRESH MACHINE TEST: $($script:FreshFails) check(s) FAILED" }
+    return $script:FreshFails
+}
+
+try {
+    if ($FreshMachineTest) {
+        $n = Invoke-FreshMachineTest $PSScriptRoot $SandboxDir
+        if ($n -ne 0) { exit 5 }
+    } elseif ($Install) {
+        Install-Arbor $PSScriptRoot $InstallTo $ShortcutDirs $ProfilesPath (-not $NoLaunch)
     } elseif ($Uninstall) {
         if (Test-LauncherRunning) { Say 'Close the Minecraft Launcher first, then run the uninstall again.' 'Warning'; exit 3 }
-        if (Test-Path -LiteralPath $ProfilesPath) {
-            $data = Read-Profiles $ProfilesPath
-            if ($data.profiles -and $data.profiles.PSObject.Properties[$ProfileKey]) {
-                $data.profiles.PSObject.Properties.Remove($ProfileKey)
-                Write-Profiles $ProfilesPath $data $InstallTo
-            }
-        }
-        $rec = Read-InstallRecord $InstallTo
-        $links = @()
-        if ($rec -and $rec.shortcuts) { $links = @($rec.shortcuts) }
-        else { foreach ($d in $ShortcutDirs) { if ($d) { $links += (Join-Path $d 'Arbor.lnk') } } }
-        # Only shortcuts: a hand-edited or damaged record can never make the uninstall delete anything else.
-        foreach ($l in $links) { if ("$l" -like '*.lnk') { Remove-Item -LiteralPath $l -ErrorAction SilentlyContinue } }
+        Uninstall-Arbor $InstallTo $ShortcutDirs $ProfilesPath
         Say "Arbor's launcher installation and shortcuts are removed. Your Arbor folder ($InstallTo, with its worlds and mod data) is kept; delete it yourself if you no longer want it."
     } elseif ($RestoreBackup) {
         if (Test-LauncherRunning) { Say 'Close the Minecraft Launcher first, then run the restore again.' 'Warning'; exit 3 }

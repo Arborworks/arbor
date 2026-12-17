@@ -126,6 +126,11 @@
   `/arbor reload <mod>` (#35, permission level 3; `onConfigChanged` also fires). Default methods throw "needs Arbor 0.8.0
   or later" on an older Arbor.
 
+- **A fresh-machine test for the desktop app.** `arbor-app.ps1 -FreshMachineTest` plays a stranger's first run in a
+  throwaway sandbox (paths with spaces and brackets; states: clean, 40 other launcher installations, 300+ files in the
+  mods folder, a launcher that was never opened), prints PASS/FAIL lines, and exits 5 on any failure. The real launcher,
+  folders and desktop are never touched and nothing is launched. `Install-Arbor` and `Uninstall-Arbor` were split out of
+  the main block to make this possible (no behaviour change). Tests: `dist/test_arbor_app.py`.
 - **The Arbor desktop app backs up before it changes anything, and can undo.** Every change to the launcher's installation
   list, to an Arbor file the install replaces, or (copy only) to the client mods goes first into
   `%LOCALAPPDATA%\Arbor\backups\<timestamp>\` (newest 5 sets kept). A write that fails or does not read back is rolled
