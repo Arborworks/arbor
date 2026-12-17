@@ -200,6 +200,18 @@ final class PropertiesConfig implements ModConfig {
         return true;
     }
 
+    /** The shared keys with their current values; the server's settings reload compares this before and after {@link #reload}. */
+    Map<String, String> sharedValues() {
+        Map<String, String> out = new TreeMap<>();
+        Map<String, String> all = entries();
+        declared.forEach((k, d) -> {
+            if (d.scope == dev.danielstephenson.arbor.api.ConfigScope.SHARED && all.get(k) != null) {
+                out.put(k, all.get(k));
+            }
+        });
+        return out;
+    }
+
     /** The keys the Mods screen shows: those in the file and those the mod asked for, with the current values. */
     Map<String, String> entries() {
         Map<String, String> all = new TreeMap<>(defaults);

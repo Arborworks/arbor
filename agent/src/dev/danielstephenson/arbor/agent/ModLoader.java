@@ -70,6 +70,34 @@ final class ModLoader {
         bus.modRegistry().serverSettingNotes(this::serverSettingNotes);
     }
 
+    /** {@code /arbor settings}: list, re-read and resend the shared config values. */
+    SettingsAdmin settingsAdmin() {
+        return new SettingsAdmin() {
+            @Override public List<String> lines() {
+                List<String> out = new java.util.ArrayList<>();
+                new java.util.TreeMap<>(configs).forEach((id, c) -> c.sharedEntries(id).forEach(e ->
+                        out.add(e.mod() + "." + e.key() + " = " + e.value() + (e.needsRestart() ? " (needs restart)" : ""))));
+                return out;
+            }
+
+            @Override public int reload() {
+                int changed = 0;
+                for (PropertiesConfig c : configs.values()) {
+                    java.util.Map<String, String> before = c.sharedValues();
+                    c.reload();
+                    changed += before.equals(c.sharedValues()) ? 0 : 1;
+                }
+                log("settings: re-read " + configs.size() + " config file(s), " + changed + " mod(s) with a changed shared value");
+                return changed;
+            }
+
+            @Override public void resend() {
+                log("settings: sending the shared settings to joined Arbor clients");
+                bus.networking().sharedSettingsChanged();
+            }
+        };
+    }
+
     /** Server side: every loaded mod's shared values, in the wire form (empty when no mod declared one). */
     private byte[] sharedSettingsWire() {
         java.util.List<SharedSettings.Entry> all = new java.util.ArrayList<>();

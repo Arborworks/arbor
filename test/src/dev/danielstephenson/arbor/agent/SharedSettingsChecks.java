@@ -24,6 +24,10 @@ final class SharedSettingsChecks {
         check(wire.startsWith("arbor-settings 1\n"), "header");
         check(SharedSettings.decode(wire).equals(in), "round trip");
         check(SharedSettings.decode("garbage").isEmpty(), "no header");
+        // a hostile server cannot restyle or forge lines on the Mods screens with colour codes or control characters
+        String hostile = "arbor-settings 1\nset m k S ok\nset m k2 S %C2%A7cRED\nset m k3 S a%07b\nset m%C2%A7 k4 S v\n";
+        check(SharedSettings.decode(hostile).size() == 1 && SharedSettings.decode(hostile).get(0).key().equals("k"),
+                "values with a section sign or control character are dropped: " + SharedSettings.decode(hostile));
         check(SharedSettings.decode("arbor-settings 1\nset m k S %zz\nfuture x y\nset m k S ok\n").size() == 1, "bad lines skipped");
 
         // config: client declares volume shared, name personal, port shared+restart
