@@ -709,8 +709,8 @@ public final class HelloArbor implements ArborMod {
                     refused++;
                 }
             }
-            // an ordinary map (id 0 is the first map of the world, if any) or an unknown id is never handed out
-            boolean none = maps.get(0).isEmpty() && maps.get(999_999).isEmpty() && maps.get(-1).isEmpty();
+            // a map this mod did not make (the next id, which nobody has made; in a fresh world the mod's own map is id 0) or an unknown id is never handed out
+            boolean none = maps.get(made[0].id() + 1).isEmpty() && maps.get(999_999).isEmpty() && maps.get(-1).isEmpty();
             log.info("map bad input refused " + refused + " of " + bad.length + ", foreign ids refused " + none);
         });
     }
