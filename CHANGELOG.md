@@ -126,6 +126,12 @@
   `/arbor reload <mod>` (#35, permission level 3; `onConfigChanged` also fires). Default methods throw "needs Arbor 0.8.0
   or later" on an older Arbor.
 
+- **The Arbor desktop app backs up before it changes anything, and can undo.** Every change to the launcher's installation
+  list, to an Arbor file the install replaces, or (copy only) to the client mods goes first into
+  `%LOCALAPPDATA%\Arbor\backups\<timestamp>\` (newest 5 sets kept). A write that fails or does not read back is rolled
+  back automatically. `install-record.json` lists the files (with sha256) and shortcuts the app wrote, and `-Uninstall`
+  removes only those. New `-RestoreBackup` puts the newest backed-up installation list back. Nothing but old backup sets is
+  ever deleted. Tests: `dist/test_arbor_app.py`.
 - **The Arbor desktop app gets a window and a tree icon.** Clicking Arbor on Windows opens an Arbor window (banner, Arbor
   and Minecraft versions, the client mods in `client-game\mods`, Play / Open mods folder / Close; Enter plays, Esc closes)
   before the Minecraft Launcher opens. `-NoSplash` keeps the old straight-to-launcher behaviour; a window that cannot be
