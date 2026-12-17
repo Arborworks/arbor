@@ -140,7 +140,7 @@ if [ "${ARBOR_SKIP_CLIENT:-}" != 1 ] && ls "$DL"/client/libs/*natives-linux*.jar
   mkdir -p build/modsync-check
   cp build/jars/hello-arbor-client.jar build/modsync-check/hello-arbor-client.jar
   python3 -I -c 'import zipfile; z = zipfile.ZipFile("build/modsync-check/hello-arbor-client.jar", "a"); z.writestr("rebuilt.txt", "same version, other file"); z.close()'
-  ARBOR_MODSYNC_POLICY=require ARBOR_SERVER_CLIENT_MODS="build/jars/hello-arbor-client.jar build/client-test-mods/config-demo.jar" \
+  ARBOR_MODSYNC_HTTP_PORT="${ARBOR_MODSYNC_HTTP_PORT:-25595}" ARBOR_MODSYNC_POLICY=require ARBOR_SERVER_CLIENT_MODS="build/jars/hello-arbor-client.jar build/client-test-mods/config-demo.jar" \
     ARBOR_CLIENT_MODS="build/modsync-check/hello-arbor-client.jar build/test-mods/svc-provider.jar" \
     MODSYNC_EXPECT='missing config-demo; different hello-arbor-client; extra svc-provider' \
     ARBOR_CLIENT_STEPS=scripts/client-steps-modsync.sh scripts/run-test-client.sh

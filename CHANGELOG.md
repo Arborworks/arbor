@@ -190,6 +190,10 @@
   `allow`, `warn` (default) or `require` (a client missing or differing from the set is removed after a grace period
   with a readable message). `/arbor fingerprint` prints the code. Format and test vectors: docs/mod-set-sync.md.
   Proof: `ModSetTest` (`./gradlew :test:modSetTest`) and `scripts/client-steps-modsync.sh` on a real client.
+- **Mod-set sync, part 2: the server's download endpoint.** `http-port` in `config/arbor-modsync.properties` starts a
+  small HTTP server (JDK `HttpServer`) that serves `GET /modset.txt` and `GET /mods/<sha256>.jar` for exactly the jars in
+  `client-mods/` (a request can only name a hash in the current set; 60 requests a minute per address), and the `arbor/modset`
+  message carries it (`http :<port>`, or `http-public`). `url.<id>=<https url>` adds a per-mod mirror. Spec: docs/mod-set-sync.md section 5.
 
 - **Live images and key polling; a Strata game inside Minecraft.** `Client.liveImage` (a texture a mod refills from any
   thread, uploaded on the render thread; 512 px a side, 8 open, 30 updates a second), `UiCanvas.liveImage` and

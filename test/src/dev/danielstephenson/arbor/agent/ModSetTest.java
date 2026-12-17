@@ -22,6 +22,7 @@ public final class ModSetTest {
         diffs();
         malformed();
         folders();
+        http();
         System.out.println("ModSetTest: PASS (" + checks + " checks)");
     }
 
@@ -138,6 +139,60 @@ public final class ModSetTest {
                 yes(false, "accepted: " + s.replace("\n", "|"));
             } catch (IllegalArgumentException ok) {
                 checks++;
+            }
+        }
+    }
+
+    private static int get(java.net.http.HttpClient c, String url, byte[][] body) throws Exception {
+        java.net.http.HttpResponse<byte[]> r = c.send(java.net.http.HttpRequest.newBuilder(java.net.URI.create(url)).build(),
+                java.net.http.HttpResponse.BodyHandlers.ofByteArray());
+        body[0] = r.body();
+        return r.statusCode();
+    }
+
+    /** The download endpoint: the message, a jar by hash, nothing else, and the rate limit. */
+    private static void http() throws Exception {
+        Path root = Files.createTempDirectory("modset-http");
+        try {
+            Path dir = Files.createDirectories(root.resolve("client-mods"));
+            Path alpha = jar(dir, "alpha.jar", "id=alpha\nversion=1.0.0\n", "a");
+            Files.writeString(root.resolve("secret.txt"), "not served");
+            jar(root, "outside.jar", "id=outside\nversion=1\n", "o");
+            List<Entry> set = ModSet.scan(dir, s -> { });
+            long[] now = {1_000_000L};
+            ModSyncHttp h = new ModSyncHttp("127.0.0.1", 0, dir, () -> ModSet.scan(dir, s -> { }),
+                    () -> ModSet.encodeServer(set, "warn", ":" + 1), () -> now[0]);
+            h.start();
+            try {
+                java.net.http.HttpClient c = java.net.http.HttpClient.newHttpClient();
+                String base = "http://127.0.0.1:" + h.port();
+                byte[][] body = new byte[1][];
+                eq(200, get(c, base + "/modset.txt", body), "modset.txt");
+                eq(ModSet.fingerprint(set), ModSet.parse(new String(body[0], StandardCharsets.UTF_8)).fingerprint(), "served message");
+                eq(200, get(c, base + "/mods/" + set.get(0).sha256() + ".jar", body), "jar by hash");
+                eq(Files.readAllBytes(alpha).length, body[0].length, "jar bytes");
+                eq(set.get(0).sha256(), ModSet.sha256(body[0]), "jar hash matches what was asked for");
+                eq(404, get(c, base + "/mods/" + sha("nope") + ".jar", body), "unknown hash");
+                eq(404, get(c, base + "/mods/../secret.txt", body), "path traversal");
+                eq(404, get(c, base + "/secret.txt", body), "other file");
+                eq(404, get(c, base + "/mods/alpha.jar", body), "by name");
+                eq(404, get(c, base + "/", body), "no listing");
+                eq(1L, h.jarsServed(), "one jar served");
+                int limited = 0;
+                for (int i = 0; i < ModSyncHttp.RATE_PER_MINUTE + 5; i++) {
+                    if (get(c, base + "/modset.txt", body) == 429) {
+                        limited++;
+                    }
+                }
+                yes(limited > 0, "rate limit answers 429 (" + limited + ")");
+                now[0] += 61_000;
+                eq(200, get(c, base + "/modset.txt", body), "a new minute starts a new window");
+            } finally {
+                h.stop();
+            }
+        } finally {
+            try (var walk = Files.walk(root)) {
+                walk.sorted(java.util.Comparator.reverseOrder()).forEach(p -> p.toFile().delete());
             }
         }
     }
