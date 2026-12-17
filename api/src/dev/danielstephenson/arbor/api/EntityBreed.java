@@ -7,6 +7,6 @@ package dev.danielstephenson.arbor.api;
  * @param parent the animal that did the breeding
  * @param partner the other parent
  * @param child the baby (not yet in the world, so {@code alive()} may be false until it is added)
- * @since 0.8.0
+ * @since 0.9.0
  */
 public record EntityBreed(EntityHandle parent, EntityHandle partner, EntityHandle child) {}

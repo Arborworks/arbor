@@ -2,6 +2,64 @@
 
 ## Unreleased
 
+- **Shared and personal config settings.** `ModConfig.declare(key, ConfigScope.SHARED[, needsRestart])`: while joined to an
+  Arbor server that runs the same mod, the server's value for a shared key is what the mod reads (in memory only, never
+  written to the player's file) and `onConfigChanged` fires on join and on leave; needs-restart keys are only listed.
+  The generated config screen shows a "set by server" badge, the Mods screen lists the server's settings. New channel
+  `arbor/settings`. Default methods throw "needs Arbor 0.9.0 or later". Proof: `scripts/run-test-shared-settings.sh`.
+  `/arbor settings` (list), `/arbor settings resend` and `/arbor settings reload` (re-read the config files, push live).
+  See docs/config-scopes.md.
+- **Support report with a redactor.** `/arbor report` (operators and the server console) and a **Save a report** button on
+  the Mods screen write `arbor-reports/arbor-report-<time>.zip` in the game folder: the game log (last 2 MB), the newest 3
+  crash reports, the mod list with versions, jar hashes and a short mod-set code, the mods' config files, and a
+  `manifest.txt` saying what is inside and what was left out. Every text passes a redactor that removes the operating
+  system user name (paths and on its own), player names (`<player-1>`), IP addresses (`<lan-ip>`, `<ip>`, `<ipv6>`;
+  loopback and version numbers stay), tokens and passwords, e-mail addresses and UUIDs, and collapses repeated log lines.
+  Files are named one by one from an allow-list; worlds, saves, backups and `arbor-data` are never read. Tests:
+  `RedactorChecks` (fixtures) plus real server and client runs.
+- **Tree theme for the main menu.** On the 26.3 client the title screen gets a built-in forest look: a tree
+  panorama, an "ARBOR" wordmark in place of "Java Edition" (the Minecraft logo is untouched), tree splash texts,
+  wood and leaf buttons, falling leaves and an "Arbor <version> · N mods" line. It is a built-in resource pack the
+  agent adds to the client's pack repository (hook `pack_repository_built`, no `options.txt` change) plus two
+  title-screen draw hooks. On by default; the Mods screen has a "Tree theme: On/Off" button (applies at once,
+  `theme=false` in `config/arbor.properties`) that restores the vanilla look completely. See docs/theme.md.
+  `scripts/run-test-client.sh` gets `ARBOR_TITLE_ONLY=1` (no server, title-screen screenshot) and `ARBOR_THEME=off`.
+- **More client events, world drawing and mouse polling.** `ClientEvents.onChatReceived`, `onScreenOpened`,
+  `onScreenClosed`, `onDimensionChanged`, `onPlayerListJoin`, `onPlayerListLeave` (new hooks on the chat component, `Gui.setScreen`,
+  the respawn and player-info handlers). `ClientEvents.onWorldDraw(WorldCanvas)`: block and box outlines, filled boxes,
+  lines and camera-facing labels in the 3D world, drawn through the game's gizmos (depth-tested, optional see-through),
+  immediate-mode, 512 shapes a frame per mod (a canvas kept past its callback draws nothing), off when a server sets the feature policy `worlddraw=off`.
+  `Client.isMouseDown(button)` (left, right, middle). Default methods throw "needs Arbor 0.9.0 or later". Proof: transform
+  checks of the new hooks and reflected members against the 26.3 client jar, `WorldShapesChecks`; no in-game run yet.
+  See docs/hooks.md.
+- **Chat formatting, mounting and breeding events (A10, A11).** `Events.onChatFormat` (replace how a message is shown, e.g. a
+  nation tag or colour; the signed message and its signature are kept, only the unsigned content changes, so vanilla clients
+  are not kicked and see the "modified" marker), `onBeforeMount` (cancellable; ordinary `startRiding`, not `/ride` or chunk
+  loading), `onBeforeEntityBreed` (cancellable; both parents have `resetLove()` called, no baby, no xp) and `onEntityBreed`
+  (parents and child, observe only). Default methods throw "needs Arbor 0.9.0 or later". See docs/hooks.md.
+- **A fresh-machine test for the desktop app.** `arbor-app.ps1 -FreshMachineTest` plays a stranger's first run in a
+  throwaway sandbox (paths with spaces and brackets; states: clean, 40 other launcher installations, 300+ files in the
+  mods folder, a launcher that was never opened), prints PASS/FAIL lines, and exits 5 on any failure. The real launcher,
+  folders and desktop are never touched and nothing is launched. `Install-Arbor` and `Uninstall-Arbor` were split out of
+  the main block to make this possible (no behaviour change). Tests: `dist/test_arbor_app.py`.
+- **The Arbor desktop app backs up before it changes anything, and can undo.** Every change to the launcher's installation
+  list, to an Arbor file the install replaces, or (copy only) to the client mods goes first into
+  `%LOCALAPPDATA%\Arbor\backups\<timestamp>\` (newest 5 sets kept). A write that fails or does not read back is rolled
+  back automatically. `install-record.json` lists the files (with sha256) and shortcuts the app wrote, and `-Uninstall`
+  removes only those. New `-RestoreBackup` puts the newest backed-up installation list back. Nothing but old backup sets is
+  ever deleted. Tests: `dist/test_arbor_app.py`.
+- **The Arbor desktop app gets a window and a tree icon.** Clicking Arbor on Windows opens an Arbor window (banner, Arbor
+  and Minecraft versions, the client mods in `client-game\mods`, Play / Open mods folder / Close; Enter plays, Esc closes)
+  before the Minecraft Launcher opens. `-NoSplash` keeps the old straight-to-launcher behaviour; a window that cannot be
+  built is skipped with one log line. The launcher installation and the shortcuts use the new Arbor tree icon. New pixel
+  art (CC0, `ART-LICENSE.txt`) and a `VERSION.txt` ship in the dist zip. Tests: `dist/test_arbor_app.py`.
+- **"This world last ran with a different mod set" warning.** Arbor records, per world, the mod jars (file name and
+  sha256) the world was last opened with, in `arbor-data/world-mod-sets/<world>.json` (never inside the world folder).
+  When a dedicated server starts (world = `level-name`) or a single-player world is joined, a changed set is reported:
+  the server log gets a `WARNING:` line and every operator who joins gets it in chat; a single-player player gets a chat
+  line and a toast. The first run only records. The older record is kept as `<world>.previous.json`. Nothing is
+  changed or deleted. Tests: `WorldModSetChecks` (offline) plus a real server run.
+
 - **Values in the player's own save (`ModContext.playerSave(Player)` -> `PlayerSave`).** Small key/value data stored as scoreboard
   tags `arbor:<mod id>:<key>:<value>`, which the game writes into the player file (`Tags`) in the same save as the inventory, so a
   receipt set in the same tick as an item change is saved together with it or not at all (a `DataStore` write reaches the disk at
@@ -112,33 +170,6 @@
   experimental registered `BlockSpec`/`BlockHandle`. Default methods throw "needs Arbor 0.8.0 or later". No new game names (docs/hooks.md,
   "Virtual blocks"). Proof: `scripts/run-test-vblocks.sh` (kill -9, world copies, mod removal on scratch worlds) and `VirtualBlocksTest`.
   Virtual blocks are blast-proof and immovable (`before_explosion` / `before_piston_move`), so they cannot be laundered into their stand-in. Showcases: the `conveyors` and `economy` mods.
-- **Shared and personal config settings.** `ModConfig.declare(key, ConfigScope.SHARED[, needsRestart])`: while joined to an
-  Arbor server that runs the same mod, the server's value for a shared key is what the mod reads (in memory only, never
-  written to the player's file) and `onConfigChanged` fires on join and on leave; needs-restart keys are only listed.
-  The generated config screen shows a "set by server" badge, the Mods screen lists the server's settings. New channel
-  `arbor/settings`. Default methods throw "needs Arbor 0.8.0 or later". Proof: `scripts/run-test-shared-settings.sh`.
-  `/arbor settings` (list), `/arbor settings resend` and `/arbor settings reload` (re-read the config files, push live).
-  See docs/config-scopes.md.
-- **Support report with a redactor.** `/arbor report` (operators and the server console) and a **Save a report** button on
-  the Mods screen write `arbor-reports/arbor-report-<time>.zip` in the game folder: the game log (last 2 MB), the newest 3
-  crash reports, the mod list with versions, jar hashes and a short mod-set code, the mods' config files, and a
-  `manifest.txt` saying what is inside and what was left out. Every text passes a redactor that removes the operating
-  system user name (paths and on its own), player names (`<player-1>`), IP addresses (`<lan-ip>`, `<ip>`, `<ipv6>`;
-  loopback and version numbers stay), tokens and passwords, e-mail addresses and UUIDs, and collapses repeated log lines.
-  Files are named one by one from an allow-list; worlds, saves, backups and `arbor-data` are never read. Tests:
-  `RedactorChecks` (fixtures) plus real server and client runs.
-- **Tree theme for the main menu.** On the 26.3 client the title screen gets a built-in forest look: a tree
-  panorama, an "ARBOR" wordmark in place of "Java Edition" (the Minecraft logo is untouched), tree splash texts,
-  wood and leaf buttons, falling leaves and an "Arbor <version> · N mods" line. It is a built-in resource pack the
-  agent adds to the client's pack repository (hook `pack_repository_built`, no `options.txt` change) plus two
-  title-screen draw hooks. On by default; the Mods screen has a "Tree theme: On/Off" button (applies at once,
-  `theme=false` in `config/arbor.properties`) that restores the vanilla look completely. See docs/theme.md.
-  `scripts/run-test-client.sh` gets `ARBOR_TITLE_ONLY=1` (no server, title-screen screenshot) and `ARBOR_THEME=off`.
-- **Chat formatting, mounting and breeding events (A10, A11).** `Events.onChatFormat` (replace how a message is shown, e.g. a
-  nation tag or colour; the signed message and its signature are kept, only the unsigned content changes, so vanilla clients
-  are not kicked and see the "modified" marker), `onBeforeMount` (cancellable; ordinary `startRiding`, not `/ride` or chunk
-  loading), `onBeforeEntityBreed` (cancellable; both parents have `resetLove()` called, no baby, no xp) and `onEntityBreed`
-  (parents and child, observe only). Default methods throw "needs Arbor 0.8.0 or later". See docs/hooks.md.
 - **Conveyor API (virtual blocks, item entities, containers):** new default methods, each throwing "needs Arbor 0.8.0 or later" on an older Arbor.
   `Server.isLoaded(Location)`, `blockState(Location)` / `setBlockState(Location, String, boolean onlyIfReplaceable)` (vanilla state strings,
   never loads a chunk), `entitiesInBox(dimension, ...)`, `isContainer`, `takeItem(container, face, count, dropAt)` and `insertItem(entity,
@@ -153,28 +184,6 @@
   `/arbor reload <mod>` (#35, permission level 3; `onConfigChanged` also fires). Default methods throw "needs Arbor 0.8.0
   or later" on an older Arbor.
 
-- **A fresh-machine test for the desktop app.** `arbor-app.ps1 -FreshMachineTest` plays a stranger's first run in a
-  throwaway sandbox (paths with spaces and brackets; states: clean, 40 other launcher installations, 300+ files in the
-  mods folder, a launcher that was never opened), prints PASS/FAIL lines, and exits 5 on any failure. The real launcher,
-  folders and desktop are never touched and nothing is launched. `Install-Arbor` and `Uninstall-Arbor` were split out of
-  the main block to make this possible (no behaviour change). Tests: `dist/test_arbor_app.py`.
-- **The Arbor desktop app backs up before it changes anything, and can undo.** Every change to the launcher's installation
-  list, to an Arbor file the install replaces, or (copy only) to the client mods goes first into
-  `%LOCALAPPDATA%\Arbor\backups\<timestamp>\` (newest 5 sets kept). A write that fails or does not read back is rolled
-  back automatically. `install-record.json` lists the files (with sha256) and shortcuts the app wrote, and `-Uninstall`
-  removes only those. New `-RestoreBackup` puts the newest backed-up installation list back. Nothing but old backup sets is
-  ever deleted. Tests: `dist/test_arbor_app.py`.
-- **The Arbor desktop app gets a window and a tree icon.** Clicking Arbor on Windows opens an Arbor window (banner, Arbor
-  and Minecraft versions, the client mods in `client-game\mods`, Play / Open mods folder / Close; Enter plays, Esc closes)
-  before the Minecraft Launcher opens. `-NoSplash` keeps the old straight-to-launcher behaviour; a window that cannot be
-  built is skipped with one log line. The launcher installation and the shortcuts use the new Arbor tree icon. New pixel
-  art (CC0, `ART-LICENSE.txt`) and a `VERSION.txt` ship in the dist zip. Tests: `dist/test_arbor_app.py`.
-- **"This world last ran with a different mod set" warning.** Arbor records, per world, the mod jars (file name and
-  sha256) the world was last opened with, in `arbor-data/world-mod-sets/<world>.json` (never inside the world folder).
-  When a dedicated server starts (world = `level-name`) or a single-player world is joined, a changed set is reported:
-  the server log gets a `WARNING:` line and every operator who joins gets it in chat; a single-player player gets a chat
-  line and a toast. The first run only records. The older record is kept as `<world>.previous.json`. Nothing is
-  changed or deleted. Tests: `WorldModSetChecks` (offline) plus a real server run.
 - **Live images and key polling; a Strata game inside Minecraft.** `Client.liveImage` (a texture a mod refills from any
   thread, uploaded on the render thread; 512 px a side, 8 open, 30 updates a second), `UiCanvas.liveImage` and
   `Client.isKeyDown`. New example `examples/strata-arcade` renders a Strata game headless and shows it in a UI screen

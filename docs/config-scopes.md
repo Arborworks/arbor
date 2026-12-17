@@ -14,7 +14,7 @@ joined, and the player's own value is back on leaving.
 }
 ```
 
-The default methods throw "needs Arbor 0.8.0 or later" on an older Arbor.
+The default methods throw "needs Arbor 0.9.0 or later" on an older Arbor.
 
 ## Rules
 

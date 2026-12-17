@@ -74,7 +74,7 @@ public interface Client {
      * Creates a {@link LiveImage} of {@code width} by {@code height} pixels (see {@link LiveImageLimits}); {@code name}
      * must be unique among the open live images. Draw it with {@link UiCanvas#liveImage}.
      *
-     * @since 0.8.0
+     * @since 0.9.0
      */
     default LiveImage liveImage(String name, int width, int height) {
         throw new UnsupportedOperationException("Client.liveImage needs Arbor 0.8.0 or later");
@@ -84,9 +84,19 @@ public interface Client {
      * Whether the key with GLFW key code {@code glfwKey} (e.g. 87 for W, 262 for the right arrow) is held down right
      * now. Works while a mod screen is open; this is how a screen forwards raw key state to a game it shows.
      *
-     * @since 0.8.0
+     * @since 0.9.0
      */
     default boolean isKeyDown(int glfwKey) {
         throw new UnsupportedOperationException("Client.isKeyDown needs Arbor 0.8.0 or later");
+    }
+
+    /**
+     * Whether the mouse button ({@code 0} left, {@code 1} right, {@code 2} middle) is held down right now; other
+     * buttons are not tracked by the game and read as {@code false}. There is no scroll polling.
+     *
+     * @since 0.9.0
+     */
+    default boolean isMouseDown(int button) {
+        throw new UnsupportedOperationException("Client.isMouseDown needs Arbor 0.9.0 or later");
     }
 }

@@ -8,7 +8,7 @@ package dev.danielstephenson.arbor.api;
  * here never unseats a saved passenger. It can fire many times a second for a mob that keeps trying
  * (a skeleton and a boat); keep listeners cheap.
  *
- * @since 0.8.0
+ * @since 0.9.0
  */
 public interface EntityMountEvent extends Cancellable {
     /** The one who would ride (a player, a villager, a zombie...). */

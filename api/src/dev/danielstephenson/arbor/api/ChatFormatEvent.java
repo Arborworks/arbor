@@ -16,7 +16,7 @@ package dev.danielstephenson.arbor.api;
  * ({@code <Steve> [Red] hello}). Commands are not chat and do not fire this event. {@link #onBeforeChat} can still cancel the
  * message; a cancelled message is not formatted.
  *
- * @since 0.8.0
+ * @since 0.9.0
  */
 public interface ChatFormatEvent {
     /** The sender. */

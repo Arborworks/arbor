@@ -147,6 +147,7 @@
       {"name": "closeScreen", "params": [], "returns": "void", "default": false, "static": false},
       {"name": "handle", "params": [], "returns": "Object", "default": false, "static": false},
       {"name": "isKeyDown", "params": [{"name": "glfwKey", "type": "int"}], "returns": "boolean", "default": true, "static": false},
+      {"name": "isMouseDown", "params": [{"name": "button", "type": "int"}], "returns": "boolean", "default": true, "static": false},
       {"name": "liveImage", "params": [{"name": "name", "type": "String"}, {"name": "width", "type": "int"}, {"name": "height", "type": "int"}], "returns": "LiveImage", "default": true, "static": false},
       {"name": "openModsScreen", "params": [], "returns": "void", "default": false, "static": false},
       {"name": "openScreen", "params": [{"name": "screen", "type": "ModScreen"}], "returns": "void", "default": false, "static": false},
@@ -158,15 +159,22 @@
       {"name": "world", "params": [], "returns": "Optional<ClientWorld>", "default": true, "static": false}
     ]},
     {"name": "ClientEvents", "kind": "interface", "methods": [
+      {"name": "onChatReceived", "params": [{"name": "listener", "type": "Consumer<String>"}], "returns": "void", "default": true, "static": false},
       {"name": "onClientStarted", "params": [{"name": "listener", "type": "Consumer<Client>"}], "returns": "void", "default": false, "static": false},
       {"name": "onClientStopping", "params": [{"name": "listener", "type": "Consumer<Client>"}], "returns": "void", "default": false, "static": false},
       {"name": "onClientTick", "params": [{"name": "listener", "type": "Consumer<Client>"}], "returns": "void", "default": false, "static": false},
+      {"name": "onDimensionChanged", "params": [{"name": "listener", "type": "Consumer<String>"}], "returns": "void", "default": true, "static": false},
       {"name": "onHudText", "params": [{"name": "listener", "type": "Consumer<HudCanvas>"}], "returns": "void", "default": false, "static": false},
       {"name": "onJoinWorld", "params": [{"name": "listener", "type": "Consumer<Client>"}], "returns": "void", "default": false, "static": false},
       {"name": "onLeaveWorld", "params": [{"name": "listener", "type": "Consumer<Client>"}], "returns": "void", "default": false, "static": false},
+      {"name": "onPlayerListJoin", "params": [{"name": "listener", "type": "Consumer<String>"}], "returns": "void", "default": true, "static": false},
+      {"name": "onPlayerListLeave", "params": [{"name": "listener", "type": "Consumer<String>"}], "returns": "void", "default": true, "static": false},
       {"name": "onScreenBuilt", "params": [{"name": "kind", "type": "ScreenKind"}, {"name": "listener", "type": "Consumer<ScreenBuildContext>"}], "returns": "void", "default": true, "static": false},
+      {"name": "onScreenClosed", "params": [{"name": "listener", "type": "Consumer<String>"}], "returns": "void", "default": true, "static": false},
       {"name": "onScreenDraw", "params": [{"name": "listener", "type": "Consumer<UiCanvas>"}], "returns": "void", "default": true, "static": false},
+      {"name": "onScreenOpened", "params": [{"name": "listener", "type": "Consumer<String>"}], "returns": "void", "default": true, "static": false},
       {"name": "onTitleScreen", "params": [{"name": "listener", "type": "Consumer<Client>"}], "returns": "void", "default": false, "static": false},
+      {"name": "onWorldDraw", "params": [{"name": "listener", "type": "Consumer<WorldCanvas>"}], "returns": "void", "default": true, "static": false},
       {"name": "registerConfigScreen", "params": [{"name": "screen", "type": "Supplier<ModScreen>"}], "returns": "void", "default": false, "static": false},
       {"name": "registerKey", "params": [{"name": "id", "type": "String"}, {"name": "label", "type": "String"}, {"name": "defaultKey", "type": "String"}, {"name": "category", "type": "String"}, {"name": "onPressed", "type": "Consumer<Client>"}], "returns": "KeyBinding", "default": false, "static": false},
       {"name": "registerKey", "params": [{"name": "id", "type": "String"}, {"name": "label", "type": "String"}, {"name": "keyCode", "type": "int"}, {"name": "category", "type": "String"}, {"name": "onPressed", "type": "Consumer<Client>"}], "returns": "KeyBinding", "default": false, "static": false}
@@ -964,6 +972,14 @@
     {"name": "VirtualBlockUse", "kind": "interface", "extends": ["BlockInteractEvent"], "methods": [
       {"name": "block", "params": [], "returns": "VirtualBlock", "default": false, "static": false},
       {"name": "record", "params": [], "returns": "VirtualBlockRecord", "default": false, "static": false}
+    ]},
+    {"name": "WorldCanvas", "kind": "interface", "methods": [
+      {"name": "blockOutline", "params": [{"name": "x", "type": "int"}, {"name": "y", "type": "int"}, {"name": "z", "type": "int"}, {"name": "color", "type": "int"}], "returns": "void", "default": false, "static": false},
+      {"name": "box", "params": [{"name": "x1", "type": "double"}, {"name": "y1", "type": "double"}, {"name": "z1", "type": "double"}, {"name": "x2", "type": "double"}, {"name": "y2", "type": "double"}, {"name": "z2", "type": "double"}, {"name": "color", "type": "int"}], "returns": "void", "default": false, "static": false},
+      {"name": "filledBox", "params": [{"name": "x1", "type": "double"}, {"name": "y1", "type": "double"}, {"name": "z1", "type": "double"}, {"name": "x2", "type": "double"}, {"name": "y2", "type": "double"}, {"name": "z2", "type": "double"}, {"name": "color", "type": "int"}], "returns": "void", "default": false, "static": false},
+      {"name": "label", "params": [{"name": "text", "type": "String"}, {"name": "x", "type": "double"}, {"name": "y", "type": "double"}, {"name": "z", "type": "double"}, {"name": "color", "type": "int"}, {"name": "scale", "type": "float"}], "returns": "void", "default": false, "static": false},
+      {"name": "line", "params": [{"name": "x1", "type": "double"}, {"name": "y1", "type": "double"}, {"name": "z1", "type": "double"}, {"name": "x2", "type": "double"}, {"name": "y2", "type": "double"}, {"name": "z2", "type": "double"}, {"name": "color", "type": "int"}, {"name": "width", "type": "float"}], "returns": "void", "default": false, "static": false},
+      {"name": "seeThrough", "params": [{"name": "seeThrough", "type": "boolean"}], "returns": "void", "default": false, "static": false}
     ]},
     {"name": "WorldSaved", "kind": "record", "components": [{"name": "shutdown", "type": "boolean"}], "methods": [
       {"name": "equals", "params": [{"name": "o", "type": "Object"}], "returns": "boolean", "default": false, "static": false},

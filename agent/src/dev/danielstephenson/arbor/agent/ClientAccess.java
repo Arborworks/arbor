@@ -90,6 +90,17 @@ final class ClientAccess {
                     return (Boolean) Reflect.call(input, "isKeyDown", glfwKey);
                 });
             }
+            @Override public boolean isMouseDown(int button) {
+                return GameAccess.unchecked("MouseHandler.isXPressed", () -> {
+                    String name = switch (button) {
+                        case 0 -> "isLeftPressed";
+                        case 1 -> "isRightPressed";
+                        case 2 -> "isMiddlePressed";
+                        default -> null;
+                    };
+                    return name != null && (Boolean) Reflect.call(Facades.field(minecraft(), "mouseHandler"), name);
+                });
+            }
             @Override public void openModsScreen() { openScreen(modsScreen.get()); }
             @Override public void closeScreen() { onClientThread(() -> screens.close(minecraft())); }
         };

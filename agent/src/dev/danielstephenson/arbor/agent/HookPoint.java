@@ -197,6 +197,18 @@ public record HookPoint(String owner, String method, String descriptor, At at, S
     public static final String JOIN_WORLD = "join_world";
     /** {@code Minecraft.disconnect}: the client left its world or server. */
     public static final String LEAVE_WORLD = "leave_world";
+    /** An incoming chat or system message ({@code ChatComponent.addServerSystemMessage}/{@code addPlayerMessage}). */
+    public static final String CHAT_RECEIVED = "chat_received";
+    /** {@code Gui.setScreen}: the agent works out the opened and the closed screen. */
+    public static final String SCREEN_CHANGED = "screen_changed";
+    /** End of {@code ClientPacketListener.handleRespawn}; the agent fires only when the dimension differs. */
+    public static final String DIMENSION_CHANGE = "dimension_change";
+    /** End of {@code handlePlayerInfoUpdate}: players added to the tab list. */
+    public static final String PLAYER_LIST_ADD = "player_list_add";
+    /** End of {@code handlePlayerInfoRemove}: players removed from the tab list. */
+    public static final String PLAYER_LIST_REMOVE = "player_list_remove";
+    /** Before {@code LevelRenderer.submitFeatures} collects the gizmos: mods draw world shapes through the game's gizmos. */
+    public static final String WORLD_DRAW = "world_draw";
     /** Internal, fired by the generated mod-screen class (not a hook table entry): its {@code init()} ran. */
     public static final String SCREEN_INIT = "screen_init";
     /** Internal, fired by the generated mod-screen class: its {@code removed()} ran (closed or replaced). */
@@ -529,6 +541,31 @@ public record HookPoint(String owner, String method, String descriptor, At at, S
             // (clearClientLevel is NOT it: handleConfigurationStart calls that one, in the middle of a session.)
             new HookPoint("net/minecraft/client/Minecraft", "disconnect",
                     "(Lnet/minecraft/client/gui/screens/Screen;ZZ)V", At.ENTRY, LEAVE_WORLD, 0),
+            // ChatComponent: the two entry points for incoming messages (not addClientSystemMessage, the mod's
+            // own path). Slot 1 is the Component. Both are called on the client thread.
+            new HookPoint("net/minecraft/client/gui/components/ChatComponent", "addServerSystemMessage",
+                    "(Lnet/minecraft/network/chat/Component;)V", At.ENTRY, CHAT_RECEIVED, 0, 1),
+            new HookPoint("net/minecraft/client/gui/components/ChatComponent", "addPlayerMessage",
+                    "(Lnet/minecraft/network/chat/Component;Lnet/minecraft/network/chat/MessageSignature;Lnet/minecraft/client/multiplayer/chat/GuiMessageTag;)V",
+                    At.ENTRY, CHAT_RECEIVED, 0, 1),
+            // Gui.setScreen(Screen=1): the old screen is Gui.screen() at entry.
+            new HookPoint("net/minecraft/client/gui/Gui", "setScreen",
+                    "(Lnet/minecraft/client/gui/screens/Screen;)V", At.ENTRY, SCREEN_CHANGED, 0, 1),
+            // The packet handlers move to the client thread first (an exception when called elsewhere), so a
+            // VOID_RETURN only runs on the client thread.
+            new HookPoint("net/minecraft/client/multiplayer/ClientPacketListener", "handleRespawn",
+                    "(Lnet/minecraft/network/protocol/game/ClientboundRespawnPacket;)V", At.VOID_RETURN, DIMENSION_CHANGE, 0),
+            new HookPoint("net/minecraft/client/multiplayer/ClientPacketListener", "handlePlayerInfoUpdate",
+                    "(Lnet/minecraft/network/protocol/game/ClientboundPlayerInfoUpdatePacket;)V",
+                    At.VOID_RETURN, PLAYER_LIST_ADD, 0, 1),
+            new HookPoint("net/minecraft/client/multiplayer/ClientPacketListener", "handlePlayerInfoRemove",
+                    "(Lnet/minecraft/network/protocol/game/ClientboundPlayerInfoRemovePacket;)V",
+                    At.VOID_RETURN, PLAYER_LIST_REMOVE, 0, 1),
+            // LevelRenderer.submitFeatures: before its call to finalizeGizmoCollection (which drains the
+            // render-thread gizmo collector into the frame's primitives).
+            new HookPoint("net/minecraft/client/renderer/LevelRenderer", "submitFeatures",
+                    "(Lnet/minecraft/client/renderer/state/level/LevelRenderState;Lnet/minecraft/client/renderer/SubmitNodeCollector;Z)V",
+                    At.BEFORE_CALL, WORLD_DRAW, 0, NONE, "finalizeGizmoCollection"),
             new HookPoint("net/minecraft/client/Minecraft", "tick", "()V", At.ENTRY, CLIENT_TICK, 0),
             new HookPoint("net/minecraft/client/Minecraft", "stop", "()V", At.ENTRY, CLIENT_STOPPING, 0),
             // Hud.extractRenderState(GuiGraphicsExtractor=1, DeltaTracker=2): before its call to
