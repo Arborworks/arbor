@@ -9,24 +9,26 @@ API serve both sides.
 
 Status: early, **server-first**. Target **Minecraft 26.3** (unobfuscated, needs **Java 25**); the
 agent reads the game version and only hooks versions it knows (26.4 gets its own table once released).
-- Server: 23 events (7 of them cancellable: block break/place/interact, chat, entity damage, item use, container open),
+- Server: events (the table below lists them all; the `onBefore...` ones are cancellable),
   including player death and respawn, entity death, entity interaction, player moves and areas, boss bars and a
   sidebar that vanilla clients show, and item access on
   `Player` (`heldItem()` with the `arbor_id` custom-data key, `give`, `take`, `takeArbor`, `countArbor`, `shrinkHeld`), commands with arguments and permission levels,
   per-mod config, a tick scheduler, persistent per-player and per-server data, messages (chat,
-  action bar, title), teleport across dimensions and permission checks, all proven on a real
-  26.3 server by `./check.sh` with a scripted test client.
+  action bar, title), teleport across dimensions and permission checks, proven on a real
+  26.3 server by `./check.sh` with a scripted test client. The chat format, mount and breeding events (0.9.0)
+  have offline checks only so far.
 - First real mod: `homes` (`/sethome`, `/home`), in its own repo ([Arborworks/homes](https://github.com/Arborworks/homes)), built on the
   public API only against an Arbor checkout (see "Mods in other repos" below).
 - Network: `context.network()`, named channels between a server mod and a client mod over the game's
   own custom payloads (vanilla players are never sent anything), with a hello handshake; proven
   between the real server and the real client (see docs/hooks.md, "Network").
-- Client: 4 events, HUD text, keys (real game key mappings, rebindable in Controls), chat/action-bar
-  output and simple mod screens, proven offline against the real 26.3 client jar (transform +
+- Client: events (table below), HUD text, keys (real game key mappings, rebindable in Controls), chat/action-bar
+  output and mod screens, proven offline against the real 26.3 client jar (transform +
   verifier, and dispatch) **and on the real 26.3 client**: `./check.sh` launches it on a virtual
   display (Xvfb, Mesa software OpenGL), joins it to the test server and waits for the proof lines;
   `scripts/client-steps-keys-screens.sh` drives keys, the mod screen and rebinding with xdotool, and
   `scripts/client-steps-mods-screen.sh` the Mods button and screen, config screens, HUD anchors and join/leave events.
+  No check runs `onScreenDraw` or the client events added in 0.9.0 (marked in the table) in the real client yet.
 - Mod-set sync ([docs/mod-set-sync.md](docs/mod-set-sync.md)): a server lists the client mods it expects in `client-mods/`; a joining client gets a 12-character fingerprint and per-mod hashes, sees what is missing, different or extra, and can accept a one-click fix that downloads the server's jars (hash-verified, from the server's own endpoint or a mirror), backs up its mods and applies them at the next launch, rolling back if the game fails to start. Server policy `allow`, `warn` or `require`. Nothing is ever deleted.
 - Data mods: a mod with no code. A folder or jar with one `arbor-mod.json` adds virtual items, recipes, simple commands and event rules; a bad one is skipped with a readable message ([docs/data-mods.md](docs/data-mods.md), example in `examples/data-mod-hello`).
 - Virtual items (design A0, [docs/design-registries.md](docs/design-registries.md)): a mod defines an item backed by a vanilla stand-in item (name, lore, `item_model`, stack size) and gives it to players; nothing is registered, a vanilla client holds it, and a world stays valid without the mod. Proven on a real server including mod removal ([phase 0 findings](docs/registries-phase0.md)). **Virtual blocks** (0.8.0, `Content.virtualBlock`): a vanilla stand-in block in the world plus an identity record Arbor keeps beside it in `arbor-data/` (written atomically, dropped when the block is changed by anything else), with place/use/break handlers; breaking drops the mod's item, and a world without the mod is a plain vanilla world with the stand-in blocks (kill -9, copy and removal tests in `scripts/run-test-vblocks.sh`; see [Virtual blocks](docs/hooks.md#virtual-blocks-design-a0-phase-1b-arbor-080)). Items (and, experimentally, plain one-state blocks via `registerBlock`) can also be **registered for real** (`registerItem`: a new entry in the game's item registry on server and client, `/give` works; an Arbor client with the same mod is required, and since 0.3.0 their stacks are saved as vanilla stand-ins, so removing the mod leaves the stand-ins and the world loads without warnings, see [Lossless registered items](docs/hooks.md#lossless-registered-items-stand-ins); a registered block still becomes air when its mod is removed; see [phase 2-4](docs/registries-phase0.md)).
@@ -61,8 +63,8 @@ flowchart LR
 
 | Side | Events (`context.events()` / `context.clientEvents()`) |
 |------|--------|
-| Server | `onServerStarted`, `onTick`, `onPlayerJoin`, `onPlayerLeave`, `onServerStopping`, `onBlockUse`, `onBlockBreak`, `onChat`; cancellable: `onBeforeBlockBreak`, `onBeforeBlockPlace`, `onBeforeChat`; server reach: `onBeforeBlockInteract` (cancellable: a door, chest or lever does not react), `onBeforeContainerOpen` (cancellable) / `onContainerOpen`, `onPlayerMove` (checked every 5 ticks), `onEnterArea` / `onLeaveArea`; `context.server().bossBar(id)` and `.sidebar()` show boss bars and a scoreboard sidebar that vanilla clients display; `player.sidebar()` shows one player their own lines; `context.server().holograms()` makes floating text and `context.server().models()` multi-part block/item models that can move, turn and animate (packet-only display entities, nothing saved in the world); `context.server().effects()` plays sounds (including custom ids from a resource pack) and spawns particles, to everyone nearby or one player; `onBeforeExplosion`, `onBeforePistonMove`, `onBeforeFireSpread` (cancellable); `onEntityLoad` / `onEntityUnload` / `onEntityRemove` (entity events with per-entity data in `context.entityData(uuid)`); `server.chunkSurface(...)` reads a loaded chunk's top blocks in one call; `CommandBuilder.suggests(...)` gives tab completion from the server; `player.showDialog(...)` shows a form to an unmodified client (each of these needs Arbor 0.8.0, see docs/hooks.md) |
-| Client | `onClientStarted`, `onTitleScreen`, `onClientTick`, `onClientStopping`, `onHudText`, `onJoinWorld`, `onLeaveWorld`, `registerKey`, `registerConfigScreen` (plus `Client.showMessage/showActionBar/openScreen/openModsScreen/closeScreen`) |
+| Server | `onServerStarted`, `onTick`, `onPlayerJoin`, `onPlayerLeave`, `onServerStopping`, `onBlockUse`, `onBlockBreak`, `onChat`, `onPlayerDeath`, `onPlayerRespawn`, `onEntityDeath`, `onEntityInteract`, `onAdvancement`, `onWorldSaved`, `onServerEmpty`; cancellable: `onBeforeBlockBreak`, `onBeforeBlockPlace`, `onBeforeChat`, `onBeforeEntityDamage`, `onBeforeItemUse`, `onBeforeEntityInteract`; server reach: `onBeforeBlockInteract` (cancellable: a door, chest or lever does not react), `onBeforeContainerOpen` (cancellable) / `onContainerOpen`, `onPlayerMove` (checked every 5 ticks), `onEnterArea` / `onLeaveArea`; `context.server().bossBar(id)` and `.sidebar()` show boss bars and a scoreboard sidebar that vanilla clients display; `player.sidebar()` shows one player their own lines; `context.server().holograms()` makes floating text and `context.server().models()` multi-part block/item models that can move, turn and animate (packet-only display entities, nothing saved in the world); `context.server().effects()` plays sounds (including custom ids from a resource pack) and spawns particles, to everyone nearby or one player; `onBeforeExplosion`, `onBeforePistonMove`, `onBeforeFireSpread` (cancellable, need Arbor 0.6.0); `onChatFormat`, `onBeforeMount` and `onBeforeEntityBreed` (both cancellable), `onEntityBreed` (need Arbor 0.9.0); `onEntityLoad` / `onEntityUnload` / `onEntityRemove` (entity events with per-entity data in `context.entityData(uuid)`); `server.chunkSurface(...)` reads a loaded chunk's top blocks in one call; `CommandBuilder.suggests(...)` gives tab completion from the server; `player.showDialog(...)` shows a form to an unmodified client (the entity load/unload/remove events, `holograms`, `models`, `effects`, `chunkSurface`, `suggests` and `showDialog` need Arbor 0.8.0, see docs/hooks.md) |
+| Client | `onClientStarted`, `onTitleScreen`, `onClientTick`, `onClientStopping`, `onHudText`, `onJoinWorld`, `onLeaveWorld`, `registerKey`, `registerConfigScreen`; `onScreenBuilt`, `onScreenDraw` (need Arbor 0.7.0); `onChatReceived`, `onScreenOpened`, `onScreenClosed`, `onDimensionChanged`, `onPlayerListJoin`, `onPlayerListLeave`, `onWorldDraw` (need Arbor 0.9.0) (plus `Client.showMessage/showActionBar/openScreen/openModsScreen/closeScreen`) |
 
 Cancelling (`event.cancel()`) makes the game take its own refusal path: a kept block is resent to
 the client, a refused placement keeps the item, a dropped chat message reaches nobody
@@ -175,7 +177,9 @@ binding is saved in options.txt. `showMessage` writes to the chat window, `showA
 `context.config()` reads `config/<mod id>.properties` (written with the defaults the mod asked for
 when missing). `context.gameVersion()` is the detected game version. Built in: `/arbor` lists the
 loaded mods; `/arbor report` (operators, console) saves a redacted support report zip, as does the Mods screen's
-**Save a report** button. `/reload` re-adds mod commands; nothing else reloads (docs/hooks.md). Keys that must match the
+**Save a report** button. `/arbor reload <mod>` (level 3, console) re-reads that mod's config file, `/arbor settings`
+(level 3, console) lists the shared settings and `/arbor fingerprint` prints the client mod set's code. The game's own
+`/reload` re-adds mod commands but reloads no mod and no config file (docs/hooks.md). Keys that must match the
 server can be declared shared (`config.declare(key, ConfigScope.SHARED)`): docs/config-scopes.md.
 
 What a check run proves (excerpt of `./check.sh`, real 26.3 server, scripted client):
@@ -307,22 +311,27 @@ On Windows the Arbor desktop app opens the Arbor window first, and the launcher 
 | `api/` | What mods compile against, both sides: `ArborMod`, `ModContext`, `Events`, `ClientEvents`, `Commands`, `ModConfig`, `Scheduler`, `DataStore`, `Location`, facades |
 | `agent/src` | Agent entry (side and version detection), mod loader, config, data, scheduler, commands, event bus, hook tables, game access (Java 21+) |
 | `agent/src25` | `HookTransformer` (`java.lang.classfile`, Java 25) |
-| `example-mod/` | `hello-arbor` (server): uses every server feature: logs every event, `/hello [name]`, operator-only `/poke <player> [times]`, `/mark` + `/back` (per-player data, teleport across dimensions, refuses a blocked spot), keeps blocks at or below `protect-at-or-below-y`, refuses placements at or above `deny-place-at-or-above-y`, drops chat containing `blocked-word`, a start counter in server data, scheduled welcome message + action bar + title, a self-cancelling repeating task, and server reach (`deny-interact-block`, `deny-container-title`, a demo area with enter/leave, `/arborbar`, `/arborside`) |
-| `example-client-mod/` | `hello-arbor-client`: logs client started, title screen, every 200 client ticks, stop; HUD text top-left plus anchored labels in the other corners and the middle, a config screen reachable from the Mods screen, join/leave log lines; keys J (chat + action bar) and K (a mod screen with text and buttons) |
+| `example-mod/` | `hello-arbor` (server): uses most server features: logs the events it listens to, `/hello [name]`, operator-only `/poke <player> [times]`, `/mark` + `/back` (per-player data, teleport across dimensions, refuses a blocked spot), keeps blocks at or below `protect-at-or-below-y`, refuses placements at or above `deny-place-at-or-above-y`, drops chat containing `blocked-word`, a start counter in server data, scheduled welcome message + action bar + title, a self-cancelling repeating task, and server reach (`deny-interact-block`, `deny-container-title`, a demo area with enter/leave, `/arborbar`, `/arborside`) |
+| `example-client-mod/` | `hello-arbor-client`: logs client started, title screen, every 200 client ticks, stop; HUD text top-left plus anchored labels in the other corners and the middle, a config screen reachable from the Mods screen, join/leave log lines, a "UI demo" button on the title, pause and options screens; keys J (chat + action bar), K (a mod screen with text and buttons), G (asks the server for a ruby), U, I, Z and V (UI tree, widgets, images and canvas demos) and N (asks the server to flip the minimap policy) |
+| `example-registry/` | `hello-registry`: a really registered item (experimental), needed on server and client |
+| `examples/` | `getting-started` (the tutorial mod), `grove` and `strata-arcade` (larger example mods), `data-mod-hello` (a mod with no code), `wasm-assemblyscript` (a WebAssembly mod) |
+| `wasm-host/` | `wasm-host`: the optional mod that runs `mods/*.wasm` in a sandbox ([docs/polyglot.md](docs/polyglot.md)) |
+| `dist/` | What goes into the distribution zip: start scripts, the launcher-argument tools, the Windows desktop app, `README-INSTALL.md` |
 | `mods/playtest-probe/` | `playtest-probe`: a [playtester](https://github.com/Preponderous-Software/playtester) probe (API only); off unless `-Darbor.playtest.out=DIR` |
 | `tests/playtest/` | playtester profile (`profile.json`, `profile.md`) and `launch.sh` that starts the server with its own window and the bot |
-| `tests/mods/` | six tiny test mods (a service provider and consumer, one that throws in `onLoad`, one that throws in a listener/command/task, one with a missing dependency, one that needs a newer Arbor); `check.sh` loads them next to `hello-arbor` in the real server run |
+| `tests/mods/` | six tiny test mods (a service provider and consumer, one that throws in `onLoad`, one that throws in a listener/command/task, one with a missing dependency, one that needs a newer Arbor); `check.sh` loads them next to `hello-arbor` in the real server run. Also `config-demo` and `filler-mods` (for the real-client Mods screen and settings checks) and `vblock-demo` (virtual blocks, `scripts/run-test-vblocks.sh`) |
 | `test/src` | `ModRobustnessTest` (metadata, load order, rejected and failing mods, services; generates small mod jars from `test/mod-template`), `DispatchSmokeTest`: real loader + real mod jars, events fired through the bridge; scheduler, data store and version checks; `ReachChecks`: block interaction, containers, throttled moves and areas |
 | `test/src25` | `TransformCheck`: real transformer on real game classes + JDK verifier (needs the jars) |
-| `scripts/` | `run-test-server.sh` (two server runs on one fresh world), `test-server-lib.sh` (its server helpers, also sourced by mods in other repos), `join_bot.py` (scripted offline-mode client) |
+| `scripts/` | `run-test-server.sh` (several server runs on one fresh world), `test-server-lib.sh` (its server helpers, also sourced by mods in other repos), `join_bot.py` (scripted offline-mode client) |
 | `docs/` | `hooks.md` (every hook and game name, how it was verified), `design-registries.md` (blocks and items: design, A0 items implemented), `registries-phase0.md` (phase 0 findings), `getting-started.md` (first mod), `versioning.md` (stability, releases) |
 
 ## Build and check
 
-Gradle (wrapper included; run it on a JDK 25). No third-party dependencies.
+Gradle (wrapper included; run it on a JDK 25). No third-party dependencies, except the WebAssembly runtime
+([Chicory](https://github.com/dylibso/chicory), Apache-2.0) bundled in the optional `wasm-host.jar`.
 
 ```sh
-JAVA_HOME=/path/to/jdk-25 ./gradlew jars      # build/jars: agent, bridge, example mods, probe
+JAVA_HOME=/path/to/jdk-25 ./gradlew jars      # build/jars: agent, bridge, example mods, probe, wasm-host
 JAVA_HOME=/path/to/jdk-25 ./gradlew check     # + smoke test (+ TransformCheck when the game jars are set)
 JAVA_HOME=/path/to/jdk-25 ./check.sh          # everything below, pass or fail
 ```
