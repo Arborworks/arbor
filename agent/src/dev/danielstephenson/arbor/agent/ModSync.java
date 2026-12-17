@@ -39,6 +39,9 @@ final class ModSync {
     private final Side side;
     private final Path setDir;
     private final Path configFile;
+    private final Path modsDir;
+    /** Client: what the launch-time apply did (empty when nothing was pending). */
+    private volatile String applyNote = "";
     /** Hash cache by path, size and modification time, so a join does not re-read every jar. */
     private final java.util.Set<String> reported = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private final ModSet.Cache cache = new ModSet.Cache();
@@ -56,9 +59,37 @@ final class ModSync {
     ModSync(Side side, Path modsDir) {
         this.side = side;
         Path base = modsDir.toAbsolutePath().normalize();
+        this.modsDir = base;
         this.setDir = side == Side.SERVER ? base.resolveSibling(SERVER_FOLDER) : base;
         this.configFile = base.resolveSibling("config").resolve(CONFIG_FILE);
         readConfig();
+    }
+
+    Path modsDir() {
+        return modsDir;
+    }
+
+    /** Client, premain: applies a staged set (or rolls back one that never started) before any mod loads. */
+    void applyAtLaunch() {
+        if (side != Side.CLIENT) {
+            return;
+        }
+        ModApply.Result r = ModApply.atLaunch(modsDir, ModLoader::log);
+        if (r.outcome() != ModApply.Outcome.NOTHING_PENDING) {
+            applyNote = r.message();
+            ModLoader.log("modsync: " + r.outcome().name().toLowerCase(Locale.ROOT).replace('_', '-') + ": " + r.message());
+        }
+    }
+
+    String applyNote() {
+        return applyNote;
+    }
+
+    /** Client, title screen reached: the set applied at this launch (if any) is confirmed. */
+    void confirmApplied() {
+        if (side == Side.CLIENT && ModApply.confirm(modsDir)) {
+            ModLoader.log("modsync: the new mod set started fine (confirmed)");
+        }
     }
 
     Side side() {
@@ -183,7 +214,7 @@ final class ModSync {
         ModSyncHttp h = http;
         String base = !httpPublic.isEmpty() ? httpPublic : h != null ? ":" + h.port() : "";
         List<ModSet.Entry> withUrls = local().stream().map(e -> urls.containsKey(e.id())
-                ? new ModSet.Entry(e.id(), e.version(), e.sha256(), e.size(), urls.get(e.id())) : e).toList();
+                ? new ModSet.Entry(e.id(), e.version(), e.sha256(), e.size(), urls.get(e.id()), e.file()) : e).toList();
         return ModSet.encodeServer(withUrls, policy.wire(), base);
     }
 

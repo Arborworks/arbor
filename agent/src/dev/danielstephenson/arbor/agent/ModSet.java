@@ -37,9 +37,19 @@ final class ModSet {
     private ModSet() {}
 
     /** One jar of a set. {@code url} (a mirror) is empty when none; {@code size} is -1 when unknown. */
-    record Entry(String id, String version, String sha256, long size, String url) {
+    record Entry(String id, String version, String sha256, long size, String url, String file) {
         Entry(String id, String version, String sha256) {
-            this(id, version, sha256, -1, "");
+            this(id, version, sha256, -1, "", "");
+        }
+
+        Entry(String id, String version, String sha256, long size, String url) {
+            this(id, version, sha256, size, url, "");
+        }
+
+        /** The name a jar of this entry gets in {@code mods/}: {@code <id>-<version>.jar}, made safe for a file system. */
+        String installName() {
+            String base = (id.startsWith("~") ? id.substring(1) : id) + "-" + version;
+            return base.replaceAll("[^A-Za-z0-9._+-]", "_") + ".jar";
         }
 
         String line() {
@@ -157,7 +167,7 @@ final class ModSet {
         if (!VERSION.matcher(version).matches()) {
             version = "unknown";
         }
-        return new Entry(id, version, fileSha256(jar), Files.size(jar), "");
+        return new Entry(id, version, fileSha256(jar), Files.size(jar), "", name);
     }
 
     static String fileSha256(Path file) throws IOException {

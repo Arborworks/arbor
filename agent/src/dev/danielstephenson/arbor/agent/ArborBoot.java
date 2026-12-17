@@ -15,6 +15,9 @@ final class ArborBoot {
         Side side = ArborAgent.detectSide();
         ModLoader.log("arbor agent starting on Java " + Runtime.version() + " (" + side + ")");
 
+        ModSync sync = new ModSync(side, modsDir);
+        sync.applyAtLaunch(); // before the mods load: a staged mod set goes in now, or one that never started is rolled back
+
         // Known before mods load, so onLoad can read context.gameVersion().
         GameVersion.read(null).ifPresent(ArborAgent.GAME_VERSION::set);
         CommandRegistry commands = new CommandRegistry();
@@ -24,7 +27,6 @@ final class ArborBoot {
             TreeTheme.shared().init(modsDir.toAbsolutePath().normalize().resolveSibling("config"));
         }
         List<String> mods = loader.loadAll();
-        ModSync sync = new ModSync(side, modsDir);
         bus.modSync(sync);
         ArborAgent.registerBuiltins(commands, mods, loader::reloadConfig, loader.settingsAdmin(), bus.modRegistry(), side, sync);
         sync.startHttp();

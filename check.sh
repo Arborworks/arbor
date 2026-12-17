@@ -144,6 +144,9 @@ if [ "${ARBOR_SKIP_CLIENT:-}" != 1 ] && ls "$DL"/client/libs/*natives-linux*.jar
     ARBOR_CLIENT_MODS="build/modsync-check/hello-arbor-client.jar build/test-mods/svc-provider.jar" \
     MODSYNC_EXPECT='missing config-demo; different hello-arbor-client; extra svc-provider' \
     ARBOR_CLIENT_STEPS=scripts/client-steps-modsync.sh scripts/run-test-client.sh
+  step "real client: a staged mod set is applied at launch (and confirmed), and one that never starts is rolled back"
+  scripts/run-test-apply.sh confirm
+  scripts/run-test-apply.sh abandon
   if [ -z "${ARBOR_CLIENT_STEPS+x}" ]; then
     step "real client again with 11 extra client mods: the Mods screen scrolls, a generated config screen saves"
     ARBOR_CLIENT_MODS="build/client-test-mods/config-demo.jar build/client-test-mods/filler-mods.jar" \

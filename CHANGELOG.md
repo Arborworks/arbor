@@ -194,6 +194,14 @@
   small HTTP server (JDK `HttpServer`) that serves `GET /modset.txt` and `GET /mods/<sha256>.jar` for exactly the jars in
   `client-mods/` (a request can only name a hash in the current set; 60 requests a minute per address), and the `arbor/modset`
   message carries it (`http :<port>`, or `http-public`). `url.<id>=<https url>` adds a per-mod mirror. Spec: docs/mod-set-sync.md section 5.
+- **Mod-set sync, part 3: staging, apply at launch, backup and rollback.** `ModStage` downloads the jars a client lacks
+  or has in another build into `mods-staged/<fingerprint>/` (each jar's sha256 and size checked before it is kept; a
+  per-mod mirror first, then the server's endpoint) and writes `plan.json` (`arbor-plan/1`, the layout the Arborworks pack
+  tool uses) and the pending slot. In the agent's premain, before any mod loads, `ModApply` re-hashes the stage, copies
+  `mods/` to `mods-backup/<time>/` (newest five kept), moves replaced and extra jars to `mods-disabled/<time>/` (nothing
+  is deleted), copies the new jars in and checks them; any failure restores the backup. The new set is on probation until
+  the client has started; a launch that finds it unconfirmed rolls it back (the new jars stay in `mods-disabled/`).
+  Proof: `ModApplyTest` and `scripts/run-test-apply.sh confirm|abandon` on the real client.
 
 - **Live images and key polling; a Strata game inside Minecraft.** `Client.liveImage` (a texture a mod refills from any
   thread, uploaded on the render thread; 512 px a side, 8 open, 30 updates a second), `UiCanvas.liveImage` and
