@@ -1,0 +1,16 @@
+Arbor theme art - CC0 1.0 Universal Public Domain Dedication
+
+Copyright: none. To the extent possible under law, Arbor contributors have
+waived all copyright and related or neighboring rights to the images in this
+folder (panorama_*.png, arbor_wordmark*.png, arbor_tree_icon*, arbor_splash_*.png,
+leaf_*.png, leaves_sheet.png, button*.png and their .mcmeta files, previews).
+
+These images were generated procedurally by the Python scripts in src/
+(fixed random seeds; run `python3 src/build_all.py`). They are original works:
+no Minecraft/Mojang textures, screenshots or other third-party art were copied,
+traced or sampled.
+
+You can copy, modify, distribute and perform the work, even for commercial
+purposes, all without asking permission.
+
+Full legal text: https://creativecommons.org/publicdomain/zero/1.0/legalcode

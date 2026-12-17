@@ -20,6 +20,9 @@ final class ArborBoot {
         CommandRegistry commands = new CommandRegistry();
         EventBus bus = new EventBus(commands);
         ModLoader loader = new ModLoader(modsDir, side, bus, commands);
+        if (side == Side.CLIENT) {
+            TreeTheme.shared().init(modsDir.toAbsolutePath().normalize().resolveSibling("config"));
+        }
         List<String> mods = loader.loadAll();
         ArborAgent.registerBuiltins(commands, mods, loader::reloadConfig, loader.settingsAdmin(), bus.modRegistry(), side);
         ArborBridge.install(bus);
