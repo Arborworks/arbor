@@ -54,6 +54,8 @@ final class Networking {
     /** Server-driven screens (U3b): screen messages to the client, and the client's events back. */
     static final String UI = "arbor/ui";
     static final String UI_EVENT = "arbor/uievent";
+    /** The client mod set (fingerprint, hashes, policy): docs/mod-set-sync.md. Sent after the hello, answered by the client. */
+    static final String MODSET = "arbor/modset";
     /** The registered item ids (sorted, comma separated), sent by the server on join and answered by the client. */
     static final String REGISTRY = "arbor/registry";
     /** Ticks a joining player gets to prove it has the server's registered items before it is removed. */
@@ -96,6 +98,12 @@ final class Networking {
     private final FeaturePolicies policies = new FeaturePolicies();
     private final Map<UUID, Object> arborHandles = new ConcurrentHashMap<>();
     private volatile boolean policyFileRead;
+    private volatile ModSync modSync;
+    /** Server side: players who sent a readable mod set answer (whatever it said). */
+    private final Set<UUID> modsetAnswered = ConcurrentHashMap.newKeySet();
+    /** Client side: tells the listeners about the server's mod set and the diff against this client's. */
+    private final List<BiConsumer<ModSet.Message, ModSet.Diff>> modsetListeners = new CopyOnWriteArrayList<>();
+    private volatile boolean serverModSetCurrent;
     /** Client side: the policies of the server we are connected to. */
     private volatile Map<String, String> serverPolicies = Map.of();
 
@@ -253,7 +261,88 @@ final class Networking {
 
     void playerJoined(Object player) {
         send(player, HELLO, String.join(",", mods.get()).getBytes(StandardCharsets.UTF_8), false);
+        modsetJoined(player);
         registryJoined(player);
+    }
+
+    /** The mod set sync of this side (set once by the mod loader); null: no mod set messages (tests). */
+    void modSync(ModSync sync) {
+        this.modSync = sync;
+    }
+
+    ModSync modSync() {
+        return modSync;
+    }
+
+    /** Client side: {@code listener} gets each server mod set message with the diff against this client's set. */
+    void onServerModSet(BiConsumer<ModSet.Message, ModSet.Diff> listener) {
+        modsetListeners.add(listener);
+    }
+
+    /** Whether {@link ModSync#lastServer()} belongs to the server we are connected to now. */
+    boolean serverModSetCurrent() {
+        return serverModSetCurrent;
+    }
+
+    private void modsetJoined(Object player) {
+        ModSync sync = modSync;
+        if (sync == null || sync.side() != dev.danielstephenson.arbor.api.Side.SERVER) {
+            return;
+        }
+        try {
+            send(player, MODSET, sync.serverMessage().getBytes(StandardCharsets.UTF_8), false);
+        } catch (RuntimeException e) {
+            ModLoader.log("modsync: could not send the mod set: " + e);
+            return;
+        }
+        if (sync.policy() != ModSync.Policy.REQUIRE) {
+            return;
+        }
+        UUID id = GameAccess.uuid(player);
+        dev.danielstephenson.arbor.api.Scheduler scheduler = gateScheduler;
+        if (scheduler != null && sync.graceTicks() > 0) {
+            scheduler.runLater(sync.graceTicks(), () -> {
+                if (arborPlayers.contains(id) && !modsetAnswered.contains(id) && online(player)) {
+                    kick(player, "This server needs Arbor 0.8.0 or later to check your mods (it requires the server's mod set).");
+                }
+            });
+        }
+    }
+
+    /** Server: the client's answer to the mod set message. */
+    private void judgeModSet(Object player, Player p, byte[] data) {
+        ModSync sync = modSync;
+        if (sync == null || sync.side() != dev.danielstephenson.arbor.api.Side.SERVER || !arborPlayers.contains(p.uuid())) {
+            return;
+        }
+        ModSet.Message reply;
+        try {
+            if (data.length > MAX_TO_SERVER) {
+                throw new IllegalArgumentException("too long");
+            }
+            reply = ModSet.parse(new String(data, StandardCharsets.UTF_8));
+        } catch (IllegalArgumentException e) {
+            ModLoader.log("modsync: " + p.name() + " sent an unreadable mod set (" + e.getMessage() + ")");
+            return;
+        }
+        modsetAnswered.add(p.uuid());
+        ModSync.Verdict v = sync.judge(reply);
+        ModLoader.log("modsync: " + p.name() + ": " + v.text() + "; policy " + sync.policy().wire());
+        if (!v.blocks() || sync.policy() != ModSync.Policy.REQUIRE) {
+            return;
+        }
+        long grace = sync.graceTicks();
+        String message = "This server requires its mod set: " + v.summary() + ". Open Mods, use the match button, then rejoin.";
+        dev.danielstephenson.arbor.api.Scheduler scheduler = gateScheduler;
+        if (scheduler != null && grace > 0) {
+            scheduler.runLater(grace, () -> {
+                if (online(player)) {
+                    kick(player, message);
+                }
+            });
+        } else {
+            kick(player, message);
+        }
     }
 
     /** Where the registered item ids and a scheduler for the join gate come from (set once by the event bus). */
@@ -304,6 +393,7 @@ final class Networking {
     void playerLeft(Object player) {
         try {
             registryOk.remove(GameAccess.uuid(player));
+            modsetAnswered.remove(GameAccess.uuid(player));
             arborPlayers.remove(GameAccess.uuid(player));
             uiVersions.remove(GameAccess.uuid(player));
             arborHandles.remove(GameAccess.uuid(player));
@@ -334,6 +424,7 @@ final class Networking {
         serverUiVersion = 0;
         serverPolicies = Map.of();
         serverMods = List.of();
+        serverModSetCurrent = false;
     }
 
     /** Arbor's own listener for the server's hello (client side): {@code listener} gets the server's mod ids. */
@@ -472,6 +563,10 @@ final class Networking {
             }
             return;
         }
+        if (channel.equals(MODSET)) {
+            judgeModSet(player, p, data);
+            return;
+        }
         if (channel.equals(CAPS)) {
             if (arborPlayers.contains(p.uuid())) { // only after the hello
                 int agreed = UiWire.negotiate(UiWireLimits.VERSION, UiWire.parseUiVersion(
@@ -497,6 +592,28 @@ final class Networking {
         }
     }
 
+    /** Client: the server's mod set arrived: keep it, log the comparison, answer with this client's set. */
+    private void clientModSet(byte[] data) {
+        ModSync sync = modSync;
+        if (sync == null || sync.side() != dev.danielstephenson.arbor.api.Side.CLIENT) {
+            return;
+        }
+        ModSet.Message m;
+        try {
+            m = ModSet.parse(new String(data, StandardCharsets.UTF_8));
+        } catch (IllegalArgumentException e) {
+            ModLoader.log("modsync: the server's mod set is unreadable (" + e.getMessage() + ")");
+            return;
+        }
+        ModSet.Diff diff = sync.serverMessage(m);
+        serverModSetCurrent = true;
+        String mine = sync.fingerprint();
+        ModLoader.log("modsync: server mod set fp " + m.fingerprint() + ", this client fp " + mine + ", policy " + m.policy()
+                + ": " + diff.summary());
+        sendToServer(MODSET, sync.clientReply().getBytes(StandardCharsets.UTF_8));
+        modsetListeners.forEach(l -> safely("mod set", () -> l.accept(m, diff)));
+    }
+
     private void fromServer(String channel, byte[] data) {
         if (channel.equals(REGISTRY)) {
             String mine = String.join(",", registered.get());
@@ -515,6 +632,12 @@ final class Networking {
             sendToServer(HELLO, String.join(",", mods.get()).getBytes(StandardCharsets.UTF_8));
             sendToServer(CAPS, UiWire.capability().getBytes(StandardCharsets.UTF_8));
             serverReady.forEach(l -> safely("server ready", () -> l.accept(serverMods)));
+            return;
+        }
+        if (channel.equals(MODSET)) {
+            if (serverHasArbor) {
+                clientModSet(data);
+            }
             return;
         }
         if (channel.equals(CAPS)) {

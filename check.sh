@@ -136,6 +136,14 @@ if [ "${ARBOR_SKIP_CLIENT:-}" != 1 ] && ls "$DL"/client/libs/*natives-linux*.jar
   step "real $VERSION client with a really registered item (hello-registry on both sides)"
   ARBOR_SERVER_MODS=build/jars/hello-registry.jar ARBOR_CLIENT_MODS=build/jars/hello-registry.jar \
     ARBOR_CLIENT_STEPS=scripts/client-steps-registry.sh scripts/run-test-client.sh
+  step "real client whose mod set differs from the server's: the handshake names missing / different / extra, policy require removes it"
+  mkdir -p build/modsync-check
+  cp build/jars/hello-arbor-client.jar build/modsync-check/hello-arbor-client.jar
+  python3 -I -c 'import zipfile; z = zipfile.ZipFile("build/modsync-check/hello-arbor-client.jar", "a"); z.writestr("rebuilt.txt", "same version, other file"); z.close()'
+  ARBOR_MODSYNC_POLICY=require ARBOR_SERVER_CLIENT_MODS="build/jars/hello-arbor-client.jar build/client-test-mods/config-demo.jar" \
+    ARBOR_CLIENT_MODS="build/modsync-check/hello-arbor-client.jar build/test-mods/svc-provider.jar" \
+    MODSYNC_EXPECT='missing config-demo; different hello-arbor-client; extra svc-provider' \
+    ARBOR_CLIENT_STEPS=scripts/client-steps-modsync.sh scripts/run-test-client.sh
   if [ -z "${ARBOR_CLIENT_STEPS+x}" ]; then
     step "real client again with 11 extra client mods: the Mods screen scrolls, a generated config screen saves"
     ARBOR_CLIENT_MODS="build/client-test-mods/config-demo.jar build/client-test-mods/filler-mods.jar" \

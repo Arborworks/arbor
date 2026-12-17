@@ -97,6 +97,19 @@ final class EventBus implements ArborBridge.Sink {
     private final TitleDecor titleDecor = new TitleDecor(theme, () -> modRegistry.mods().size());
     private final ModsMenu modsMenu = new ModsMenu(modRegistry, client, network::serverMods, network::serverHasArbor, theme);
 
+    /** The mod set sync of this side (docs/mod-set-sync.md). */
+    void modSync(ModSync sync) {
+        network.modSync(sync);
+    }
+
+    ModSync modSync() {
+        return network.modSync();
+    }
+
+    Networking network() {
+        return network;
+    }
+
     EventBus(CommandRegistry commands) {
         this.commands = commands;
         network.onServerHello(modsMenu::serverJoined);

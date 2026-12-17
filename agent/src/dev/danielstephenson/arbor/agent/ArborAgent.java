@@ -84,12 +84,13 @@ public final class ArborAgent {
 
     /**
      * {@code /arbor} lists the loaded mods; {@code /arbor reload <mod>} (level 3) re-reads a mod's config file;
-     * {@code /arbor report} (level 2) saves a support report. With {@code admin}: {@code /arbor settings} lists the shared
+     * {@code /arbor report} (level 2) saves a support report; {@code /arbor fingerprint} (with a {@link ModSync}) prints the code of this
+     * side's client mod set. With {@code admin}: {@code /arbor settings} lists the shared
      * config values, {@code settings resend} pushes them to joined Arbor clients, {@code settings reload} re-reads the
      * config files first (operators, level 3; the console always may).
      */
     static void registerBuiltins(CommandRegistry commands, List<String> mods, java.util.function.Function<String, String> reload,
-                                 SettingsAdmin admin, ModRegistry registry, Side side) {
+                                 SettingsAdmin admin, ModRegistry registry, Side side, ModSync sync) {
         dev.danielstephenson.arbor.api.CommandBuilder builder = commands.forMod("arbor").command("arbor");
         builder.literal("reload", sub -> {
             sub.permission(3);
@@ -118,6 +119,13 @@ public final class ArborAgent {
                     lines.forEach(l -> sender.reply("  " + l));
                 });
             });
+        }
+        if (sync != null) {
+            builder.literal("fingerprint", c -> c.executes(sender -> {
+                List<ModSet.Entry> set = sync.local();
+                sender.reply("arbor: client mod set fingerprint " + ModSet.fingerprint(set) + " (" + set.size() + " mod(s) in "
+                        + sync.setDir().getFileName() + "/, policy " + sync.policy().wire() + ")");
+            }));
         }
         builder.literal("report", c -> c.permission(2).executes(sender -> {
             try {
