@@ -147,6 +147,8 @@ if [ "${ARBOR_SKIP_CLIENT:-}" != 1 ] && ls "$DL"/client/libs/*natives-linux*.jar
   step "real client: a staged mod set is applied at launch (and confirmed), and one that never starts is rolled back"
   scripts/run-test-apply.sh confirm
   scripts/run-test-apply.sh abandon
+  step "real client end to end: join a server with a different mod set, accept the one-click fix, relaunch, now the same mods"
+  scripts/test-modsync-fix.sh
   if [ -z "${ARBOR_CLIENT_STEPS+x}" ]; then
     step "real client again with 11 extra client mods: the Mods screen scrolls, a generated config screen saves"
     ARBOR_CLIENT_MODS="build/client-test-mods/config-demo.jar build/client-test-mods/filler-mods.jar" \

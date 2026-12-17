@@ -18,6 +18,7 @@
 # ARBOR_PACK_ZIP (a resource pack zip served instead of the test pack),
 # ARBOR_HELLO (default 1; 0 leaves out the hello-arbor example mods, so screenshots show only your mods and
 # the checks wait for Arbor's own join and network lines instead of the example mods' proofs),
+# ARBOR_CLIENT_KEEP_MODS (1: do not copy any mod into the client's mods/ folder; for a second launch of ARBOR_CLIENT_DIR),
 # ARBOR_SERVER_CLIENT_MODS (jars for the server's client-mods/ folder: the set a client is expected to run, see
 # docs/mod-set-sync.md), ARBOR_MODSYNC_POLICY (allow|warn|require, written to the server's config/arbor-modsync.properties),
 # ARBOR_MODSYNC_HTTP_PORT (the server's download endpoint on 127.0.0.1:<port>),
@@ -98,9 +99,12 @@ fi
 
 # Client: the example client mod (+ extras); options read from the 26.3 Options class (javap/strings):
 # skip first-run screens, small and slow on purpose (software rendering), sound off, OpenGL.
-[ "$HELLO" = 0 ] || cp build/jars/hello-arbor-client.jar "$GAME/mods/"
+# ARBOR_CLIENT_KEEP_MODS=1: the game dir's mods/ is left exactly as it is (a second launch of the same ARBOR_CLIENT_DIR).
 python3 -I scripts/write-servers-dat.py "$GAME/servers.dat" "127.0.0.1:$PORT" "${ARBOR_CLIENT_PACK:-1}"
-for j in ${ARBOR_CLIENT_MODS:-}; do cp "$j" "$GAME/mods/"; done
+if [ "${ARBOR_CLIENT_KEEP_MODS:-}" != 1 ]; then
+  [ "$HELLO" = 0 ] || cp build/jars/hello-arbor-client.jar "$GAME/mods/"
+  for j in ${ARBOR_CLIENT_MODS:-}; do cp "$j" "$GAME/mods/"; done
+fi
 cat > "$GAME/options.txt" <<'EOF'
 onboardAccessibility:false
 skipMultiplayerWarning:true

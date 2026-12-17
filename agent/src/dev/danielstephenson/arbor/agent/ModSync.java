@@ -69,6 +69,22 @@ final class ModSync {
         return modsDir;
     }
 
+    /** The game directory: the folder that holds {@code mods/}, {@code mods-staged/} and {@code config/}. */
+    Path gameDir() {
+        return modsDir.getParent();
+    }
+
+    private volatile String serverHost = "";
+
+    /** Client: the host the player joined (without a port), for the server's {@code http :<port>} download line. */
+    String serverHost() {
+        return serverHost;
+    }
+
+    void serverHost(String host) {
+        this.serverHost = host == null ? "" : host;
+    }
+
     /** Client, premain: applies a staged set (or rolls back one that never started) before any mod loads. */
     void applyAtLaunch() {
         if (side != Side.CLIENT) {

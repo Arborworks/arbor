@@ -95,7 +95,7 @@ final class EventBus implements ArborBridge.Sink {
     private final WorldModSetNotices worldModSets = new WorldModSetNotices(() -> modRegistry.modsDir());
     private final TreeTheme theme = TreeTheme.shared();
     private final TitleDecor titleDecor = new TitleDecor(theme, () -> modRegistry.mods().size());
-    private final ModsMenu modsMenu = new ModsMenu(modRegistry, client, network::serverMods, network::serverHasArbor, theme);
+    private final ModsMenu modsMenu = new ModsMenu(modRegistry, client, network::serverMods, network::serverHasArbor, theme, network::modSync);
 
     /** The mod set sync of this side (docs/mod-set-sync.md). */
     void modSync(ModSync sync) {
@@ -113,6 +113,16 @@ final class EventBus implements ArborBridge.Sink {
     EventBus(CommandRegistry commands) {
         this.commands = commands;
         network.onServerHello(modsMenu::serverJoined);
+        network.onServerModSet((message, diff) -> {
+            if (!diff.matches() && !"allow".equals(message.policy())) {
+                try { // a short chat line: how to fix it, in the player's own words
+                    client.client(gameClient).showMessage("\u00a7e[Arbor] This server's mods differ from yours (" + diff.summary()
+                            + "). Open Mods and choose Match the server's mods.");
+                } catch (RuntimeException e) {
+                    ModLoader.log("modsync: could not show the chat hint: " + e);
+                }
+            }
+        });
         converters.put(HookPoint.SERVER_STARTED, (a, b) -> server);
         converters.put(HookPoint.SERVER_TICK, (a, b) -> server);
         converters.put(HookPoint.SERVER_STOPPING, (a, b) -> server);
