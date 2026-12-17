@@ -157,6 +157,9 @@ final class PackSource {
             if (!url.isEmpty() && !ModSync.validUrl(url)) {
                 throw new Refused(id + ": the url is not an http(s) address without spaces");
             }
+            if (!ModSet.validIdAndVersion(id, v)) {
+                throw new Refused(id + " " + v + ": the id or the version has characters the mod set message does not allow");
+            }
             entries.add(new ModSet.Entry(id, v, sha, size, url, jar.getFileName().toString()));
             files.put(sha, jar);
         }
@@ -193,7 +196,11 @@ final class PackSource {
             if (!ModSync.validUrl(url)) {
                 throw new Refused(id + ": the url is not an http(s) address without spaces");
             }
-            entries.add(new ModSet.Entry(id, text(m, "version", "the feed mod " + id), text(m, "sha256", "the feed mod " + id),
+            String version = text(m, "version", "the feed mod " + id);
+            if (!ModSet.validIdAndVersion(id, version)) {
+                throw new Refused(id + " " + version + ": the id or the version has characters the mod set message does not allow");
+            }
+            entries.add(new ModSet.Entry(id, version, text(m, "sha256", "the feed mod " + id),
                     number(m, "size", "the feed mod " + id), url, ""));
         }
         for (ModSet.Entry e : entries) {

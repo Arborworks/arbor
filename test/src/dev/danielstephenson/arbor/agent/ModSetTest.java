@@ -362,6 +362,20 @@ public final class ModSetTest {
                     checks++;
                 }
             }
+            // an id or version the clients' parser would refuse is refused when the set is loaded, not discovered by every client
+            yes(ModSet.validIdAndVersion("alpha", "1.0.0"), "a plain id and version are valid");
+            for (String[] bad : new String[][] {{"Alpha", "1"}, {"al pha", "1"}, {"alpha", "1 0"}, {"alpha", ""}, {"alpha\nmod", "1"}}) {
+                yes(!ModSet.validIdAndVersion(bad[0], bad[1]), "invalid id/version refused: " + bad[0] + " " + bad[1]);
+            }
+            String badId = feed.replace("\"id\": \"alpha\"", "\"id\": \"Al pha\"");
+            if (!badId.equals(feed)) {
+                try {
+                    PackSource.fromFeed(base, (url, limit) -> badId.getBytes(StandardCharsets.UTF_8));
+                    yes(false, "a feed with an invalid id was accepted");
+                } catch (PackSource.Refused ok) {
+                    yes(ok.getMessage().contains("characters the mod set message does not allow"), "refused for the id, not the fingerprint: " + ok.getMessage());
+                }
+            }
             try {
                 PackSource.fromFeed(base, (url, limit) -> { throw new IOException("HTTP 503"); });
                 yes(false, "an unreachable feed was accepted");
