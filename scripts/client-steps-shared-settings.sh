@@ -14,14 +14,14 @@ client_click 153 108
 wait_client 'mods screen: 1 client mod(s), 1 server mod(s)' 30
 sleep 2
 client_shot 40-mods-screen-server-settings
-# Configure Config Demo: volume is "set by server", greeting "needs restart"
-client_click 510 395
+# Configure Config Demo (y 341; the list scrolls, Done stays at y 523; Back on the config screen is y 491): volume is "set by server", greeting "needs restart"
+client_click 510 341
 wait_client 'mods screen: opening the config screen of config-demo' 20
 sleep 2
 client_shot 41-config-screen-set-by-server
-client_click 510 479
-sleep 2
 client_click 510 491
+sleep 2
+client_click 510 523
 sleep 2
 # the player's own file never got the server's value
 grep -q '^volume=3' "$GAME/config/config-demo.properties" && ! grep -q 'volume=11' "$GAME/config/config-demo.properties" \
@@ -41,12 +41,12 @@ sleep 2
 client_click 153 108
 sleep 3
 client_shot 43-mods-screen-after-live-change
-client_click 510 395
+client_click 510 341
 sleep 3
 client_shot 44-config-screen-after-live-change
-client_click 510 479
-sleep 2
 client_click 510 491
+sleep 2
+client_click 510 523
 sleep 2
 grep -q '^volume=3' "$GAME/config/config-demo.properties" || { echo "own file changed by the live update" >&2; exit 1; }
 # Disconnect: the player's own values are back

@@ -21,8 +21,8 @@ client_shot 30-mods-scroll-top
 client_wheel_down 510 300 40
 sleep 2
 client_shot 31-mods-scroll-bottom
-# Configure Config Demo: the screen made from the mod's properties
-client_click 510 335
+# Configure Config Demo (first button once scrolled to the bottom; the report and tree-theme rows below it keep it at this height): the screen made from the mod's properties
+client_click 510 291
 wait_client 'mods screen: opening the config screen of config-demo' 20
 sleep 2
 client_shot 32-auto-config-screen

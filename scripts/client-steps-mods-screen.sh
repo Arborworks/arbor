@@ -21,8 +21,8 @@ client_click 153 108
 wait_client 'mods screen: 1 client mod(s), 1 server mod(s)' 20
 sleep 2
 client_shot 22-mods-screen
-# Its Configure button (the screen is centred, so the tree-theme row above Done moves it up half a row) opens the example mod's config screen; Close returns to the Mods screen
-client_click 510 335
+# Its Configure button (the screen is centred: the report and tree-theme rows above Done move Configure up one row and Done down one row) opens the example mod's config screen; Close returns to the Mods screen
+client_click 510 311
 wait_client 'mods screen: opening the config screen of hello-arbor-client' 20
 sleep 2
 client_shot 23-config-screen
@@ -31,7 +31,7 @@ wait_client 'config screen closed' 20
 sleep 2
 client_shot 24-back-on-mods-screen
 # Done returns to the pause menu it was opened from
-client_click 510 479
+client_click 510 503
 sleep 2
 client_shot 25-back-on-pause-menu
 # Disconnect: the leave-world event fires (quick-play started us on a server, so the game then shows the
