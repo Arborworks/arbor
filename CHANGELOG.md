@@ -12,6 +12,11 @@
   "lost", not as "never set". Default method returns `PlayerSave.UNSUPPORTED` (reads empty, writes throw). No new hook points.
   Proof: `PlayerSaveTagsTest`, `ModRobustnessTest`; javap of 26.3 (`Entity.entityTags/addTag/removeTag`, "Tags" saved and loaded);
   the real-server crash run is in the economy mod's `scripts/run-economy-crash-test.sh`.
+- **Fixed: a mod recipe with an unknown ingredient stopped the whole server (0.8.0 is affected).** In 26.3 recipes load as a registry, so
+  one `minecraft:whaet` made the game fail with "Failed to load datapacks, can't proceed with server load". `RecipePacks` now leaves out (and logs the
+  mod, the recipe and the id) a recipe with an unknown ingredient item, `minecraft:air`, an unknown stand-in or use-remainder item, or an unknown consume
+  effect; all other recipes load. Tags are not checked (not known yet); an unknown tag may still stop the load (docs/hooks.md). If the registry cannot be
+  read, nothing is dropped. Proof: unit checks in `ModRobustnessTest.recipes`; `tests/data-mods/bad-recipe` + `scripts/run-test-server.sh` written, NOT yet run on a real server.
 - **Map images (0.9.0).** `Server.mapImages()` -> `MapImages.create(int[] argb)` allocates a new map id from the game's own counter and draws a
   128 x 128 picture on a locked map that vanilla clients show in hand and in item frames; `MapImage.setPixels` redraws it for every copy
   (cartography-table copies share the id), `MapImage.give(Player, name, lore)` hands out a named filled map, `MapImages.get(id)` answers only

@@ -857,6 +857,35 @@ public final class ModRobustnessTest {
         Map<String, String> files = packs.files("demo", id -> false);
         check(files.keySet().equals(java.util.Set.of("pack.mcmeta", "data/demo/recipe/pie_recipe.json"))
                 && files.get("pack.mcmeta").contains("\"min_format\":121"), "pack files " + files.keySet());
+        // Unknown ingredient ids (0.8.0: the whole server stopped on one). The game knows wheat, dirt, speed and bowl only.
+        java.util.Set<String> gameItems = java.util.Set.of("minecraft:wheat", "minecraft:dirt", "minecraft:bread", "minecraft:pumpkin_pie", "minecraft:bowl");
+        java.util.Set<String> gameEffects = java.util.Set.of("minecraft:speed");
+        RecipePacks bad = new RecipePacks();
+        bad.configure(work.resolve("packs2"), id -> id.equals("demo:pie") ? Optional.of(handle) : Optional.empty());
+        bad.add("demo", "demo:good", RecipeSpec.shapeless("minecraft:bread", 1, "minecraft:wheat", "#demo:any_tag"));
+        bad.add("demo", "demo:typo_shapeless", RecipeSpec.shapeless("minecraft:bread", 1, "minecraft:whaet"));
+        bad.add("demo", "demo:typo_shaped", RecipeSpec.shaped("minecraft:bread", 1, "ab").key('a', "minecraft:wheat").key('b', "minecraft:whaet"));
+        bad.add("demo", "demo:air", RecipeSpec.shapeless("minecraft:bread", 1, "minecraft:air"));
+        bad.add("demo", "demo:virtual_ok", RecipeSpec.shapeless("demo:pie", 1, "minecraft:dirt"));
+        Map<String, String> badFiles = bad.files("demo", gameItems::contains, gameItems::contains, gameEffects::contains);
+        check(badFiles.keySet().equals(java.util.Set.of("pack.mcmeta", "data/demo/recipe/good.json", "data/demo/recipe/virtual_ok.json")),
+                "bad ingredients left out, tag and good recipes kept: " + badFiles.keySet());
+        ItemSpec soup = ItemSpec.stand("minecraft:bread").food(4, 2f).useRemainder("minecraft:bowl").consumeEffect("minecraft:speed", 10, 0);
+        ItemSpec[] current = {soup};
+        RecipePacks vp = new RecipePacks();
+        vp.configure(work.resolve("packs3"), id -> id.equals("demo:soup") ? Optional.of(new ItemHandle() {
+            public String id() { return "demo:soup"; }
+            public ItemSpec spec() { return current[0]; }
+            public boolean give(dev.danielstephenson.arbor.api.Player p, int n) { return false; }
+        }) : Optional.empty());
+        RecipeSpec soupRecipe = RecipeSpec.shapeless("demo:soup", 1, "minecraft:dirt");
+        check(vp.unknownId(soupRecipe, gameItems::contains, gameEffects::contains).isEmpty(), "a sound virtual result is kept");
+        current[0] = ItemSpec.stand("minecraft:no_such").food(4, 2f);
+        check(vp.unknownId(soupRecipe, gameItems::contains, gameEffects::contains).orElse("").contains("stand-in minecraft:no_such"), "unknown stand-in");
+        current[0] = ItemSpec.stand("minecraft:bread").food(4, 2f).useRemainder("minecraft:no_bowl");
+        check(vp.unknownId(soupRecipe, gameItems::contains, gameEffects::contains).orElse("").contains("use-remainder minecraft:no_bowl"), "unknown remainder");
+        current[0] = ItemSpec.stand("minecraft:bread").food(4, 2f).consumeEffect("minecraft:no_effect", 10, 0);
+        check(vp.unknownId(soupRecipe, gameItems::contains, gameEffects::contains).orElse("").contains("effect minecraft:no_effect"), "unknown effect");
         check(packs.ids("demo").equals(List.of("demo:pie_recipe", "demo:bad")) && packs.files("other", id -> true).isEmpty(), "ids and empty mods");
         List<Runnable> attempts = List.of(
                 () -> RecipeSpec.shaped("Demo:pie", 1, "a"),
