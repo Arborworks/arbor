@@ -183,6 +183,13 @@
   `Player.dropItem(item, count)` (#34); `ModConfig.reload()`, `ModConfig.onReload(callback)` and the operator command
   `/arbor reload <mod>` (#35, permission level 3; `onConfigChanged` also fires). Default methods throw "needs Arbor 0.8.0
   or later" on an older Arbor.
+- **Mod-set sync, part 1: fingerprint, handshake and server policy.** A server lists the jars a client should run in
+  `client-mods/`; each joining Arbor client is sent the set (id, version, sha256 per jar, and a 12-hex fingerprint) on
+  the new `arbor/modset` channel (after the unchanged `arbor/hello`; older peers ignore it) and answers with its own.
+  The server logs the diff (missing / different / extra), and `config/arbor-modsync.properties` sets the policy:
+  `allow`, `warn` (default) or `require` (a client missing or differing from the set is removed after a grace period
+  with a readable message). `/arbor fingerprint` prints the code. Format and test vectors: docs/mod-set-sync.md.
+  Proof: `ModSetTest` (`./gradlew :test:modSetTest`) and `scripts/client-steps-modsync.sh` on a real client.
 
 - **Live images and key polling; a Strata game inside Minecraft.** `Client.liveImage` (a texture a mod refills from any
   thread, uploaded on the render thread; 512 px a side, 8 open, 30 updates a second), `UiCanvas.liveImage` and
