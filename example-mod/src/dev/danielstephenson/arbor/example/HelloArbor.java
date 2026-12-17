@@ -593,6 +593,7 @@ public final class HelloArbor implements ArborMod {
         petsAiPack(context);
         effects(context);
         models(context);
+        mapImages(context);
         serverFacts(context);
     }
 
@@ -647,6 +648,71 @@ public final class HelloArbor implements ArborMod {
                 }
             }
             log.info("fx bad input refused " + refused + " of " + bad.length);
+        });
+    }
+
+    /** A 128 x 128 test picture: a diagonal gradient, or (inverted) its opposite, with a transparent corner. */
+    private static int[] testPicture(boolean inverted) {
+        int[] argb = new int[dev.danielstephenson.arbor.api.MapImages.SIZE * dev.danielstephenson.arbor.api.MapImages.SIZE];
+        for (int y = 0; y < 128; y++) {
+            for (int x = 0; x < 128; x++) {
+                int r = inverted ? 255 - x * 2 : x * 2;
+                int g = inverted ? y * 2 : 255 - y * 2;
+                argb[y * 128 + x] = x < 8 && y < 8 ? 0 : 0xFF000000 | (r << 16) | (g << 8) | 0x40;
+            }
+        }
+        return argb;
+    }
+
+    /**
+     * Picture maps: {@code /arbormap <player>} makes a picture map and gives it, {@code /arbormapagain} redraws the same id,
+     * {@code /arbormapbad <player>} proves the refusals. Proved by scripts/run-test-server.sh (not yet run; see CHANGELOG).
+     */
+    private static void mapImages(ModContext context) {
+        ModLogger log = context.logger();
+        Commands commands = context.commands();
+        dev.danielstephenson.arbor.api.MapImage[] made = new dev.danielstephenson.arbor.api.MapImage[1];
+        commands.command("arbormap").permission(2).argument("target", ArgType.PLAYER).executes(sender -> {
+            Player target = sender.args().player("target");
+            var maps = context.server().mapImages();
+            made[0] = maps.create(testPicture(false));
+            boolean gave = made[0].give(target, "Arbor test picture", java.util.List.of("made by the example mod"));
+            log.info("map made: id " + made[0].id() + " given " + gave + " found " + maps.get(made[0].id()).isPresent());
+        });
+        commands.command("arbormapagain").permission(2).executes(sender -> {
+            if (made[0] == null) {
+                log.info("map again: none made");
+                return;
+            }
+            made[0].setPixels(testPicture(true));
+            log.info("map redrawn: id " + made[0].id());
+        });
+        commands.command("arbormapfind").permission(2).argument("id", ArgType.INTEGER).executes(sender -> {
+            int id = sender.args().integer("id");
+            log.info("map find: id " + id + " found " + context.server().mapImages().get(id).isPresent());
+        });
+        commands.command("arbormapbad").permission(2).argument("target", ArgType.PLAYER).executes(sender -> {
+            Player target = sender.args().player("target");
+            var maps = context.server().mapImages();
+            Runnable[] bad = {
+                    () -> maps.create(null),
+                    () -> maps.create(new int[10]),
+                    () -> made[0].setPixels(new int[3]),
+                    () -> made[0].give(null, "x", null),
+                    () -> made[0].give(target, "x".repeat(65), null),
+                    () -> made[0].give(target, null, java.util.List.of("a\nb"))};
+            int refused = 0;
+            for (Runnable r : bad) {
+                try {
+                    r.run();
+                } catch (IllegalArgumentException e) {
+                    refused++;
+                }
+            }
+            // unknown ids are never handed out: the next id (nobody has made it; id 0 is this mod's own map in a fresh world), a far one and a negative one.
+            // That an EXISTING map this mod did not make is refused is checked on the ownership rule in ReachChecks (MapRules.isMarked), not here.
+            boolean none = maps.get(made[0].id() + 1).isEmpty() && maps.get(999_999).isEmpty() && maps.get(-1).isEmpty();
+            log.info("map bad input refused " + refused + " of " + bad.length + ", foreign ids refused " + none);
         });
     }
 

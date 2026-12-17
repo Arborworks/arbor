@@ -70,8 +70,22 @@ final class RecipePacks {
         }
         for (String modId : new java.util.TreeSet<>(byMod.keySet())) {
             try {
-                Predicate<String> known = id -> GameAccess.unchecked("item registry", () -> itemExists(repository, id));
-                Map<String, String> files = files(modId, known);
+                Predicate<String> known = id -> GameAccess.unchecked("item registry", () -> registryHas(repository, "ITEM", id));
+                // The ingredient, remainder and effect checks only drop recipes when they can be made: if the registry
+                // cannot be asked on this game version, every id counts as known (today's behaviour).
+                boolean[] told = {false};
+                Function<String, Predicate<String>> lenient = registry -> id -> {
+                    try {
+                        return registryHas(repository, registry, id);
+                    } catch (ReflectiveOperationException | RuntimeException e) {
+                        if (!told[0]) {
+                            told[0] = true;
+                            ModLoader.log("recipes of " + modId + ": cannot check ids against the " + registry + " registry (" + e + "); not leaving recipes out");
+                        }
+                        return true;
+                    }
+                };
+                Map<String, String> files = files(modId, known, lenient.apply("ITEM"), lenient.apply("MOB_EFFECT"));
                 if (files.isEmpty()) {
                     continue;
                 }
@@ -92,6 +106,17 @@ final class RecipePacks {
 
     /** pack.mcmeta plus {@code data/<ns>/recipe/<path>.json} per recipe, as relative path -> text. */
     Map<String, String> files(String modId, Predicate<String> vanillaItemExists) {
+        return files(modId, vanillaItemExists, id -> true, id -> true);
+    }
+
+    /**
+     * Like {@link #files(String, Predicate)}, and a recipe is also left out (and logged with the mod, the recipe and the
+     * bad id) when an id the game decodes in its file is not there: an ingredient item, the stand-in, the use-remainder
+     * item, a consume effect. In 26.3 recipes load as a registry, so one such id would stop the whole server.
+     * {@code itemKnown} and {@code effectKnown} answer for game items and mob effects.
+     */
+    Map<String, String> files(String modId, Predicate<String> vanillaItemExists, Predicate<String> itemKnown,
+                              Predicate<String> effectKnown) {
         Map<String, String> out = new LinkedHashMap<>();
         Map<String, RecipeSpec> recipes = byMod.getOrDefault(modId, Map.of());
         Map<String, RecipeSpec> copy;
@@ -102,6 +127,11 @@ final class RecipePacks {
             Optional<String> result = result(spec, vanillaItemExists);
             if (result.isEmpty()) {
                 ModLoader.log("recipe " + id + " left out: result " + spec.result() + " is neither a defined item nor a game item");
+                return;
+            }
+            Optional<String> bad = unknownId(spec, itemKnown, effectKnown);
+            if (bad.isPresent()) {
+                ModLoader.log("recipe " + id + " of mod " + modId + " left out: " + bad.get());
                 return;
             }
             int colon = id.indexOf(':');
@@ -115,6 +145,40 @@ final class RecipePacks {
                 + ",\"min_format\":" + PACK_FORMAT + ",\"max_format\":" + PACK_FORMAT + "}}");
         withMeta.putAll(out);
         return withMeta;
+    }
+
+    /**
+     * The first id in the recipe's file that the game would refuse, as a log phrase, or empty. Tags ({@code #...}) are
+     * not checked: they are not known when the pack is written (data packs define them later) and a tag that no pack
+     * defines may stop the load too (see docs/hooks.md, "Recipes"); {@code minecraft:air} is refused by the game's
+     * ingredient codec ("Ingredient can't contain air").
+     */
+    Optional<String> unknownId(RecipeSpec spec, Predicate<String> itemKnown, Predicate<String> effectKnown) {
+        List<String> ingredients = spec.shaped()
+                ? new java.util.ArrayList<>(new java.util.TreeMap<>(spec.key()).values()) : spec.ingredients();
+        for (String i : ingredients) {
+            if (!i.startsWith("#") && (i.equals("minecraft:air") || !itemKnown.test(i))) {
+                return Optional.of("ingredient " + i + " is not a game item");
+            }
+        }
+        Optional<ItemHandle> virtual = items.apply(spec.result());
+        if (virtual.isPresent()) {
+            ItemSpec item = virtual.get().spec();
+            if (!itemKnown.test(item.standIn())) {
+                return Optional.of("stand-in " + item.standIn() + " is not a game item");
+            }
+            if (item.food() != null) {
+                if (item.food().remainder() != null && !itemKnown.test(item.food().remainder())) {
+                    return Optional.of("use-remainder " + item.food().remainder() + " is not a game item");
+                }
+                for (ItemSpec.Effect e : item.food().effects()) {
+                    if (!effectKnown.test(e.id())) {
+                        return Optional.of("effect " + e.id() + " is not a game effect");
+                    }
+                }
+            }
+        }
+        return Optional.empty();
     }
 
     /** The recipe file. */
@@ -228,9 +292,10 @@ final class RecipePacks {
         }
     }
 
-    private static boolean itemExists(Object gameObject, String id) throws ReflectiveOperationException {
+    /** Whether {@code BuiltInRegistries.<field>} ({@code ITEM}, {@code MOB_EFFECT}) has the id. */
+    private static boolean registryHas(Object gameObject, String field, String id) throws ReflectiveOperationException {
         Object parsed = Reflect.call(Reflect.gameClass(gameObject, P + "resources.Identifier"), "tryParse", id);
-        Object registry = Reflect.gameClass(gameObject, P + "core.registries.BuiltInRegistries").getField("ITEM").get(null);
+        Object registry = Reflect.gameClass(gameObject, P + "core.registries.BuiltInRegistries").getField(field).get(null);
         return parsed != null && (Boolean) Reflect.call(registry, "containsKey", parsed);
     }
 

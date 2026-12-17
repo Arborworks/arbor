@@ -90,6 +90,16 @@ public interface Server {
         throw new UnsupportedOperationException("Server.models needs Arbor 0.8.0 or later");
     }
 
+    /**
+     * Pictures on filled maps that vanilla clients show in hand and in item frames (see {@link MapImages}). Each mod
+     * gets its own view.
+     *
+     * @since 0.9.0
+     */
+    default MapImages mapImages() {
+        throw new UnsupportedOperationException("Server.mapImages needs Arbor 0.9.0 or later");
+    }
+
     /** The live entity with this uuid in any dimension (loaded chunks only), or empty. */
     default Optional<EntityHandle> entity(UUID uuid) {
         return Optional.empty();

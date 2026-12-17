@@ -12,6 +12,22 @@
   "lost", not as "never set". Default method returns `PlayerSave.UNSUPPORTED` (reads empty, writes throw). No new hook points.
   Proof: `PlayerSaveTagsTest`, `ModRobustnessTest`; javap of 26.3 (`Entity.entityTags/addTag/removeTag`, "Tags" saved and loaded);
   the real-server crash run is in the economy mod's `scripts/run-economy-crash-test.sh`.
+- **Fixed: a mod recipe with an unknown ingredient stopped the whole server (0.8.0 is affected).** In 26.3 recipes load as a registry, so
+  one `minecraft:whaet` made the game fail with "Failed to load datapacks, can't proceed with server load". `RecipePacks` now leaves out (and logs the
+  mod, the recipe and the id) a recipe with an unknown ingredient item, `minecraft:air`, an unknown stand-in or use-remainder item, or an unknown consume
+  effect; all other recipes load. Tags are not checked (not known yet); an unknown tag may still stop the load (docs/hooks.md). If the registry cannot be
+  read, nothing is dropped. Proof: unit checks in `ModRobustnessTest.recipes`; `tests/data-mods/bad-recipe` + `scripts/run-test-server.sh` written, NOT yet run on a real server.
+- **Map images (0.9.0).** `Server.mapImages()` -> `MapImages.create(int[] argb)` allocates a new map id from the game's own counter and draws a
+  128 x 128 picture on a locked map that vanilla clients show in hand and in item frames; `MapImage.setPixels` redraws it for every copy
+  (cartography-table copies share the id), `MapImage.give(Player, name, lore)` hands out a named filled map, `MapImages.get(id)` answers only
+  for maps this mod made (a mark in the saved map's centre that no ordinary map has; a player's map is never returned or changed). The game saves the
+  pixels in `data/minecraft/maps/<id>.dat`, so the picture and a normal map stay in the world when the mod is removed (design A, `docs/design-map-images.md`).
+  ARGB -> map palette conversion is pure code (`MapPalette`, unit-tested with the 26.3 colour table). Limits: 256 new pictures per mod per run, exact
+  128 x 128 size, name and lore lengths. Server-thread only, enforced. Default method throws "needs Arbor 0.9.0 or later". No new hook points (no
+  TransformCheck rows). Proof so far: unit checks in `ReachChecks.mapImageChecks` (run); `/arbormap`, `/arbormapagain`, `/arbormapbad` and their assertions in
+  `scripts/run-test-server.sh` are written but NOT yet run on a real server. See docs/hooks.md, "Map images".
+- **Test bot: a survival dig works.** `join_bot.py`'s `break <dx> <dy> <dz> <seconds>` and `stopbreak` cues ended the dig with player
+  action 2 (abort in 26.3) instead of 3 (stop), so the block stayed. Instant breaks were not affected. Pinned in `scripts/test_join_bot.py`.
 
 ## 0.8.0 (2026-12-15)
 

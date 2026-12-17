@@ -64,6 +64,7 @@ sed -i "/^pause-when-empty-seconds=/d" "$DIR/server.properties"; echo "pause-whe
 if [ "${ARBOR_TEST_MODS:-}" = 1 ]; then
   [ -f build/test-mods/svc-provider.jar ] || ./gradlew -q testMods
   cp build/test-mods/*.jar "$DIR/mods/"
+  cp -r tests/data-mods/bad-recipe "$DIR/mods/bad-recipe"   # a data mod with recipes naming unknown ids: the server must still start
   cp -r tests/data-mods/broken-data "$DIR/mods/broken-data"   # a data mod with mistakes: skipped with file + JSON path
 fi
 
@@ -81,7 +82,7 @@ wait_for 'server start #1 (from mod data)' 10
 wait_for 'named data: last=1, 1 start(s) kept' 10
 echo arbor >&3           # built-in command from the server console
 if [ "${ARBOR_TEST_MODS:-}" = 1 ]; then
-  wait_for 'arbor: 5 mod(s) loaded: broken-listener, data-hello, hello-arbor, svc-provider, svc-consumer' 30
+  wait_for 'arbor: 6 mod(s) loaded: bad-recipe, broken-listener, data-hello, hello-arbor, svc-provider, svc-consumer' 30
   expect '\[arbor/svc-consumer\] service says: Hello, consumer \(from svc-provider\)' console.log "the consumer calling the provider's service"
   expect '\[arbor/svc-consumer\] provider is Test Provider 1.2.0 by \[Arbor tests\]' console.log "the consumer reading the provider's metadata"
   expect 'loaded mod svc-provider 1.2.0 ' console.log "the provider loaded (with its version)"
@@ -229,6 +230,28 @@ expect 'duration: 600, [^}]*id: "?minecraft:speed' pie.line "the pie's 30-second
   grep -E 'has the following block data: .*data-hello:gem' console.log | tail -1 > crafted-gem.line
   expect '"minecraft:item_name": "Data Gem"' crafted-gem.line "the crafted data gem's name"
   echo "setblock 4 101 0 minecraft:air" >&3
+  # Recipes naming ids the game does not know (0.8.0 bug: in 26.3 recipes load as a registry, so one unknown ingredient
+  # stopped the whole server). The server above started; each bad recipe is named, the good one is in the pack and crafts.
+  expect 'recipe bad-recipe:typo of mod bad-recipe left out: ingredient minecraft:whaet is not a game item' console.log "the typo recipe named"
+  expect 'recipe bad-recipe:typo_shaped of mod bad-recipe left out: ingredient minecraft:whaet is not a game item' console.log "the shaped typo recipe named"
+  expect 'recipe bad-recipe:bad_effect of mod bad-recipe left out: effect minecraft:no_such_effect is not a game effect' console.log "the unknown effect recipe named"
+  expect 'recipes of bad-recipe: 1 in data pack arbor/bad-recipe' console.log "only the good recipe kept"
+  ! grep -E "Failed to parse bad-recipe|Failed to load datapacks" console.log || { echo "a bad recipe stopped the data pack load" >&2; exit 1; }
+  echo "setblock 6 100 0 minecraft:crafter[orientation=up_north]" >&3
+  echo "item replace block 6 100 0 container.0 with minecraft:coal_block" >&3
+  echo "setblock 6 101 0 minecraft:chest" >&3
+  for _ in $(seq 1 10); do
+    echo "setblock 6 99 0 minecraft:air" >&3
+    sleep 1
+    echo "setblock 6 99 0 minecraft:redstone_block" >&3
+    sleep 2
+    echo "data get block 6 101 0 Items" >&3
+    sleep 1
+    grep -qE 'has the following block data: .*minecraft:diamond' console.log && break
+  done
+  wait_for 'has the following block data: .*minecraft:diamond' 10
+  echo "setblock 6 101 0 minecraft:air" >&3
+  echo "proof: mod bad-recipe: server started with 3 bad recipes, each named in the log, the good one crafted a diamond in a crafter"
   echo "proof: data mod data-hello: /dhello and /dgem ran, the join and dirt rules fired, the gem has its components, a crafter made it from the shapeless recipe"
   wait_for 'ArborBot places a block at -\?[0-9]*, -61, ' 30
   wait_for 'kept ArborBot from placing a block at -\?[0-9]*, -60, .*(y >= -60)' 30
@@ -822,6 +845,20 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   echo "arborfxbad ArborBot" >&3
   wait_for 'fx bad input refused 12 of 12' 60
   echo "proof: sound and particles reached both bots, the private custom-id sound and particles only ArborTwo, 12 of 12 bad inputs refused"
+  # Picture maps (0.9.0): a real locked map is made and given, redrawn under the same id, bad input refused, and the game
+  # saves it as an ordinary map file (data/minecraft/maps/<id>.dat) that stays when the mod is removed. UNRUN when written.
+  echo "arbormap ArborBot" >&3
+  wait_for 'map made: id [0-9]* given true found true' 60
+  MAPID=$(grep -o 'map made: id [0-9]*' "$LOG" | tail -1 | grep -o '[0-9]*$')
+  echo "arbormapagain" >&3
+  wait_for "map redrawn: id $MAPID" 60
+  echo "arbormapbad ArborBot" >&3
+  wait_for 'map bad input refused 6 of 6, foreign ids refused true' 60
+  echo "save-all flush" >&3
+  wait_for 'Saved the game' 60
+  for _ in $(seq 1 30); do [ -f "$DIR/world/data/minecraft/maps/$MAPID.dat" ] && break; sleep 1; done
+  [ -f "$DIR/world/data/minecraft/maps/$MAPID.dat" ] || { echo "FAIL: the game did not save maps/$MAPID.dat" >&2; exit 1; }
+  echo "proof: picture map $MAPID made and given, redrawn under the same id, 6 of 6 bad inputs and foreign ids refused, saved by the game as maps/$MAPID.dat"
   python3 -I "$REPO/scripts/check-world-clean.py" "$DIR/world" text_display block_display item_display || { echo "FAIL: the saved world holds a hologram or model" >&2; exit 1; }
   # Commands (A4): literal subcommands, nested literals, a Choice argument, per-literal permission, aliases, and the
   # tree the client got. The console is level 4; ArborBot is level 0.

@@ -63,6 +63,7 @@ final class EventBus implements ArborBridge.Sink {
     private final GameHolograms holograms = new GameHolograms(() -> gameServer);
     private final GameEffects effects = new GameEffects(() -> gameServer);
     private final GameModels models = new GameModels(() -> gameServer);
+    private final GameMapImages mapImages = new GameMapImages(() -> gameServer);
     private final Server server = new LiveServer(null);
     private final Map<String, Server> modServers = new java.util.concurrent.ConcurrentHashMap<>();
     private final GameBossBars bossBars = new GameBossBars(() -> gameServer);
@@ -695,6 +696,10 @@ final class EventBus implements ArborBridge.Sink {
 
         @Override public dev.danielstephenson.arbor.api.Models models() {
             return models.forMod(modId == null ? "arbor" : modId);
+        }
+
+        @Override public dev.danielstephenson.arbor.api.MapImages mapImages() {
+            return mapImages.forMod(modId == null ? "arbor" : modId);
         }
 
         @Override public dev.danielstephenson.arbor.api.Holograms holograms() {

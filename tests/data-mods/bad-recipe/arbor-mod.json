@@ -1,0 +1,18 @@
+{
+  "id": "bad-recipe",
+  "version": "1.0.0",
+  "description": "Test mod: one good recipe and recipes with ids the game does not know. The server must start, name each bad one, and craft the good one.",
+  "items": {
+    "soup": {
+      "stand-in": "minecraft:bread",
+      "name": "Bad Soup",
+      "food": { "nutrition": 2, "saturation": 1.0, "effects": [{ "id": "minecraft:no_such_effect", "seconds": 5 }] }
+    }
+  },
+  "recipes": {
+    "good": { "result": "minecraft:diamond", "ingredients": ["minecraft:coal_block"] },
+    "typo": { "result": "minecraft:diamond", "ingredients": ["minecraft:whaet"] },
+    "typo_shaped": { "result": "minecraft:diamond", "pattern": ["AB"], "key": { "A": "minecraft:coal_block", "B": "minecraft:whaet" } },
+    "bad_effect": { "result": "soup", "ingredients": ["minecraft:dirt"] }
+  }
+}

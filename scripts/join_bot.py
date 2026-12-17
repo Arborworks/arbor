@@ -591,17 +591,17 @@ def run_cue(c, cue, entities, args=(), pos=None):
     elif cue == "stopbreak":
         # `stopbreak <dx> <dy> <dz>`: STOP_DESTROY_BLOCK at that offset (a survival break is `break`, a pause, then this)
         x, y, z = (int(v // 1) + int(d.strip("\"'")) for v, d in zip(pos, args[:3]))
-        c.send(SB_PLAYER_ACTION, varint(2) + block_pos(x, y, z) + b"\x01" + varint(41))
+        c.send(SB_PLAYER_ACTION, varint(3) + block_pos(x, y, z) + b"\x01" + varint(41))
         print("bot: finished the dig at %d, %d, %d" % (x, y, z), flush=True)
     elif cue == "break":
         # `break <dx> <dy> <dz> [seconds]`: break the block at that offset from the bot's feet (ServerboundPlayerActionPacket:
-        # START_DESTROY_BLOCK 0, then STOP_DESTROY_BLOCK 2 after the given seconds, for a survival break that takes time)
+        # START_DESTROY_BLOCK 0, then STOP_DESTROY_BLOCK 3 after the given seconds, for a survival break that takes time)
         x, y, z = (int(v // 1) + int(d.strip("\"'")) for v, d in zip(pos, args[:3]))
         wait = float(args[3].strip("\"'")) if len(args) > 3 else 0.0
         c.send(SB_PLAYER_ACTION, varint(0) + block_pos(x, y, z) + b"\x01" + varint(40))
         if wait > 0:
             time.sleep(wait)
-            c.send(SB_PLAYER_ACTION, varint(2) + block_pos(x, y, z) + b"\x01" + varint(41))
+            c.send(SB_PLAYER_ACTION, varint(3) + block_pos(x, y, z) + b"\x01" + varint(41))
         print("bot: broke the block at %d, %d, %d" % (x, y, z), flush=True)
     elif cue == "cmd":
         # a chat command typed as the player: `arbor-cue cmd pets rename Fido` runs /pets rename Fido
