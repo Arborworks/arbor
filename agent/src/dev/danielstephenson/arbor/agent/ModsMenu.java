@@ -88,6 +88,11 @@ final class ModsMenu {
             List<String> server = serverMods.get();
             b.line(YELLOW + "On this server (" + server.size() + ")");
             listed(b, server);
+            List<String> notes = registry.serverSettingNotes();
+            if (!notes.isEmpty()) {
+                b.line(YELLOW + "Settings from this server (" + notes.size() + ")");
+                listed(b, notes);
+            }
         } else {
             b.line(GRAY + "Not connected to an Arbor server");
         }

@@ -207,6 +207,10 @@
       {"name": "command", "params": [{"name": "name", "type": "String"}], "returns": "CommandBuilder", "default": false, "static": false},
       {"name": "register", "params": [{"name": "name", "type": "String"}, {"name": "handler", "type": "CommandHandler"}], "returns": "void", "default": false, "static": false}
     ]},
+    {"name": "ConfigScope", "kind": "enum", "constants": ["PERSONAL", "SHARED"], "methods": [
+      {"name": "valueOf", "params": [{"name": "name", "type": "String"}], "returns": "ConfigScope", "default": false, "static": true},
+      {"name": "values", "params": [], "returns": "ConfigScope[]", "default": false, "static": true}
+    ]},
     {"name": "ContainerOpen", "kind": "record", "components": [{"name": "player", "type": "Player"}, {"name": "menuType", "type": "String"}, {"name": "title", "type": "String"}, {"name": "pos", "type": "Optional<BlockPos>"}], "methods": [
       {"name": "equals", "params": [{"name": "o", "type": "Object"}], "returns": "boolean", "default": false, "static": false},
       {"name": "hashCode", "params": [], "returns": "int", "default": false, "static": false},
@@ -508,6 +512,8 @@
       {"name": "toString", "params": [], "returns": "String", "default": false, "static": false}
     ]},
     {"name": "ModConfig", "kind": "interface", "methods": [
+      {"name": "declare", "params": [{"name": "key", "type": "String"}, {"name": "scope", "type": "ConfigScope"}], "returns": "void", "default": true, "static": false},
+      {"name": "declare", "params": [{"name": "key", "type": "String"}, {"name": "scope", "type": "ConfigScope"}, {"name": "needsRestart", "type": "boolean"}], "returns": "void", "default": true, "static": false},
       {"name": "file", "params": [], "returns": "Path", "default": false, "static": false},
       {"name": "get", "params": [{"name": "key", "type": "String"}, {"name": "defaultValue", "type": "String"}], "returns": "String", "default": false, "static": false},
       {"name": "getBoolean", "params": [{"name": "key", "type": "String"}, {"name": "defaultValue", "type": "boolean"}], "returns": "boolean", "default": false, "static": false},

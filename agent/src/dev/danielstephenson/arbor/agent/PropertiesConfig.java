@@ -24,6 +24,12 @@ final class PropertiesConfig implements ModConfig {
     private volatile java.util.function.Consumer<ModConfig> changed = c -> { };
     private final Map<String, String> defaults = new TreeMap<>();
     private final boolean existed;
+    private record Decl(dev.danielstephenson.arbor.api.ConfigScope scope, boolean needsRestart) {}
+    private final Map<String, Decl> declared = new java.util.concurrent.ConcurrentHashMap<>();
+    /** Joined to a server: its values for shared keys, used by {@link #get} and never written to the file. */
+    private volatile Map<String, String> fromServer = Map.of();
+    /** Joined to a server: shared needs-restart keys whose server value differs (listed, not applied). */
+    private volatile Map<String, String> restartDiffers = Map.of();
 
     PropertiesConfig(Path file, ModLogger log) {
         this(file, log, "unknown");
@@ -46,6 +52,10 @@ final class PropertiesConfig implements ModConfig {
     @Override
     public String get(String key, String defaultValue) {
         defaults.putIfAbsent(key, String.valueOf(defaultValue));
+        String served = fromServer.get(key);
+        if (served != null) {
+            return served;
+        }
         return values.getProperty(key, defaultValue);
     }
 
@@ -68,6 +78,83 @@ final class PropertiesConfig implements ModConfig {
         }
         log.warn("config " + key + "=" + v + " is not true/false, using " + defaultValue);
         return defaultValue;
+    }
+
+    @Override
+    public void declare(String key, dev.danielstephenson.arbor.api.ConfigScope scope, boolean needsRestart) {
+        declared.put(key, new Decl(scope, needsRestart));
+    }
+
+    boolean isShared(String key) {
+        Decl d = declared.get(key);
+        return d != null && d.scope == dev.danielstephenson.arbor.api.ConfigScope.SHARED;
+    }
+
+    boolean needsRestart(String key) {
+        Decl d = declared.get(key);
+        return d != null && d.needsRestart;
+    }
+
+    /** The value the server set for {@code key} while joined, or null. */
+    String serverValue(String key) {
+        return fromServer.get(key);
+    }
+
+    /** The server's value for a needs-restart key that differs from this player's, or null. */
+    String restartServerValue(String key) {
+        return restartDiffers.get(key);
+    }
+
+    /** This player's own value for {@code key} (the file, else the default), never the server's. */
+    String ownValue(String key) {
+        return entries().get(key);
+    }
+
+    /** Server side: the shared values (from the file, else the default) to send to joining players. */
+    java.util.List<SharedSettings.Entry> sharedEntries(String modId) {
+        java.util.List<SharedSettings.Entry> out = new java.util.ArrayList<>();
+        Map<String, String> all = entries();
+        new TreeMap<>(declared).forEach((key, d) -> {
+            String v = all.get(key);
+            if (d.scope == dev.danielstephenson.arbor.api.ConfigScope.SHARED && v != null) {
+                out.add(new SharedSettings.Entry(modId, key, v, d.needsRestart));
+            }
+        });
+        return out;
+    }
+
+    /**
+     * Client side: takes the server's values for the keys this mod also declared shared (anything else is ignored,
+     * so a server cannot reach a personal setting). Needs-restart keys are only recorded when they differ.
+     * Returns whether a value the mod reads changed.
+     */
+    boolean applyServer(java.util.List<SharedSettings.Entry> told) {
+        Map<String, String> applied = new TreeMap<>();
+        Map<String, String> differs = new TreeMap<>();
+        for (SharedSettings.Entry e : told) {
+            if (!isShared(e.key())) {
+                continue;
+            }
+            if (e.needsRestart() || needsRestart(e.key())) {
+                if (!e.value().equals(ownValue(e.key()))) {
+                    differs.put(e.key(), e.value());
+                }
+            } else {
+                applied.put(e.key(), e.value());
+            }
+        }
+        Map<String, String> before = fromServer;
+        fromServer = Map.copyOf(applied);
+        restartDiffers = Map.copyOf(differs);
+        return !before.equals(fromServer);
+    }
+
+    /** Left the server: the player's own values are back. Returns whether a value the mod reads changed. */
+    boolean revertServer() {
+        boolean changed = !fromServer.isEmpty();
+        fromServer = Map.of();
+        restartDiffers = Map.of();
+        return changed;
     }
 
     @Override
