@@ -20,3 +20,22 @@ if [ "${MODSYNC_POLICY:-warn}" = require ] && [ "$MODSYNC_EXPECT" != "same mods"
   sleep 3
   client_shot 02-removed-by-require
 fi
+# The server's download endpoint (ARBOR_MODSYNC_HTTP_PORT): the message, a jar by hash, and nothing else
+if [ -n "${ARBOR_MODSYNC_HTTP_PORT:-}" ]; then
+  base="http://127.0.0.1:$ARBOR_MODSYNC_HTTP_PORT"
+  wait_for "modsync: serving [0-9]* client mod(s) at http://127.0.0.1:$ARBOR_MODSYNC_HTTP_PORT/modset.txt" 5
+  msg=$(curl -fsS "$base/modset.txt")
+  printf '%s\n' "$msg" | sed 's/^/http: /'
+  printf '%s\n' "$msg" | grep -q "^http :$ARBOR_MODSYNC_HTTP_PORT$" || { echo "modset.txt does not name the endpoint" >&2; exit 1; }
+  sha=$(printf '%s\n' "$msg" | awk '$1 == "mod" && $2 == "config-demo" { print $4 }')
+  [ -n "$sha" ] || { echo "config-demo is not in modset.txt" >&2; exit 1; }
+  got=$(curl -fsS "$base/mods/$sha.jar" | sha256sum | cut -d' ' -f1)
+  [ "$got" = "$sha" ] || { echo "served jar hash $got is not $sha" >&2; exit 1; }
+  echo "http: GET /mods/$sha.jar -> $got (matches)"
+  for bad in "/mods/$(printf '0%.0s' $(seq 64)).jar" "/mods/config-demo.jar" "/mods/../server.properties" "/"; do
+    code=$(curl -s -o /dev/null -w '%{http_code}' --path-as-is "$base$bad")
+    [ "$code" = 404 ] || { echo "GET $bad answered $code, expected 404" >&2; exit 1; }
+    echo "http: GET $bad -> 404"
+  done
+  wait_for 'modsync: served config-demo' 5
+fi

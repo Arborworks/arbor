@@ -20,6 +20,7 @@
 # the checks wait for Arbor's own join and network lines instead of the example mods' proofs),
 # ARBOR_SERVER_CLIENT_MODS (jars for the server's client-mods/ folder: the set a client is expected to run, see
 # docs/mod-set-sync.md), ARBOR_MODSYNC_POLICY (allow|warn|require, written to the server's config/arbor-modsync.properties),
+# ARBOR_MODSYNC_HTTP_PORT (the server's download endpoint on 127.0.0.1:<port>),
 # ARBOR_CLIENT_STEPS (a script sourced once the player is in the world; it can use the helpers below,
 # e.g. `client_key F8`, `client_shot name`, `wait_client 'pattern' 30`, `wait_for 'pattern' 30` (server)).
 # ARBOR_TITLE_ONLY=1: no server and no join; the client stays on the title screen, the script waits for the
@@ -71,6 +72,11 @@ fi
 if [ -n "${ARBOR_MODSYNC_POLICY:-}" ]; then
   mkdir -p "$SERVER_DIR/config"
   printf 'policy=%s\n' "$ARBOR_MODSYNC_POLICY" >> "$SERVER_DIR/config/arbor-modsync.properties"
+fi
+if [ -n "${ARBOR_MODSYNC_HTTP_PORT:-}" ]; then
+  arbor_port_free "$ARBOR_MODSYNC_HTTP_PORT" || { echo "port $ARBOR_MODSYNC_HTTP_PORT is in use; set ARBOR_MODSYNC_HTTP_PORT" >&2; exit 1; }
+  mkdir -p "$SERVER_DIR/config"
+  printf 'http-port=%s\nhttp-bind=127.0.0.1\n' "$ARBOR_MODSYNC_HTTP_PORT" >> "$SERVER_DIR/config/arbor-modsync.properties"
 fi
 [ "$HELLO" = 0 ] || printf 'greeting=Hi there\nreport-every-seconds=30\nprotect-at-or-below-y=-62\ndeny-place-at-or-above-y=-60\n' > "$SERVER_DIR/config/hello-arbor.properties"
 # The test resource pack (scripts/test-resource-pack.py: the virtual ruby's model), served on loopback and
