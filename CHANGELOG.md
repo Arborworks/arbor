@@ -134,6 +134,11 @@
   title-screen draw hooks. On by default; the Mods screen has a "Tree theme: On/Off" button (applies at once,
   `theme=false` in `config/arbor.properties`) that restores the vanilla look completely. See docs/theme.md.
   `scripts/run-test-client.sh` gets `ARBOR_TITLE_ONLY=1` (no server, title-screen screenshot) and `ARBOR_THEME=off`.
+- **Chat formatting, mounting and breeding events (A10, A11).** `Events.onChatFormat` (replace how a message is shown, e.g. a
+  nation tag or colour; the signed message and its signature are kept, only the unsigned content changes, so vanilla clients
+  are not kicked and see the "modified" marker), `onBeforeMount` (cancellable; ordinary `startRiding`, not `/ride` or chunk
+  loading), `onBeforeEntityBreed` (cancellable; both parents have `resetLove()` called, no baby, no xp) and `onEntityBreed`
+  (parents and child, observe only). Default methods throw "needs Arbor 0.8.0 or later". See docs/hooks.md.
 - **Conveyor API (virtual blocks, item entities, containers):** new default methods, each throwing "needs Arbor 0.8.0 or later" on an older Arbor.
   `Server.isLoaded(Location)`, `blockState(Location)` / `setBlockState(Location, String, boolean onlyIfReplaceable)` (vanilla state strings,
   never loads a chunk), `entitiesInBox(dimension, ...)`, `isContainer`, `takeItem(container, face, count, dropAt)` and `insertItem(entity,
