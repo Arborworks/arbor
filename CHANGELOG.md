@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+## 0.9.0 (2026-12-17)
+
+Arbor 0.9.0 is about not losing data and about keeping a pack of mods in step. Highlights:
+
+- **Crash-safe player saves.** `ModContext.playerSave(Player)` keeps a mod's small values in the player's own save, so they are written with the player, not in a separate file that a crash can leave out of step.
+- **Picture maps.** `Server.mapImages()` draws an image onto a map item.
+- **A mod recipe with an unknown ingredient no longer stops the server.** Arbor 0.8.0 is affected: one mistyped ingredient in a mod's recipe file stopped a 0.8.0 server from starting. Upgrade to 0.9.0 if a mod of yours adds recipes.
+- **Mod-set sync.** A server can list the jars its players should run; clients see the difference and can match it with one click, with hash checks, backup and rollback.
+- **Shared and personal config settings, a support report with a redactor, a tree theme for the main menu, more client events, chat formatting, mounting and breeding events, and a desktop app that backs up before it changes anything.**
+
+Known issue: a server that has not set up mod-set sync (no `client-mods/` folder) still sends an empty set, so a client that runs mods sees "Your mods differ from the server's" and the Match button, with its own mods listed as extra. Nothing is blocked under the default policy (`warn`); a server owner can set `policy=allow` in `config/arbor-modsync.properties` to silence it. This will be fixed in a later release.
+
+Everything below is the full list for this release.
+
 - **Mod-set sync, part 1: fingerprint, handshake and server policy.** A server lists the jars a client should run in
   `client-mods/`; each joining Arbor client is sent the set (id, version, sha256 per jar, and a 12-hex fingerprint) on
   the new `arbor/modset` channel (after the unchanged `arbor/hello`; older peers ignore it) and answers with its own.
