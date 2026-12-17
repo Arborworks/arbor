@@ -190,6 +190,15 @@ Click **Save a report** on the Mods screen (or, on a server, run `arbor report` 
   `docs/design-registries.md`, proof: `docs/registries-phase0.md` in the repository).
   What goes away with the mod: its commands, its custom behaviour, and the data in `arbor-data/`
   (kept on disk, unused, until you delete it).
+- **Arbor tells you when a world's mod set changed.** For each world it keeps a small record of the mod jars (name and
+  sha256) the world last ran with, in `arbor-data/world-mod-sets/` (not in the world folder, so the world stays plain
+  vanilla data). Start the server or open the single-player world with other mods and the log says
+  `WARNING: World "world" last ran with a different mod set: 1 added (...), 1 removed (...), 1 changed (...)`;
+  operators see it in chat when they join, a single-player player gets a chat line and a toast. It only warns: nothing is
+  changed or deleted. The first run just records.
+
+  ![The warning in a single-player world's chat](../docs/media/world-modset-warning.png)
+
 - Back up your world before trying any mod, anyway. A mod is code from someone else.
 - Back up `arbor-data/` (and `config/`) together with the world. The mods' data lives next to `mods/`, not inside the world folder, so restoring only a world backup leaves purses, claims and records out of step with the world.
 - Removing Arbor: take away the `-javaagent:` argument (server: use your usual start command, not the

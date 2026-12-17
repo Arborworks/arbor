@@ -396,6 +396,7 @@ public final class DispatchSmokeTest {
         SharedSettingsChecks.run();
         HudStackChecks.run();
         RedactorChecks.run();
+        WorldModSetChecks.run();
         CanvasBudgetChecks.run();
         CanvasPoseChecks.run();
         LiveImageChecks.run();

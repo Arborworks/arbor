@@ -157,6 +157,12 @@
   before the Minecraft Launcher opens. `-NoSplash` keeps the old straight-to-launcher behaviour; a window that cannot be
   built is skipped with one log line. The launcher installation and the shortcuts use the new Arbor tree icon. New pixel
   art (CC0, `ART-LICENSE.txt`) and a `VERSION.txt` ship in the dist zip. Tests: `dist/test_arbor_app.py`.
+- **"This world last ran with a different mod set" warning.** Arbor records, per world, the mod jars (file name and
+  sha256) the world was last opened with, in `arbor-data/world-mod-sets/<world>.json` (never inside the world folder).
+  When a dedicated server starts (world = `level-name`) or a single-player world is joined, a changed set is reported:
+  the server log gets a `WARNING:` line and every operator who joins gets it in chat; a single-player player gets a chat
+  line and a toast. The first run only records. The older record is kept as `<world>.previous.json`. Nothing is
+  changed or deleted. Tests: `WorldModSetChecks` (offline) plus a real server run.
 - **Live images and key polling; a Strata game inside Minecraft.** `Client.liveImage` (a texture a mod refills from any
   thread, uploaded on the render thread; 512 px a side, 8 open, 30 updates a second), `UiCanvas.liveImage` and
   `Client.isKeyDown`. New example `examples/strata-arcade` renders a Strata game headless and shows it in a UI screen
