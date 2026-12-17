@@ -110,10 +110,20 @@ final class WorldModSets {
         if (!Files.isRegularFile(file)) {
             outcome = new Outcome(Result.FIRST_RUN, new Diff(List.of(), List.of(), List.of()), "");
         } else {
-            Map<String, Object> old = read(file);
-            recordedAt = String.valueOf(old.getOrDefault("recorded", ""));
-            Diff diff = compare(mods(old), now);
-            outcome = new Outcome(diff.same() ? Result.SAME : Result.CHANGED, diff, recordedAt);
+            Map<String, Object> old = null;
+            try {
+                old = read(file);
+            } catch (IOException | RuntimeException unreadable) {
+                // A damaged record must not stop the check for ever: keep it aside and record the world afresh.
+                Files.move(file, folder.resolve(key + ".unreadable.json"), StandardCopyOption.REPLACE_EXISTING);
+            }
+            if (old == null) {
+                outcome = new Outcome(Result.FIRST_RUN, new Diff(List.of(), List.of(), List.of()), "");
+            } else {
+                recordedAt = String.valueOf(old.getOrDefault("recorded", ""));
+                Diff diff = compare(mods(old), now);
+                outcome = new Outcome(diff.same() ? Result.SAME : Result.CHANGED, diff, recordedAt);
+            }
         }
         if (outcome.result() == Result.SAME) {
             return outcome;

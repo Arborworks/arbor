@@ -38,6 +38,15 @@ final class WorldModSetChecks {
         Files.writeString(mods.resolve("beta.jar"), "beta 2");       // changed
         Files.writeString(mods.resolve("gamma.jar"), "gamma");       // added
         Files.delete(mods.resolve("alpha.jar"));                      // removed
+        // a damaged record is set aside and the world recorded again, instead of failing on every join
+        Path damaged = data.resolve("world-mod-sets").resolve(WorldModSets.safeKey("Broken") + ".json");
+        Files.createDirectories(damaged.getParent());
+        Files.writeString(damaged, "{ not json");
+        WorldModSets.Outcome repaired = WorldModSets.check(data, "Broken", WorldModSets.scan(mods), t1.plusSeconds(90));
+        check(repaired.result() == WorldModSets.Result.FIRST_RUN, "a damaged record counts as a first run");
+        check(Files.isRegularFile(damaged.resolveSibling(WorldModSets.safeKey("Broken") + ".unreadable.json")), "the damaged record is kept aside");
+        check(WorldModSets.check(data, "Broken", WorldModSets.scan(mods), t1.plusSeconds(95)).result() == WorldModSets.Result.SAME,
+                "after the repair the world compares normally");
         WorldModSets.Outcome changed = WorldModSets.check(data, "My World", WorldModSets.scan(mods), t1.plusSeconds(120));
         check(changed.result() == WorldModSets.Result.CHANGED, "a different set is reported");
         check(changed.diff().added().equals(List.of("gamma")) && changed.diff().removed().equals(List.of("alpha"))
