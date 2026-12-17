@@ -83,7 +83,7 @@ public final class ArborAgent {
     }
 
     /**
-     * {@code /arbor} lists the mods; {@code /arbor reload <mod>} (level 3) re-reads a mod's config file;
+     * {@code /arbor} lists the loaded mods; {@code /arbor reload <mod>} (level 3) re-reads a mod's config file;
      * {@code /arbor report} (level 2) saves a support report. With {@code admin}: {@code /arbor settings} lists the shared
      * config values, {@code settings resend} pushes them to joined Arbor clients, {@code settings reload} re-reads the
      * config files first (operators, level 3; the console always may).
@@ -119,6 +119,14 @@ public final class ArborAgent {
                 });
             });
         }
+        builder.literal("report", c -> c.permission(2).executes(sender -> {
+            try {
+                sender.reply("arbor: report saved to " + SupportReport.shown(SupportReport.create(registry, side.name()))
+                        + " in the game folder. Names, addresses and tokens were removed; read it before you send it.");
+            } catch (java.io.IOException | RuntimeException e) {
+                sender.reply("arbor: could not save the report: " + e.getMessage());
+            }
+        }));
         builder.executes(sender -> sender.reply("arbor: " + mods.size() + " mod(s) loaded: " + String.join(", ", mods))); // also registers the tree
     }
 }

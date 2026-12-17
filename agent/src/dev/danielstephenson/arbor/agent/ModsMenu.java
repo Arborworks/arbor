@@ -109,6 +109,19 @@ final class ModsMenu {
         if (dir != null) {
             b.button("Open mods folder", c -> openFolder(dir));
         }
+        if (dir != null) {
+            b.button("Save a report", c -> {
+                try {
+                    Path zip = SupportReport.create(registry, "CLIENT");
+                    ModLoader.log("mods screen: saved the report " + SupportReport.shown(zip));
+                    c.showMessage("[Arbor] Report saved: " + SupportReport.shown(zip)
+                            + " in the game folder. Names, addresses and tokens were removed; read it before you send it.");
+                } catch (IOException | RuntimeException e) {
+                    ModLoader.log("mods screen: could not save the report: " + e);
+                    c.showMessage("[Arbor] Could not save the report: " + e.getMessage());
+                }
+            });
+        }
         b.footerButton("Done", Client::closeScreen);
         return b.build();
     }
