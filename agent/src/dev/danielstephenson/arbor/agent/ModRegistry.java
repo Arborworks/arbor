@@ -32,6 +32,17 @@ final class ModRegistry {
     private volatile java.nio.file.Path modsDir;
     private final Map<String, Supplier<ModScreen>> configScreens = new ConcurrentHashMap<>();
 
+    private volatile Supplier<List<String>> serverSettingNotes = List::of;
+
+    /** The Mods screen's lines about the joined server's shared settings (what is applied, what needs a restart). */
+    void serverSettingNotes(Supplier<List<String>> notes) {
+        serverSettingNotes = notes;
+    }
+
+    List<String> serverSettingNotes() {
+        return serverSettingNotes.get();
+    }
+
     void add(Info info) {
         mods.add(info);
     }

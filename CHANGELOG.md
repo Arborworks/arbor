@@ -112,6 +112,12 @@
   experimental registered `BlockSpec`/`BlockHandle`. Default methods throw "needs Arbor 0.8.0 or later". No new game names (docs/hooks.md,
   "Virtual blocks"). Proof: `scripts/run-test-vblocks.sh` (kill -9, world copies, mod removal on scratch worlds) and `VirtualBlocksTest`.
   Virtual blocks are blast-proof and immovable (`before_explosion` / `before_piston_move`), so they cannot be laundered into their stand-in. Showcases: the `conveyors` and `economy` mods.
+- **Shared and personal config settings.** `ModConfig.declare(key, ConfigScope.SHARED[, needsRestart])`: while joined to an
+  Arbor server that runs the same mod, the server's value for a shared key is what the mod reads (in memory only, never
+  written to the player's file) and `onConfigChanged` fires on join and on leave; needs-restart keys are only listed.
+  The generated config screen shows a "set by server" badge, the Mods screen lists the server's settings. New channel
+  `arbor/settings`. Default methods throw "needs Arbor 0.8.0 or later". Proof: `scripts/run-test-shared-settings.sh`.
+  See docs/config-scopes.md.
 - **Conveyor API (virtual blocks, item entities, containers):** new default methods, each throwing "needs Arbor 0.8.0 or later" on an older Arbor.
   `Server.isLoaded(Location)`, `blockState(Location)` / `setBlockState(Location, String, boolean onlyIfReplaceable)` (vanilla state strings,
   never loads a chunk), `entitiesInBox(dimension, ...)`, `isContainer`, `takeItem(container, face, count, dropAt)` and `insertItem(entity,
