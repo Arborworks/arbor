@@ -2,6 +2,39 @@
 
 ## Unreleased
 
+- **Mod-set sync, part 1: fingerprint, handshake and server policy.** A server lists the jars a client should run in
+  `client-mods/`; each joining Arbor client is sent the set (id, version, sha256 per jar, and a 12-hex fingerprint) on
+  the new `arbor/modset` channel (after the unchanged `arbor/hello`; older peers ignore it) and answers with its own.
+  The server logs the diff (missing / different / extra), and `config/arbor-modsync.properties` sets the policy:
+  `allow`, `warn` (default) or `require` (a client missing or differing from the set is removed after a grace period
+  with a readable message). `/arbor fingerprint` prints the code. Format and test vectors: docs/mod-set-sync.md.
+  Proof: `ModSetTest` (`./gradlew :test:modSetTest`) and `scripts/client-steps-modsync.sh` on a real client.
+- **Mod-set sync, part 2: the server's download endpoint.** `http-port` in `config/arbor-modsync.properties` starts a
+  small HTTP server (JDK `HttpServer`) that serves `GET /modset.txt` and `GET /mods/<sha256>.jar` for exactly the jars in
+  `client-mods/` (a request can only name a hash in the current set; 60 requests a minute per address), and the `arbor/modset`
+  message carries it (`http :<port>`, or `http-public`). `url.<id>=<https url>` adds a per-mod mirror. Spec: docs/mod-set-sync.md section 5.
+- **Mod-set sync, part 3: staging, apply at launch, backup and rollback.** `ModStage` downloads the jars a client lacks
+  or has in another build into `mods-staged/<fingerprint>/` (each jar's sha256 and size checked before it is kept; a
+  per-mod mirror first, then the server's endpoint) and writes `plan.json` (`arbor-plan/1`, the layout the Arborworks pack
+  tool uses) and the pending slot. In the agent's premain, before any mod loads, `ModApply` re-hashes the stage, copies
+  `mods/` to `mods-backup/<time>/` (newest five kept), moves replaced and extra jars to `mods-disabled/<time>/` (nothing
+  is deleted), copies the new jars in and checks them; any failure restores the backup. The new set is on probation until
+  the client has started; a launch that finds it unconfirmed rolls it back (the new jars stay in `mods-disabled/`).
+  Proof: `ModApplyTest` and `scripts/run-test-apply.sh confirm|abandon` on the real client.
+- **Mod-set sync, part 4: the diff screen and the one-click fix.** When a server's client set differs, the client prints one
+  chat line; the Mods screen shows the fingerprint, the status (same mods, or what differs) and a "Match the server's mods..."
+  button. That screen lists missing / different (other version, or same version and another file) / extra in plain words,
+  says mods are code, offers "also move my extra mods aside", and downloads (progress shown) into `mods-staged/`; the jars
+  are applied at the next launch. The Mods screen also reports an apply or a rollback. The set is kept after leaving a server,
+  so a player removed under `require` can fix it from the title screen. Proof: `scripts/test-modsync-fix.sh` (a real client
+  joins a server with a different set, accepts the fix, relaunches and matches) with screenshots in docs/mod-set-sync.md.
+- **Mod-set sync, part 5: the set from an Arborworks/pack file or feed.** `pack-file=` (an `arbor-pack.json` and its
+  `arbor-pack.lock.json`) or `pack-feed=` (a published `latest.json` URL) in `config/arbor-modsync.properties` replace the
+  `client-mods/` folder as the server's client set. Jars are verified against the lock (presence, size, sha256, descriptor id and
+  version) and the set against the lock's or feed's fingerprint; a mismatch refuses the whole pack and says why. Per-mod urls become mirrors; a feed's
+  jars are downloaded from the feed's own addresses. `scripts/test-modsync-fix.sh pack|feed|title` proves each on the real client
+  (including the fix from the title screen after `require` removed the player).
+
 - **Shared and personal config settings.** `ModConfig.declare(key, ConfigScope.SHARED[, needsRestart])`: while joined to an
   Arbor server that runs the same mod, the server's value for a shared key is what the mod reads (in memory only, never
   written to the player's file) and `onConfigChanged` fires on join and on leave; needs-restart keys are only listed.
@@ -183,38 +216,6 @@
   `Player.dropItem(item, count)` (#34); `ModConfig.reload()`, `ModConfig.onReload(callback)` and the operator command
   `/arbor reload <mod>` (#35, permission level 3; `onConfigChanged` also fires). Default methods throw "needs Arbor 0.8.0
   or later" on an older Arbor.
-- **Mod-set sync, part 1: fingerprint, handshake and server policy.** A server lists the jars a client should run in
-  `client-mods/`; each joining Arbor client is sent the set (id, version, sha256 per jar, and a 12-hex fingerprint) on
-  the new `arbor/modset` channel (after the unchanged `arbor/hello`; older peers ignore it) and answers with its own.
-  The server logs the diff (missing / different / extra), and `config/arbor-modsync.properties` sets the policy:
-  `allow`, `warn` (default) or `require` (a client missing or differing from the set is removed after a grace period
-  with a readable message). `/arbor fingerprint` prints the code. Format and test vectors: docs/mod-set-sync.md.
-  Proof: `ModSetTest` (`./gradlew :test:modSetTest`) and `scripts/client-steps-modsync.sh` on a real client.
-- **Mod-set sync, part 2: the server's download endpoint.** `http-port` in `config/arbor-modsync.properties` starts a
-  small HTTP server (JDK `HttpServer`) that serves `GET /modset.txt` and `GET /mods/<sha256>.jar` for exactly the jars in
-  `client-mods/` (a request can only name a hash in the current set; 60 requests a minute per address), and the `arbor/modset`
-  message carries it (`http :<port>`, or `http-public`). `url.<id>=<https url>` adds a per-mod mirror. Spec: docs/mod-set-sync.md section 5.
-- **Mod-set sync, part 3: staging, apply at launch, backup and rollback.** `ModStage` downloads the jars a client lacks
-  or has in another build into `mods-staged/<fingerprint>/` (each jar's sha256 and size checked before it is kept; a
-  per-mod mirror first, then the server's endpoint) and writes `plan.json` (`arbor-plan/1`, the layout the Arborworks pack
-  tool uses) and the pending slot. In the agent's premain, before any mod loads, `ModApply` re-hashes the stage, copies
-  `mods/` to `mods-backup/<time>/` (newest five kept), moves replaced and extra jars to `mods-disabled/<time>/` (nothing
-  is deleted), copies the new jars in and checks them; any failure restores the backup. The new set is on probation until
-  the client has started; a launch that finds it unconfirmed rolls it back (the new jars stay in `mods-disabled/`).
-  Proof: `ModApplyTest` and `scripts/run-test-apply.sh confirm|abandon` on the real client.
-- **Mod-set sync, part 4: the diff screen and the one-click fix.** When a server's client set differs, the client prints one
-  chat line; the Mods screen shows the fingerprint, the status (same mods, or what differs) and a "Match the server's mods..."
-  button. That screen lists missing / different (other version, or same version and another file) / extra in plain words,
-  says mods are code, offers "also move my extra mods aside", and downloads (progress shown) into `mods-staged/`; the jars
-  are applied at the next launch. The Mods screen also reports an apply or a rollback. The set is kept after leaving a server,
-  so a player removed under `require` can fix it from the title screen. Proof: `scripts/test-modsync-fix.sh` (a real client
-  joins a server with a different set, accepts the fix, relaunches and matches) with screenshots in docs/mod-set-sync.md.
-- **Mod-set sync, part 5: the set from an Arborworks/pack file or feed.** `pack-file=` (an `arbor-pack.json` and its
-  `arbor-pack.lock.json`) or `pack-feed=` (a published `latest.json` URL) in `config/arbor-modsync.properties` replace the
-  `client-mods/` folder as the server's client set. Jars are verified against the lock (presence, size, sha256, descriptor id and
-  version) and the set against the lock's or feed's fingerprint; a mismatch refuses the whole pack and says why. Per-mod urls become mirrors; a feed's
-  jars are downloaded from the feed's own addresses. `scripts/test-modsync-fix.sh pack|feed|title` proves each on the real client
-  (including the fix from the title screen after `require` removed the player).
 
 - **Live images and key polling; a Strata game inside Minecraft.** `Client.liveImage` (a texture a mod refills from any
   thread, uploaded on the render thread; 512 px a side, 8 open, 30 updates a second), `UiCanvas.liveImage` and
