@@ -209,6 +209,12 @@
   are applied at the next launch. The Mods screen also reports an apply or a rollback. The set is kept after leaving a server,
   so a player removed under `require` can fix it from the title screen. Proof: `scripts/test-modsync-fix.sh` (a real client
   joins a server with a different set, accepts the fix, relaunches and matches) with screenshots in docs/mod-set-sync.md.
+- **Mod-set sync, part 5: the set from an Arborworks/pack file or feed.** `pack-file=` (an `arbor-pack.json` and its
+  `arbor-pack.lock.json`) or `pack-feed=` (a published `latest.json` URL) in `config/arbor-modsync.properties` replace the
+  `client-mods/` folder as the server's client set. Jars are verified against the lock (presence, size, sha256, descriptor id and
+  version) and the set against the lock's or feed's fingerprint; a mismatch refuses the whole pack and says why. Per-mod urls become mirrors; a feed's
+  jars are downloaded from the feed's own addresses. `scripts/test-modsync-fix.sh pack|feed|title` proves each on the real client
+  (including the fix from the title screen after `require` removed the player).
 
 - **Live images and key polling; a Strata game inside Minecraft.** `Client.liveImage` (a texture a mod refills from any
   thread, uploaded on the render thread; 512 px a side, 8 open, 30 updates a second), `UiCanvas.liveImage` and
