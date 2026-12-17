@@ -709,7 +709,8 @@ public final class HelloArbor implements ArborMod {
                     refused++;
                 }
             }
-            // a map this mod did not make (the next id, which nobody has made; in a fresh world the mod's own map is id 0) or an unknown id is never handed out
+            // unknown ids are never handed out: the next id (nobody has made it; id 0 is this mod's own map in a fresh world), a far one and a negative one.
+            // That an EXISTING map this mod did not make is refused is checked on the ownership rule in ReachChecks (MapRules.isMarked), not here.
             boolean none = maps.get(made[0].id() + 1).isEmpty() && maps.get(999_999).isEmpty() && maps.get(-1).isEmpty();
             log.info("map bad input refused " + refused + " of " + bad.length + ", foreign ids refused " + none);
         });
