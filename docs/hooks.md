@@ -611,8 +611,11 @@ machine-readable list of every public type is [api-schema.json](api-schema.json)
 - **`/reload`** builds a new `Commands` object, so `commands_created` fires again and mod commands
   are re-added (the agent's command list is kept). Nothing else is reloaded: mods are not reloaded or
   re-run (`onLoad` runs once per JVM), config files are not re-read, event listeners and scheduled
-  tasks stay as they are, and mod data stores keep their state. To change a mod or its config,
-  restart the server.
+  tasks stay as they are, and mod data stores keep their state. To change a mod, restart the server.
+- **`/arbor reload <mod>`** (level 3 and the console) re-reads that mod's `config/<mod>.properties` and runs its
+  `ModConfig.onReload` callbacks and `onConfigChanged`; a file that cannot be read keeps the old values.
+  `/arbor settings reload` re-reads the config files and sends the shared values to joined clients
+  ([config-scopes.md](config-scopes.md)). A mod that copied a value in `onLoad` sees the change only through those callbacks.
 
 ## Client
 
