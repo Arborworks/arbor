@@ -846,7 +846,7 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   wait_for 'fx bad input refused 12 of 12' 60
   echo "proof: sound and particles reached both bots, the private custom-id sound and particles only ArborTwo, 12 of 12 bad inputs refused"
   # Picture maps (0.9.0): a real locked map is made and given, redrawn under the same id, bad input refused, and the game
-  # saves it as an ordinary map file (data/map_<id>.dat) that stays when the mod is removed. UNRUN when written.
+  # saves it as an ordinary map file (data/minecraft/maps/<id>.dat) that stays when the mod is removed. UNRUN when written.
   echo "arbormap ArborBot" >&3
   wait_for 'map made: id [0-9]* given true found true' 60
   MAPID=$(grep -o 'map made: id [0-9]*' "$LOG" | tail -1 | grep -o '[0-9]*$')
@@ -856,9 +856,9 @@ if [ "${ARBOR_JOIN_BOT:-}" = 1 ]; then
   wait_for 'map bad input refused 6 of 6, foreign ids refused true' 60
   echo "save-all flush" >&3
   wait_for 'Saved the game' 60
-  for _ in $(seq 1 30); do [ -f "$DIR/world/data/map_$MAPID.dat" ] && break; sleep 1; done
-  [ -f "$DIR/world/data/map_$MAPID.dat" ] || { echo "FAIL: the game did not save map_$MAPID.dat" >&2; exit 1; }
-  echo "proof: picture map $MAPID made and given, redrawn under the same id, 6 of 6 bad inputs and foreign ids refused, saved by the game as map_$MAPID.dat"
+  for _ in $(seq 1 30); do [ -f "$DIR/world/data/minecraft/maps/$MAPID.dat" ] && break; sleep 1; done
+  [ -f "$DIR/world/data/minecraft/maps/$MAPID.dat" ] || { echo "FAIL: the game did not save maps/$MAPID.dat" >&2; exit 1; }
+  echo "proof: picture map $MAPID made and given, redrawn under the same id, 6 of 6 bad inputs and foreign ids refused, saved by the game as maps/$MAPID.dat"
   python3 -I "$REPO/scripts/check-world-clean.py" "$DIR/world" text_display block_display item_display || { echo "FAIL: the saved world holds a hologram or model" >&2; exit 1; }
   # Commands (A4): literal subcommands, nested literals, a Choice argument, per-literal permission, aliases, and the
   # tree the client got. The console is level 4; ArborBot is level 0.

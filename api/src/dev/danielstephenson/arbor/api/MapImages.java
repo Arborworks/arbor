@@ -4,7 +4,7 @@ import java.util.Optional;
 
 /**
  * Pictures on the game's own filled maps, for vanilla clients. A picture is 128 x 128 pixels. Each one lives in a real,
- * locked map of the world: the game saves it in {@code data/map_<id>.dat} like any other map, so the picture stays in
+ * locked map of the world: the game saves it in {@code data/minecraft/maps/<id>.dat} like any other map, so the picture stays in
  * the world, and the map stays a normal map, when the mod is removed. Players hold it, hang it in item frames and
  * copy it at a cartography table exactly as with any map; every copy shares the id, so one id shows one picture
  * however many copies exist, and {@link MapImage#setPixels} changes all of them at once (the game sends the changed

@@ -21,7 +21,7 @@
   128 x 128 picture on a locked map that vanilla clients show in hand and in item frames; `MapImage.setPixels` redraws it for every copy
   (cartography-table copies share the id), `MapImage.give(Player, name, lore)` hands out a named filled map, `MapImages.get(id)` answers only
   for maps this mod made (a mark in the saved map's centre that no ordinary map has; a player's map is never returned or changed). The game saves the
-  pixels in `data/map_<id>.dat`, so the picture and a normal map stay in the world when the mod is removed (design A, `docs/design-map-images.md`).
+  pixels in `data/minecraft/maps/<id>.dat`, so the picture and a normal map stay in the world when the mod is removed (design A, `docs/design-map-images.md`).
   ARGB -> map palette conversion is pure code (`MapPalette`, unit-tested with the 26.3 colour table). Limits: 256 new pictures per mod per run, exact
   128 x 128 size, name and lore lengths. Server-thread only, enforced. Default method throws "needs Arbor 0.9.0 or later". No new hook points (no
   TransformCheck rows). Proof so far: unit checks in `ReachChecks.mapImageChecks` (run); `/arbormap`, `/arbormapagain`, `/arbormapbad` and their assertions in

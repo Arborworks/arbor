@@ -6,10 +6,10 @@
 #   JAVA_HOME=<jdk 25> MC_SERVER_JAR=<official server.jar> ARBOR_SERVER_DIR=<EMPTY folder holding the accepted eula.txt> \
 #     [ARBOR_PORT=25593] scripts/run-map-centre-test.sh        (needs build/jars/arbor-agent.jar and hello-arbor.jar: ./gradlew jars)
 #
-# Run 1  make map A, redraw it, save-all; read data/map_A.dat and compare xCenter/zCenter/scale/locked with the mark.
+# Run 1  make map A, redraw it, save-all; read data/minecraft/maps/A.dat and compare xCenter/zCenter/scale/locked with the mark.
 # Run 2  restart: A is still found (the mark is read back); make B and save; make C and kill -9 the server at once.
-# Run 3  after the crash: A and B are found, every map_*.dat on disk has the expected centre (and a C that was saved
-#        is found too); the id counter (idcounts.dat) is compared with the highest map file and reported.
+# Run 3  after the crash: A and B are found, every maps/*.dat on disk has the expected centre (and a C that was saved
+#        is found too); the id counter (data/minecraft/maps/last_id.dat) is compared with the highest map file and reported.
 # Run 4  the plain game with no agent loads the world ("Done"), no map error in the log, then stops; the centres are
 #        read again and must be unchanged.
 # Loopback only, offline mode, the scripted client from scripts/join_bot.py. Servers and bots are stopped by their own PIDs.
@@ -39,7 +39,7 @@ start_bot() { # the bot stays long enough for the whole run
   wait_for 'ArborBot joined the game' 120
 }
 
-# Reads data/map_<id>.dat (gzip NBT) and prints "xCenter zCenter scale locked".
+# Reads data/minecraft/maps/<id>.dat (gzip NBT) and prints "xCenter zCenter scale locked".
 nbt() { python3 -I - "$1" <<'PY'
 import gzip, struct, sys
 b = gzip.open(sys.argv[1]).read(); p = 0
@@ -87,11 +87,11 @@ PY
 )
 echo "expected mark (xCenter zCenter scale locked): $MARK"
 check_file() { # id
-  local got; got=$(nbt "world/data/map_$1.dat")
-  [ "$got" = "$MARK" ] || { echo "FAIL: map_$1.dat has '$got', expected '$MARK'" >&2; exit 1; }
-  echo "ok: map_$1.dat centre/scale/locked = $got"
+  local got; got=$(nbt "world/data/minecraft/maps/$1.dat")
+  [ "$got" = "$MARK" ] || { echo "FAIL: maps/$1.dat has '$got', expected '$MARK'" >&2; exit 1; }
+  echo "ok: maps/$1.dat centre/scale/locked = $got"
 }
-check_all() { local f id; for f in world/data/map_*.dat; do [ -e "$f" ] || continue; id=${f##*/map_}; check_file "${id%.dat}"; done; }
+check_all() { local f id n=0; for f in world/data/minecraft/maps/[0-9]*.dat; do [ -e "$f" ] || continue; n=$((n+1)); id=${f##*/}; check_file "${id%.dat}"; done; [ "$n" -gt 0 ] || { echo "FAIL: no map_*.dat under world/data/minecraft (wrong path, or nothing was saved)" >&2; exit 1; }; }
 new_map() { # prints the id; needs ArborBot online
   echo "arbormap ArborBot" >&3
   wait_for "map made: id [0-9]* given true found true" 90
@@ -130,14 +130,15 @@ start_server c3.log; wait_for 'Done (' 240
 start_bot
 found "$A" true
 found "$B" true
-if [ -f "world/data/map_$C.dat" ]; then found "$C" true; echo "note: C survived the kill"; else found "$C" false; echo "note: C was lost with the kill (not saved yet): expected"; fi
+if [ -f "world/data/minecraft/maps/$C.dat" ]; then found "$C" true; echo "note: C survived the kill"; else found "$C" false; echo "note: C was lost with the kill (not saved yet): expected"; fi
 python3 -I - <<'PY'
 import glob, gzip, re
-ids = sorted(int(re.search(r"map_(\d+)", f).group(1)) for f in glob.glob("world/data/map_*.dat"))
+ids = sorted(int(re.search(r"maps/(\d+)\.dat", f).group(1)) for f in glob.glob("world/data/minecraft/maps/[0-9]*.dat"))
 print("map files:", ids)
+assert ids, "no map files found under world/data/minecraft"
 try:
     import struct
-    raw = gzip.open("world/data/idcounts.dat").read()
+    raw = gzip.open("world/data/minecraft/maps/last_id.dat").read()
     i = raw.find(b"map")
     # the counter is an int right after the key name "map" (tag type 3)
     n = struct.unpack(">i", raw[i+3:i+7])[0] if i >= 0 else None
@@ -158,8 +159,9 @@ if grep -iE 'map_[0-9]+|MapItemSavedData|Failed to read|Couldn.t load|Exception'
 fi
 stop_server "Stopping server"
 check_all
-for f in world-before-vanilla/data/map_*.dat; do
-  cmp -s "$f" "world/data/${f##*/}" && echo "ok: ${f##*/} byte-identical after the plain game" || echo "note: ${f##*/} was rewritten by the plain game (centre rechecked above)"
+ls world-before-vanilla/data/minecraft/maps/[0-9]*.dat >/dev/null 2>&1 || { echo "FAIL: no saved maps in world-before-vanilla" >&2; exit 1; }
+for f in world-before-vanilla/data/minecraft/maps/[0-9]*.dat; do
+  cmp -s "$f" "world/data/minecraft/maps/${f##*/}" && echo "ok: ${f##*/} byte-identical after the plain game" || echo "note: ${f##*/} was rewritten by the plain game (centre rechecked above)"
 done
 rm -rf world-before-vanilla
 trap - EXIT

@@ -379,7 +379,7 @@ Every part entity sits at the model's origin; its offset, scale and turn live in
 
 ### Map images (`Server.mapImages()`, needs Arbor 0.9.0)
 
-No hook point: every name read with `javap -p` / `-c` on the 26.3 server jar (details and the design choice: `docs/design-map-images.md`). A picture is a real filled map of the game, locked, so a vanilla client shows it in hand and in item frames with no pack and no mod, and the game itself saves the pixels in `data/map_<id>.dat`: removing the mod leaves a normal map that still shows the picture.
+No hook point: every name read with `javap -p` / `-c` on the 26.3 server jar (details and the design choice: `docs/design-map-images.md`). A picture is a real filled map of the game, locked, so a vanilla client shows it in hand and in item frames with no pack and no mod, and the game itself saves the pixels in `data/minecraft/maps/<id>.dat`: removing the mod leaves a normal map that still shows the picture.
 
 | Arbor API | Game names |
 |---|---|
