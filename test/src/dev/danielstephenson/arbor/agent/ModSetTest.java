@@ -118,6 +118,13 @@ public final class ModSetTest {
         yes(d.different().get(1).sameVersion(), "beta: same version, other file");
         yes(d.blocks() && !d.matches(), "blocks");
         eq("missing gamma; different alpha, beta; extra delta", d.summary(), "summary");
+        // the confirm screen names every host the downloads would come from (mirror urls and the server's own endpoint)
+        Entry mirrored = new Entry("gamma", "1", sha("g"), 5, "https://mirror.test/g.jar");
+        ModSet.Diff needMirror = ModSet.diff(List.of(mirrored, b), List.of());
+        ModSet.Message withHttp = new ModSet.Message("0123456789ab", "warn", ":25570", List.of(mirrored, b), false);
+        eq(List.of("mirror.test", "play.example"), ModSyncScreen.sources(withHttp, needMirror, "play.example"), "download hosts shown");
+        ModSet.Message noHttp = new ModSet.Message("0123456789ab", "warn", "", List.of(b), false);
+        eq(List.of(), ModSyncScreen.sources(noHttp, ModSet.diff(List.of(b), List.of()), "play.example"), "no address: nothing listed");
         ModSet.Diff onlyExtra = ModSet.diff(List.of(a), List.of(a, g));
         yes(!onlyExtra.blocks() && !onlyExtra.matches(), "extra mods never block");
         eq("missing a, b, c, d, e, f and 2 more", ModSet.diff(
