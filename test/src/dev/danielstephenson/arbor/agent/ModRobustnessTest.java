@@ -544,6 +544,8 @@ public final class ModRobustnessTest {
         ctx.playerData(a).remove("power");
         check(ctx.knownPlayers().equals(java.util.Set.of(c)), "a player with no data left is not known: " + ctx.knownPlayers());
         check(loader.context("other", quiet, null).knownPlayers().isEmpty(), "players are per mod");
+        check(!ctx.playerSave(null).supported() && ctx.playerSave(null).get("purse").isEmpty() && !ctx.playerSave(null).flush(),
+                "playerSave for no player / a non-game player is unsupported, reads empty, never throws");
     }
 
     /** D1: the strict JSON reader. */

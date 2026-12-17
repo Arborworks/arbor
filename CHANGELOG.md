@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- **Values in the player's own save (`ModContext.playerSave(Player)` -> `PlayerSave`).** Small key/value data stored as scoreboard
+  tags `arbor:<mod id>:<key>:<value>`, which the game writes into the player file (`Tags`) in the same save as the inventory, so a
+  receipt set in the same tick as an item change is saved together with it or not at all (a `DataStore` write reaches the disk at
+  once, the inventory only at the game's next player save: a crash between duplicates or loses items). `PlayerSave.supported()`,
+  `get`, `set`, `remove`, `keys`, and `flush()` (best effort: the game's own `PlayerDataStorage.save` for this player). Limits: key 1-32
+  of `a-z0-9_-`, value 0-200 of `A-Za-z0-9_.,+-`, 16 keys per mod and player. Removal-safe: a game without Arbor loads the tags as
+  ordinary tags (`/tag @s list`). Not copied by the game to a respawned player (`ServerPlayer.restoreFrom`): a mod must treat a missing value as
+  "lost", not as "never set". Default method returns `PlayerSave.UNSUPPORTED` (reads empty, writes throw). No new hook points.
+  Proof: `PlayerSaveTagsTest`, `ModRobustnessTest`; javap of 26.3 (`Entity.entityTags/addTag/removeTag`, "Tags" saved and loaded);
+  the real-server crash run is in the economy mod's `scripts/run-economy-crash-test.sh`.
+
 ## 0.8.0 (2026-12-15)
 
 - **Fixed: a data file that cannot be read is no longer treated as an empty store.** Bad UTF-8, a malformed escape or a lock makes every

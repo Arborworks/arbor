@@ -1020,3 +1020,16 @@ to its constructor, built in `ServerPacksSource.createPackRepository(LevelStorag
 **Still to be measured (phase 1b tests, not blockers for writing code):** an extra `arbor/<mod>/` folder beside the
 world (not scanned; the 1b removal test on a scratch world will show whether the game ignores it); and the `pack.mcmeta`
 layout for a pushed pack (1c).
+
+### Values in the player's own save (`ModContext.playerSave`, needs Arbor 0.9.0)
+
+Why: `DataStore` writes reach the disk at once, a player's inventory only at the game's next player save. A mod that moves value
+between the two (coins between a purse file and items) is wrong after a crash in between: duplicated after a deposit, lost after a
+withdraw. A receipt stored in the player's own file is written by the same save as the inventory. Game access (26.3, javap):
+`Entity.entityTags()`, `Entity.addTag(String)` (refuses past 1024 tags), `Entity.removeTag(String)`; `Entity.saveWithoutId` writes `Tags`
+(`TAG_LIST_CODEC`) when the set is not empty and `load` clears and reads it; `PlayerList.playerIo` (private field) then
+`PlayerDataStorage.save(Player)` for `flush()`. `ServerPlayer.restoreFrom` does not copy tags: a respawned player (and one back from the
+End) has none, so a mod re-writes its value from its own file instead of treating "missing" as "revert". Removal: the tags stay as plain
+tags in a game without Arbor. Not covered: the real server proof of the join order (tags readable in `onPlayerJoin`) is in the economy
+mod's `scripts/run-economy-crash-test.sh`.
+
