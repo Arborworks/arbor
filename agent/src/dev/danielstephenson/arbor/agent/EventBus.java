@@ -12,7 +12,11 @@ import dev.danielstephenson.arbor.api.Sidebar;
 import dev.danielstephenson.arbor.api.Cancellable;
 import dev.danielstephenson.arbor.api.CancellableBlockEvent;
 import dev.danielstephenson.arbor.api.CancellableChat;
+import dev.danielstephenson.arbor.api.ChatFormatEvent;
 import dev.danielstephenson.arbor.api.ChatMessage;
+import dev.danielstephenson.arbor.api.EntityBreed;
+import dev.danielstephenson.arbor.api.EntityBreedEvent;
+import dev.danielstephenson.arbor.api.EntityMountEvent;
 import dev.danielstephenson.arbor.api.Client;
 import dev.danielstephenson.arbor.api.ClientEvents;
 import dev.danielstephenson.arbor.api.Events;
@@ -118,6 +122,10 @@ final class EventBus implements ArborBridge.Sink {
         converters.put(HookPoint.ENTITY_INTERACT, Facades::entityInteract);
         converters.put(HookPoint.BEFORE_ENTITY_INTERACT, Facades::beforeEntityInteract);
         converters.put(HookPoint.BEFORE_BLOCK_INTERACT, Facades::beforeBlockInteract);
+        converters.put(HookPoint.CHAT_FORMAT, (a, b) -> Facades.chatFormat((Object[]) a));
+        converters.put(HookPoint.BEFORE_MOUNT, Facades::beforeMount);
+        converters.put(HookPoint.BEFORE_BREED, Facades::beforeBreed);
+        converters.put(HookPoint.ENTITY_BRED, Facades::entityBred);
         converters.put(HookPoint.BEFORE_EXPLOSION, Facades::beforeExplosion);
         converters.put(HookPoint.BEFORE_PISTON_MOVE, Facades::beforePistonMove);
         converters.put(HookPoint.BEFORE_FIRE_IGNITE, Facades::beforeFireIgnite);
@@ -198,6 +206,12 @@ final class EventBus implements ArborBridge.Sink {
             @Override public void onBeforeBlockInteract(Consumer<BlockInteractEvent> l) {
                 add(HookPoint.BEFORE_BLOCK_INTERACT, modId, l);
             }
+            @Override public void onChatFormat(Consumer<ChatFormatEvent> l) { add(HookPoint.CHAT_FORMAT, modId, l); }
+            @Override public void onBeforeMount(Consumer<EntityMountEvent> l) { add(HookPoint.BEFORE_MOUNT, modId, l); }
+            @Override public void onBeforeEntityBreed(Consumer<EntityBreedEvent> l) {
+                add(HookPoint.BEFORE_BREED, modId, l);
+            }
+            @Override public void onEntityBreed(Consumer<EntityBreed> l) { add(HookPoint.ENTITY_BRED, modId, l); }
             @Override public void onBeforeExplosion(Consumer<ExplosionEvent> l) { add(HookPoint.BEFORE_EXPLOSION, modId, l); }
             @Override public void onBeforePistonMove(Consumer<PistonMoveEvent> l) { add(HookPoint.BEFORE_PISTON_MOVE, modId, l); }
             @Override public void onBeforeFireSpread(Consumer<FireSpreadEvent> l) {
@@ -269,6 +283,14 @@ final class EventBus implements ArborBridge.Sink {
                 standIns.decode((Object[]) a);
                 return null;
             }
+            case HookPoint.CHAT_FORMAT -> {
+                // args = {packet listener, PlayerChatMessage, decorated Component}; only the Component is replaced
+                Object[] args = (Object[]) a;
+                if (dispatch(event, args, null) instanceof Facades.ChatFormat f && f.changed()) {
+                    args[2] = GameText.component(args[0], f.content());
+                }
+                return null;
+            }
             default -> {
                 return null;
             }
@@ -284,7 +306,11 @@ final class EventBus implements ArborBridge.Sink {
         if (event.equals(HookPoint.CUSTOM_CLICK)) {
             return GameDialogs.clicked(a, b);
         }
-        return dispatch(event, a, b) instanceof Cancellable c && c.isCancelled();
+        boolean cancelled = dispatch(event, a, b) instanceof Cancellable c && c.isCancelled();
+        if (cancelled && event.equals(HookPoint.BEFORE_BREED)) {
+            Facades.resetLove(a, b);
+        }
+        return cancelled;
     }
 
     /** Called with the uuid of every non-player entity removed for good, after the mods' listeners ran. */
