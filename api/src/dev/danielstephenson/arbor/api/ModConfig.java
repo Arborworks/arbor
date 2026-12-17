@@ -25,7 +25,7 @@ public interface ModConfig {
      * on the server's copy of the mod and on the client's copy, so a server cannot change a setting the client's mod
      * did not offer to share.
      *
-     * @since 0.8.0
+     * @since 0.9.0
      */
     default void declare(String key, ConfigScope scope) {
         declare(key, scope, false);
@@ -35,10 +35,10 @@ public interface ModConfig {
      * As {@link #declare(String, ConfigScope)}; with {@code needsRestart} the value is only read at start, so the
      * server's value is not applied while joined. The generated config screen lists the difference instead.
      *
-     * @since 0.8.0
+     * @since 0.9.0
      */
     default void declare(String key, ConfigScope scope, boolean needsRestart) {
-        throw new UnsupportedOperationException("ModConfig.declare needs Arbor 0.8.0 or later");
+        throw new UnsupportedOperationException("ModConfig.declare needs Arbor 0.9.0 or later");
     }
 
     /** Where the file is (or will be written). */
@@ -51,7 +51,7 @@ public interface ModConfig {
      * runs. Returns false, keeping the old values, if the file could not be read. A failing callback is logged
      * like any other mod failure and does not stop the others.
      *
-     * @since 0.8.0
+     * @since 0.9.0
      */
     default boolean reload() {
         throw new UnsupportedOperationException("ModConfig.reload needs Arbor 0.8.0 or later");
@@ -61,7 +61,7 @@ public interface ModConfig {
      * Calls {@code callback} with this config after every successful {@link #reload}, so a mod can apply new
      * values it had copied into fields.
      *
-     * @since 0.8.0
+     * @since 0.9.0
      */
     default void onReload(java.util.function.Consumer<ModConfig> callback) {
         throw new UnsupportedOperationException("ModConfig.onReload needs Arbor 0.8.0 or later");

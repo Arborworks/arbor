@@ -12,7 +12,7 @@ package dev.danielstephenson.arbor.api;
  * the player relies on should check that policy and say so when it is off. A canvas is valid only inside the
  * callback that received it: calls made on a kept reference after the callback returned are ignored.
  *
- * @since 0.8.0
+ * @since 0.9.0
  */
 public interface WorldCanvas {
     /** The feature-policy key a server sets to {@code "off"} to disable world drawing. */

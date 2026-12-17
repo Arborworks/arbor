@@ -137,7 +137,7 @@ final class RedactorChecks {
             // no symlinks here: the check above covers the same rule
         }
 
-        Path zip = SupportReport.write(new SupportReport.Inputs(game, mods, "CLIENT", "0.8.0", "26.3",
+        Path zip = SupportReport.write(new SupportReport.Inputs(game, mods, "CLIENT", "0.9.0", "26.3",
                 List.of(new SupportReport.Mod("alpha", "1.0", "Alpha Mod")), List.of("beta: needs gamma"), Instant.parse("2026-12-13T12:00:00Z")));
         check(zip.getFileName().toString().equals("arbor-report-20261213-120000.zip"), "name: " + zip.getFileName());
         StringBuilder all = new StringBuilder();

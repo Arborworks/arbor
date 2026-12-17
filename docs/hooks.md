@@ -1060,7 +1060,7 @@ End) has none, so a mod re-writes its value from its own file instead of treatin
 tags in a game without Arbor. Not covered: the real server proof of the join order (tags readable in `onPlayerJoin`) is in the economy
 mod's `scripts/run-economy-crash-test.sh`.
 
-## Client events, world drawing and mouse polling (0.8.0)
+## Client events, world drawing and mouse polling (0.9.0)
 
 `ClientEvents.onChatReceived`, `onScreenOpened`, `onScreenClosed`, `onDimensionChanged`, `onPlayerListJoin`,
 `onPlayerListLeave` and `onWorldDraw`, plus `Client.isMouseDown`. The incoming-chat hooks sit on `ChatComponent`, not on
