@@ -24,7 +24,21 @@ final class SharedSettings {
     private SharedSettings() {}
 
     private static boolean plain(String s) {
-        return s != null && !s.isEmpty() && s.length() <= 128;
+        return s != null && !s.isEmpty() && s.length() <= 128 && clean(s, false);
+    }
+
+    /** No control characters and no section sign: the Mods screens show the server's values, which must not restyle or forge lines. */
+    static boolean clean(String s, boolean allowLineBreaks) {
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (allowLineBreaks && (c == '\n' || c == '\t')) {
+                continue; // a value may be several lines (an existing, tested shape)
+            }
+            if (c < 0x20 || c == 0x7f || c == '\u00a7') {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static String esc(String s) {
@@ -59,7 +73,7 @@ final class SharedSettings {
                 String mod = URLDecoder.decode(p[1], StandardCharsets.UTF_8);
                 String key = URLDecoder.decode(p[2], StandardCharsets.UTF_8);
                 String value = URLDecoder.decode(p[4], StandardCharsets.UTF_8);
-                if (plain(mod) && plain(key) && value.length() <= MAX_VALUE && out.size() < MAX_ENTRIES) {
+                if (plain(mod) && plain(key) && value.length() <= MAX_VALUE && clean(value, true) && out.size() < MAX_ENTRIES) {
                     out.add(new Entry(mod, key, value, p[3].equals("R")));
                 }
             } catch (IllegalArgumentException e) {
