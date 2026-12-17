@@ -23,7 +23,7 @@ client_click 153 108   # the Mods button on the title screen
 wait_client 'mods screen: ' 30
 sleep 2
 client_shot 42-mods-screen-from-title
-client_click 510 "${MODSYNC_TITLE_MATCH_Y:-359}"
+client_click 510 "${MODSYNC_TITLE_MATCH_Y:-317}"
 wait_client 'modsync: match screen opened: ' 20
 sleep 2
 client_shot 43-match-screen-from-title
