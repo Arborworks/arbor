@@ -14,8 +14,8 @@ client_click 153 108
 wait_client 'mods screen: 1 client mod(s), 1 server mod(s)' 30
 sleep 2
 client_shot 40-mods-screen-server-settings
-# Configure Config Demo (y 341; the list scrolls, Done stays at y 523; Back on the config screen is y 491): volume is "set by server", greeting "needs restart"
-client_click 510 341
+# Configure Config Demo (y 435 with the Match button and status line above it; the list scrolls, Done stays at y 523; Back on the config screen is y 491): volume is "set by server", greeting "needs restart"
+client_click 510 435
 wait_client 'mods screen: opening the config screen of config-demo' 20
 sleep 2
 client_shot 41-config-screen-set-by-server
@@ -41,7 +41,7 @@ sleep 2
 client_click 153 108
 sleep 3
 client_shot 43-mods-screen-after-live-change
-client_click 510 341
+client_click 510 435
 sleep 3
 client_shot 44-config-screen-after-live-change
 client_click 510 491

@@ -57,6 +57,11 @@ final class ModSet {
         }
     }
 
+    /** Whether an id and a version are ones {@link #parse} accepts; a server must not offer a mod its clients would refuse. */
+    static boolean validIdAndVersion(String id, String version) {
+        return ID.matcher(id).matches() && VERSION.matcher(version).matches();
+    }
+
     // ---- fingerprint ----
 
     static final Comparator<Entry> ORDER = (a, b) -> {

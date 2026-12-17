@@ -303,7 +303,7 @@ final class Networking {
         if (scheduler != null && sync.graceTicks() > 0) {
             scheduler.runLater(sync.graceTicks(), () -> {
                 if (arborPlayers.contains(id) && !modsetAnswered.contains(id) && online(player)) {
-                    kick(player, "This server needs Arbor 0.8.0 or later to check your mods (it requires the server's mod set).");
+                    kick(player, "This server needs Arbor 0.9.0 or later to check your mods (it requires the server's mod set).");
                 }
             });
         }

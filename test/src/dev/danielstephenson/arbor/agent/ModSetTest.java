@@ -23,6 +23,7 @@ public final class ModSetTest {
         malformed();
         folders();
         http();
+        packs();
         System.out.println("ModSetTest: PASS (" + checks + " checks)");
     }
 
@@ -117,6 +118,13 @@ public final class ModSetTest {
         yes(d.different().get(1).sameVersion(), "beta: same version, other file");
         yes(d.blocks() && !d.matches(), "blocks");
         eq("missing gamma; different alpha, beta; extra delta", d.summary(), "summary");
+        // the confirm screen names every host the downloads would come from (mirror urls and the server's own endpoint)
+        Entry mirrored = new Entry("gamma", "1", sha("g"), 5, "https://mirror.test/g.jar");
+        ModSet.Diff needMirror = ModSet.diff(List.of(mirrored, b), List.of());
+        ModSet.Message withHttp = new ModSet.Message("0123456789ab", "warn", ":25570", List.of(mirrored, b), false);
+        eq(List.of("mirror.test", "play.example"), ModSyncScreen.sources(withHttp, needMirror, "play.example"), "download hosts shown");
+        ModSet.Message noHttp = new ModSet.Message("0123456789ab", "warn", "", List.of(b), false);
+        eq(List.of(), ModSyncScreen.sources(noHttp, ModSet.diff(List.of(b), List.of()), "play.example"), "no address: nothing listed");
         ModSet.Diff onlyExtra = ModSet.diff(List.of(a), List.of(a, g));
         yes(!onlyExtra.blocks() && !onlyExtra.matches(), "extra mods never block");
         eq("missing a, b, c, d, e, f and 2 more", ModSet.diff(
@@ -160,7 +168,7 @@ public final class ModSetTest {
             jar(root, "outside.jar", "id=outside\nversion=1\n", "o");
             List<Entry> set = ModSet.scan(dir, s -> { });
             long[] now = {1_000_000L};
-            ModSyncHttp h = new ModSyncHttp("127.0.0.1", 0, dir, () -> ModSet.scan(dir, s -> { }),
+            ModSyncHttp h = new ModSyncHttp("127.0.0.1", 0, e -> dir.resolve(e.file()), () -> ModSet.scan(dir, s -> { }),
                     () -> ModSet.encodeServer(set, "warn", ":" + 1), () -> now[0]);
             h.start();
             try {
@@ -280,6 +288,135 @@ public final class ModSetTest {
             try (var walk = Files.walk(root)) {
                 walk.sorted(java.util.Comparator.reverseOrder()).forEach(p -> p.toFile().delete());
             }
+        }
+    }
+
+    private static String sizeOf(Path f) throws IOException {
+        return Long.toString(Files.size(f));
+    }
+
+    private static void write(Path file, String text) throws IOException {
+        Files.createDirectories(file.getParent());
+        Files.writeString(file, text);
+    }
+
+    /** A pack file and its lock (and a feed): the set is taken from them, and anything that disagrees refuses the whole pack. */
+    private static void packs() throws Exception {
+        Path root = Files.createTempDirectory("modset-pack");
+        try {
+            Path pack = Files.createDirectories(root.resolve("pack"));
+            Files.createDirectories(pack.resolve("mods"));
+            Path a = jar(pack.resolve("mods"), "alpha.jar", "id=alpha\nversion=1.0.0\n", "a");
+            Path b = jar(pack.resolve("mods"), "beta.jar", "id=beta\nversion=2.0\n", "b");
+            Entry ea = ModSet.scan(pack.resolve("mods"), s -> { }).get(0);
+            Entry eb = ModSet.scan(pack.resolve("mods"), s -> { }).get(1);
+            String fp = ModSet.fingerprint(List.of(ea, eb));
+            String packJson = "{\"format\": \"arbor-pack/1\", \"pack\": \"smp\", \"version\": \"1.2.0\", \"client\": ["
+                    + "{\"id\": \"alpha\", \"version\": \"1.0.0\", \"file\": \"mods/alpha.jar\", \"url\": \"https://mirror.test/alpha.jar\"},"
+                    + "{\"id\": \"beta\", \"version\": \"2.0\", \"file\": \"mods/beta.jar\"}], \"server\": []}";
+            String lockJson = lock("smp", "1.2.0", ea, "mods/alpha.jar", eb, "mods/beta.jar", fp);
+            write(pack.resolve("arbor-pack.json"), packJson);
+            write(pack.resolve("arbor-pack.lock.json"), lockJson);
+            ModSet.Cache cache = new ModSet.Cache();
+            PackSource.Loaded l = PackSource.fromLock(pack.resolve("arbor-pack.json"), pack.resolve("arbor-pack.lock.json"), cache);
+            eq(fp, ModSet.fingerprint(l.entries()), "pack set fingerprint equals the folder's");
+            eq("https://mirror.test/alpha.jar", l.entries().get(0).url(), "the pack file's url is the mirror");
+            eq(a, l.files().get(ea.sha256()), "the jar is found by hash");
+            refused(pack, packJson, lockJson.replace("1.2.0", "1.1.0"), "lock is for", "version mismatch");
+            refused(pack, packJson, lockJson.replace(fp, "000000000000"), "the lock says the client set is", "wrong fingerprint");
+            refused(pack, packJson.replace("\"2.0\"", "\"2.1\""), lockJson, "run `pack lock` again", "stale lock");
+            refused(pack, packJson, lockJson.replace("mods/beta.jar", "../beta.jar"), "leaves the pack folder", "path escape");
+            refused(pack, packJson, lockJson.replace("mods/beta.jar", "mods/nope.jar"), "is missing", "missing jar");
+            write(pack.resolve("arbor-pack.lock.json"), lockJson);
+            // a rebuilt jar that kept its name and version: refused (the lock's hash does not match)
+            Files.delete(b);
+            jar(pack.resolve("mods"), "beta.jar", "id=beta\nversion=2.0\n", "b rebuilt");
+            try {
+                PackSource.fromLock(pack.resolve("arbor-pack.json"), pack.resolve("arbor-pack.lock.json"), cache);
+                yes(false, "a rebuilt jar was accepted");
+            } catch (PackSource.Refused e) {
+                yes(e.getMessage().contains("does not match the lock"), "drift refused: " + e.getMessage());
+            }
+            // through ModSync: a refused pack falls back to client-mods/, and says so
+            Path server = Files.createDirectories(root.resolve("server/mods"));
+            write(root.resolve("server/config/arbor-modsync.properties"), "pack-file=../pack/arbor-pack.json\n");
+            ModSync sync = new ModSync(Side.SERVER, server);
+            yes(sync.source().startsWith("pack refused: ") || sync.source().equals("client-mods/") || sync.source().contains("refused"),
+                    "refused pack reported: " + sync.source());
+            eq(0, sync.local().size(), "a refused pack serves the (empty) client-mods/ folder, not part of the pack");
+            Files.delete(pack.resolve("mods/beta.jar"));
+            jar(pack.resolve("mods"), "beta.jar", "id=beta\nversion=2.0\n", "b");
+            ModSync good = new ModSync(Side.SERVER, server);
+            eq(fp, good.fingerprint(), "ModSync serves the pack's set");
+            yes(good.source().startsWith("pack smp 1.2.0 from arbor-pack.lock.json"), "source says where the set comes from: " + good.source());
+            Entry served = good.local().get(0);
+            eq(pack.resolve("mods/alpha.jar").toRealPath(), good.jarOf(served).toRealPath(), "the endpoint serves the pack's jar");
+            ModSet.Message msg = ModSet.parse(good.serverMessage());
+            eq("https://mirror.test/alpha.jar", msg.mods().get(0).url(), "the mirror is in the message");
+            // a feed
+            String base = "https://feed.test/site/latest.json";
+            String feed = "{\"format\": \"arbor-feed/1\", \"pack\": \"smp\", \"version\": \"1.2.0\", \"fingerprint\": \"" + fp + "\", \"mods\": ["
+                    + feedMod(ea) + "," + feedMod(eb) + "]}";
+            PackSource.Loaded f = PackSource.fromFeed(base, (url, limit) -> feed.getBytes(StandardCharsets.UTF_8));
+            eq("https://feed.test/site/mods/" + ea.sha256() + ".jar", f.entries().get(0).url(), "a relative feed url is resolved");
+            eq(fp, ModSet.fingerprint(f.entries()), "feed set fingerprint");
+            for (String bad : new String[] {feed.replace(fp, "111111111111"), feed.replace("arbor-feed/1", "arbor-feed/9"),
+                    feed.replace("mods/" + ea.sha256() + ".jar", "ftp://x/a.jar"), feed.replace(ea.sha256(), "nothex")}) {
+                try {
+                    PackSource.fromFeed(base, (url, limit) -> bad.getBytes(StandardCharsets.UTF_8));
+                    yes(false, "a bad feed was accepted");
+                } catch (PackSource.Refused ok) {
+                    checks++;
+                }
+            }
+            // an id or version the clients' parser would refuse is refused when the set is loaded, not discovered by every client
+            yes(ModSet.validIdAndVersion("alpha", "1.0.0"), "a plain id and version are valid");
+            for (String[] bad : new String[][] {{"Alpha", "1"}, {"al pha", "1"}, {"alpha", "1 0"}, {"alpha", ""}, {"alpha\nmod", "1"}}) {
+                yes(!ModSet.validIdAndVersion(bad[0], bad[1]), "invalid id/version refused: " + bad[0] + " " + bad[1]);
+            }
+            String badId = feed.replace("\"id\": \"alpha\"", "\"id\": \"Al pha\"");
+            if (!badId.equals(feed)) {
+                try {
+                    PackSource.fromFeed(base, (url, limit) -> badId.getBytes(StandardCharsets.UTF_8));
+                    yes(false, "a feed with an invalid id was accepted");
+                } catch (PackSource.Refused ok) {
+                    yes(ok.getMessage().contains("characters the mod set message does not allow"), "refused for the id, not the fingerprint: " + ok.getMessage());
+                }
+            }
+            try {
+                PackSource.fromFeed(base, (url, limit) -> { throw new IOException("HTTP 503"); });
+                yes(false, "an unreachable feed was accepted");
+            } catch (PackSource.Refused ok) {
+                checks++;
+            }
+        } finally {
+            try (var walk = Files.walk(root)) {
+                walk.sorted(java.util.Comparator.reverseOrder()).forEach(p -> p.toFile().delete());
+            }
+        }
+    }
+
+    private static String feedMod(Entry e) {
+        return "{\"id\": \"" + e.id() + "\", \"version\": \"" + e.version() + "\", \"sha256\": \"" + e.sha256() + "\", \"size\": " + e.size()
+                + ", \"url\": \"mods/" + e.sha256() + ".jar\"}";
+    }
+
+    private static String lock(String pack, String version, Entry a, String fileA, Entry b, String fileB, String fp) {
+        return "{\"format\": \"arbor-pack-lock/1\", \"pack\": \"" + pack + "\", \"version\": \"" + version + "\", \"client\": ["
+                + "{\"id\": \"" + a.id() + "\", \"version\": \"" + a.version() + "\", \"sha256\": \"" + a.sha256() + "\", \"size\": " + a.size()
+                + ", \"file\": \"" + fileA + "\"},"
+                + "{\"id\": \"" + b.id() + "\", \"version\": \"" + b.version() + "\", \"sha256\": \"" + b.sha256() + "\", \"size\": " + b.size()
+                + ", \"file\": \"" + fileB + "\"}], \"client_fingerprint\": \"" + fp + "\", \"server\": [], \"server_fingerprint\": \"90a65eb4909e\"}";
+    }
+
+    private static void refused(Path pack, String packJson, String lockJson, String expect, String what) throws Exception {
+        write(pack.resolve("arbor-pack.json"), packJson);
+        write(pack.resolve("arbor-pack.lock.json"), lockJson);
+        try {
+            PackSource.fromLock(pack.resolve("arbor-pack.json"), pack.resolve("arbor-pack.lock.json"), null);
+            yes(false, what + " was accepted");
+        } catch (PackSource.Refused e) {
+            yes(e.getMessage().contains(expect), what + " refused with the right reason: " + e.getMessage());
         }
     }
 }

@@ -52,6 +52,13 @@ final class ModSync {
     private volatile String httpPublic = "";
     private volatile java.util.Map<String, String> urls = java.util.Map.of();
     private volatile ModSyncHttp http;
+    private volatile String packFile = "";
+    private volatile String packLock = "";
+    private volatile String packFeed = "";
+    /** Server: what the pack source did last: its description, or why it was refused (empty: no pack configured). */
+    private volatile String packNote = "";
+    private volatile PackSource.Loaded loadedPack;
+    private volatile long feedLoadedAt;
     /** Client: the server's last message (kept after leaving, for the fix screen); the diff against our set. */
     private volatile ModSet.Message lastServer;
     private volatile ModSet.Diff lastDiff;
@@ -172,6 +179,13 @@ final class ModSync {
             }
         }
         urls = java.util.Map.copyOf(mirrors);
+        packFile = p.getProperty("pack-file", "").trim();
+        packLock = p.getProperty("pack-lock", "").trim();
+        packFeed = p.getProperty("pack-feed", "").trim();
+        if (!packFile.isEmpty() && !packFeed.isEmpty()) {
+            ModLoader.log("modsync: pack-file and pack-feed are both set; pack-file is used");
+            packFeed = "";
+        }
         String grace = p.getProperty("grace-seconds");
         if (grace != null) {
             try {
@@ -192,7 +206,7 @@ final class ModSync {
             return http == null ? -1 : http.port();
         }
         try {
-            ModSyncHttp h = new ModSyncHttp(httpBind, httpPort, setDir, this::local,
+            ModSyncHttp h = new ModSyncHttp(httpBind, httpPort, this::jarOf, this::local,
                     this::serverMessage, System::currentTimeMillis);
             h.start();
             http = h;
@@ -212,8 +226,69 @@ final class ModSync {
         }
     }
 
+    private static final long FEED_TTL_MILLIS = 10 * 60_000L;
+    private final java.util.concurrent.atomic.AtomicReference<String> lastRefusal = new java.util.concurrent.atomic.AtomicReference<>("");
+
+    /** Server: the pack source's entries when one is configured and trusted, else null (the folder is the set). */
+    private PackSource.Loaded pack() {
+        if (side != Side.SERVER || (packFile.isEmpty() && packFeed.isEmpty())) {
+            return null;
+        }
+        try {
+            if (!packFile.isEmpty()) {
+                Path file = gameDir().resolve(packFile).normalize();
+                Path lock = packLock.isEmpty() ? file.resolveSibling("arbor-pack.lock.json") : gameDir().resolve(packLock).normalize();
+                PackSource.Loaded l = PackSource.fromLock(file, lock, cache);
+                loadedPack = l;
+                packNote = "pack " + l.pack() + " " + l.version() + " from " + l.origin();
+                lastRefusal.set("");
+                return l;
+            }
+            long now = System.currentTimeMillis();
+            if (loadedPack == null || now - feedLoadedAt > FEED_TTL_MILLIS) {
+                feedLoadedAt = now;
+                loadedPack = PackSource.fromFeed(packFeed, feedFetcher);
+                packNote = "pack " + loadedPack.pack() + " " + loadedPack.version() + " from the feed";
+                lastRefusal.set("");
+                ModLoader.log("modsync: loaded " + packNote + " (fp " + ModSet.fingerprint(loadedPack.entries()) + ")");
+            }
+            return loadedPack;
+        } catch (PackSource.Refused e) {
+            packNote = "pack refused: " + e.getMessage();
+            if (!e.getMessage().equals(lastRefusal.getAndSet(e.getMessage()))) {
+                ModLoader.log("modsync: REFUSING the pack (" + e.getMessage() + "); "
+                        + (loadedPack != null && !packFeed.isEmpty() ? "keeping the last good feed" : "using the client-mods/ folder instead"));
+            }
+            return !packFeed.isEmpty() ? loadedPack : null; // a feed that fails keeps its last good set
+        }
+    }
+
+    private final ModStage.Fetcher feedFetcher = ModStage.httpFetcher();
+
+    /** Server: what the set comes from, for {@code /arbor fingerprint}. */
+    String source() {
+        if (side != Side.SERVER) {
+            return "mods/";
+        }
+        local();
+        return packNote.isEmpty() ? SERVER_FOLDER + "/" : packNote;
+    }
+
+    /** Server: the jar of an entry (pack file or folder), or null for a feed (clients use the mirror urls). */
+    Path jarOf(ModSet.Entry e) {
+        PackSource.Loaded p = pack();
+        if (p != null) {
+            return p.files().get(e.sha256());
+        }
+        return e.file().isEmpty() ? null : setDir.resolve(e.file());
+    }
+
     /** The entries of this side's set (hashes cached while the files are unchanged). */
     List<ModSet.Entry> local() {
+        PackSource.Loaded p = pack();
+        if (p != null) {
+            return p.entries();
+        }
         return ModSet.scan(setDir, line -> {
             if (reported.add(line)) {
                 ModLoader.log("modsync: " + line); // once per problem, not on every join

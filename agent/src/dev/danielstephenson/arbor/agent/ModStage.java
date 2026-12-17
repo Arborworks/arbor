@@ -218,7 +218,10 @@ final class ModStage {
         }
     }
 
-    /** The real fetcher: java.net.http, 15 s to connect and 60 s overall, follows no redirects to other schemes. */
+    /**
+     * The real fetcher: java.net.http, 15 s to connect and 60 s overall. Redirects are followed (to other hosts too, and from
+     * http to https, never from https to http). A redirect cannot change what is kept: the body must match the listed hash and size.
+     */
     static Fetcher httpFetcher() {
         java.net.http.HttpClient client = java.net.http.HttpClient.newBuilder()
                 .connectTimeout(java.time.Duration.ofSeconds(15))

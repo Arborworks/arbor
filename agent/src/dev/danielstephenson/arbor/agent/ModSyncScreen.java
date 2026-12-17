@@ -44,9 +44,10 @@ final class ModSyncScreen {
         if (server == null || diff == null) {
             return;
         }
+        String joinedHost = host.get(); // fixed now: a later reconnect must not change where this screen's downloads come from
         UiScreen screen = UiScreen.builder("Match the server's mods")
-                .root(diffTree(server, diff))
-                .onClick("match", (c, state) -> stage(server, diff, state.flag("exact")))
+                .root(diffTree(server, diff, joinedHost))
+                .onClick("match", (c, state) -> stage(server, diff, state.flag("exact"), joinedHost))
                 .onClick("close", (c, state) -> c.closeScreen())
                 .build();
         handle.set(client.openScreen(screen));
@@ -67,7 +68,7 @@ final class ModSyncScreen {
     }
 
     /** The diff, as the screen shows it (also used by tests). */
-    static Node diffTree(ModSet.Message server, ModSet.Diff diff) {
+    static Node diffTree(ModSet.Message server, ModSet.Diff diff, String host) {
         List<Node> rows = new ArrayList<>();
         rows.add(Ui.label(GRAY + "Server set " + server.fingerprint() + "  (policy: " + (server.policy().isEmpty() ? "warn" : server.policy()) + ")"));
         List<String> missing = diff.missing().stream().map(e -> e.id() + " " + e.version()).toList();
@@ -77,6 +78,9 @@ final class ModSyncScreen {
         section(rows, RED, "Missing", missing);
         section(rows, YELLOW, "Different", different);
         section(rows, GRAY, "Extra", extra);
+        List<String> hosts = sources(server, diff, host);
+        rows.add(Ui.label(hosts.isEmpty() ? RED + "No download address was given for these mods"
+                : GRAY + "Downloads from: " + String.join(", ", hosts)));
         rows.add(Ui.label(GOLD + "Mods are code. Only match servers you trust."));
         rows.add(Ui.label(GRAY + "Nothing changes while the game runs; the jars are checked"));
         rows.add(Ui.label(GRAY + "against the server's hashes, applied next launch (backup kept)."));
@@ -87,7 +91,25 @@ final class ModSyncScreen {
         return Ui.column(rows.toArray(Node[]::new));
     }
 
-    private void stage(ModSet.Message server, ModSet.Diff diff, boolean exact) {
+    /** The hosts the missing and different jars would be downloaded from (mirror addresses and the server's own), sorted. */
+    static List<String> sources(ModSet.Message server, ModSet.Diff diff, String host) {
+        List<ModSet.Entry> need = new ArrayList<>(diff.missing());
+        diff.different().forEach(c -> need.add(c.server()));
+        java.util.TreeSet<String> hosts = new java.util.TreeSet<>();
+        for (ModSet.Entry e : need) {
+            for (String url : ModStage.urls(e, server.http(), host)) {
+                try {
+                    String h = java.net.URI.create(url).getHost();
+                    hosts.add(h == null ? "an unreadable address" : h);
+                } catch (IllegalArgumentException bad) {
+                    hosts.add("an unreadable address");
+                }
+            }
+        }
+        return List.copyOf(hosts);
+    }
+
+    private void stage(ModSet.Message server, ModSet.Diff diff, boolean exact, String joinedHost) {
         if (busy) {
             return;
         }
@@ -96,7 +118,7 @@ final class ModSyncScreen {
             List<String> done = new ArrayList<>();
             try {
                 show(done, "Downloading...", false);
-                ModStage.stage(sync.gameDir(), server, diff, exact, host.get(), fetcher, line -> {
+                ModStage.stage(sync.gameDir(), server, diff, exact, joinedHost, fetcher, line -> {
                     ModLoader.log("modsync: " + line);
                     done.add(line);
                     show(done, "Downloading...", false);
