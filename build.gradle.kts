@@ -108,9 +108,12 @@ val dist by tasks.registering(Zip::class) {
     from(project(":example-client-mod").tasks.named("jar")) { into("$root/examples") }
     from(project(":mods:playtest-probe").tasks.named("jar")) { into("$root/examples") }
     from("dist") {
-        include("start-server.bat", "arbor-launcher-args.ps1", "arbor-app.ps1", "arbor.ico", "arbor.png", "README-INSTALL.md")
+        include("start-server.bat", "arbor-launcher-args.ps1", "arbor-app.ps1", "arbor.ico", "arbor.png", "README-INSTALL.md",
+            "arbor_splash_banner.png", "arbor_splash_bg.png", "ART-LICENSE.txt")
         into(root)
     }
+    // the version the Arbor window shows
+    from(resources.text.fromString("${project(":agent").version}\n").asFile()) { rename { "VERSION.txt" }; into(root) }
     from("dist") {
         include("start-server.sh", "arbor-launcher-args.py")
         filePermissions { unix("rwxr-xr-x") }

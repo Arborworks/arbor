@@ -280,7 +280,14 @@ Arbor again), what Arbor writes (`config/`, `arbor-data/`) and why saves stay va
 **Back up `arbor-data/` (and `config/`) together with the world:** mod data lives next to `mods/`, not in the world folder, so restoring only the world leaves purses, claims and records out of step with it. The EULA is never accepted for you. Proven by `./check.sh`:
 the zip is unpacked into a folder with a space in its name and its own start script runs the real server
 (scripts/run-dist-server.sh); the real client harness uses the same `-javaagent` argument that
-`dist/arbor-launcher-args.py` prints. Not tested on a real Windows launcher yet (the manual steps are in README-INSTALL.md).
+`dist/arbor-launcher-args.py` prints.
+
+On Windows the Arbor desktop app opens the Arbor window first, and the launcher shows the Arbor installation with the tree icon
+(screenshots from a real Windows 11 desktop):
+
+![The Arbor window: banner, versions, client mods and Play](docs/media/arbor-window.png)
+
+![The Arbor installation in the Minecraft Launcher, with the tree icon](docs/media/launcher-arbor-icon.png)
 
 ## Layout
 

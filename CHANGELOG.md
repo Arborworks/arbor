@@ -126,6 +126,11 @@
   `/arbor reload <mod>` (#35, permission level 3; `onConfigChanged` also fires). Default methods throw "needs Arbor 0.8.0
   or later" on an older Arbor.
 
+- **The Arbor desktop app gets a window and a tree icon.** Clicking Arbor on Windows opens an Arbor window (banner, Arbor
+  and Minecraft versions, the client mods in `client-game\mods`, Play / Open mods folder / Close; Enter plays, Esc closes)
+  before the Minecraft Launcher opens. `-NoSplash` keeps the old straight-to-launcher behaviour; a window that cannot be
+  built is skipped with one log line. The launcher installation and the shortcuts use the new Arbor tree icon. New pixel
+  art (CC0, `ART-LICENSE.txt`) and a `VERSION.txt` ship in the dist zip. Tests: `dist/test_arbor_app.py`.
 - **Live images and key polling; a Strata game inside Minecraft.** `Client.liveImage` (a texture a mod refills from any
   thread, uploaded on the render thread; 512 px a side, 8 open, 30 updates a second), `UiCanvas.liveImage` and
   `Client.isKeyDown`. New example `examples/strata-arcade` renders a Strata game headless and shows it in a UI screen
