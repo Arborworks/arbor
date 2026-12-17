@@ -395,6 +395,7 @@ public final class DispatchSmokeTest {
         ReachChecks.run();
         SharedSettingsChecks.run();
         HudStackChecks.run();
+        RedactorChecks.run();
         CanvasBudgetChecks.run();
         CanvasPoseChecks.run();
         LiveImageChecks.run();
