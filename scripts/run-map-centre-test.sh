@@ -93,8 +93,14 @@ check_file() { # id
 }
 check_all() { local f id n=0; for f in world/data/minecraft/maps/[0-9]*.dat; do [ -e "$f" ] || continue; n=$((n+1)); id=${f##*/}; check_file "${id%.dat}"; done; [ "$n" -gt 0 ] || { echo "FAIL: no map_*.dat under world/data/minecraft (wrong path, or nothing was saved)" >&2; exit 1; }; }
 new_map() { # prints the id; needs ArborBot online
+  local before; before=$(grep -c 'map made: id [0-9]* given true found true' "$LOG" || true)
   echo "arbormap ArborBot" >&3
-  wait_for "map made: id [0-9]* given true found true" 90
+  local i; for i in $(seq 1 90); do   # wait for a NEW line: an earlier map's line must not be taken for this one
+    [ "$(grep -c 'map made: id [0-9]* given true found true' "$LOG" || true)" -gt "$before" ] && break
+    kill -0 "$PID" 2>/dev/null || { echo "server exited early" >&2; exit 1; }
+    sleep 1
+  done
+  [ "$(grep -c 'map made: id [0-9]* given true found true' "$LOG" || true)" -gt "$before" ] || { echo "FAIL: no new map was made" >&2; exit 1; }
   grep -o 'map made: id [0-9]*' "$LOG" | tail -1 | grep -o '[0-9]*$'
 }
 found() { # id expected(true|false)
