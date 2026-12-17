@@ -127,6 +127,13 @@
   loopback and version numbers stay), tokens and passwords, e-mail addresses and UUIDs, and collapses repeated log lines.
   Files are named one by one from an allow-list; worlds, saves, backups and `arbor-data` are never read. Tests:
   `RedactorChecks` (fixtures) plus real server and client runs.
+- **Tree theme for the main menu.** On the 26.3 client the title screen gets a built-in forest look: a tree
+  panorama, an "ARBOR" wordmark in place of "Java Edition" (the Minecraft logo is untouched), tree splash texts,
+  wood and leaf buttons, falling leaves and an "Arbor <version> · N mods" line. It is a built-in resource pack the
+  agent adds to the client's pack repository (hook `pack_repository_built`, no `options.txt` change) plus two
+  title-screen draw hooks. On by default; the Mods screen has a "Tree theme: On/Off" button (applies at once,
+  `theme=false` in `config/arbor.properties`) that restores the vanilla look completely. See docs/theme.md.
+  `scripts/run-test-client.sh` gets `ARBOR_TITLE_ONLY=1` (no server, title-screen screenshot) and `ARBOR_THEME=off`.
 - **Conveyor API (virtual blocks, item entities, containers):** new default methods, each throwing "needs Arbor 0.8.0 or later" on an older Arbor.
   `Server.isLoaded(Location)`, `blockState(Location)` / `setBlockState(Location, String, boolean onlyIfReplaceable)` (vanilla state strings,
   never loads a chunk), `entitiesInBox(dimension, ...)`, `isContainer`, `takeItem(container, face, count, dropAt)` and `insertItem(entity,

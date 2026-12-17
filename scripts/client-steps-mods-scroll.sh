@@ -22,7 +22,7 @@ client_wheel_down 510 300 40
 sleep 2
 client_shot 31-mods-scroll-bottom
 # Configure Config Demo: the screen made from the mod's properties
-client_click 510 383
+client_click 510 335
 wait_client 'mods screen: opening the config screen of config-demo' 20
 sleep 2
 client_shot 32-auto-config-screen
