@@ -166,7 +166,7 @@ final class ModStage {
         writeAtomic(folder.resolve("plan.json"), plan.toJson());
         writeAtomic(gameDir.resolve("mods-staged").resolve("pending.json"),
                 "{\"format\": " + q(PENDING_FORMAT) + ", \"fingerprint\": " + q(server.fingerprint()) + "}\n");
-        progress.accept("staged " + add.size() + " mod(s) in mods-staged/" + server.fingerprint() + "/; they are applied the next time the game starts");
+        progress.accept("staged " + add.size() + " mod(s) in mods-staged/" + server.fingerprint() + "/");
         return plan;
     }
 
